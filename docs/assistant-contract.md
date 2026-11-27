@@ -42,3 +42,5 @@ PYTHONPATH=. python3.12 tests/assistant_eval.py /path/to/test-model.sock --execu
 ```
 
 The benchmark reports JSON lines with the selected plan, reply language, token counts, timing, and repair attempts. The execution option uses temporary storage and provider fixtures. It can render PDFs and commit synthetic goals and clock receipts. It simulates the Python sandbox and checks screen handoff without accessing a real screen. Run with `--scheduled` to benchmark saved goals with the same isolation.
+
+For multi-turn Chat, spoken conversations on devices, recordings and worker runs, use the [Nex usage benchmark](../server/tests/usage_benchmark/README.md). Its turn-level matrix includes fixture setup, observable outcomes and scorecards for comparing models or harness builds.
