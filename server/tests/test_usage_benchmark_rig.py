@@ -1,10 +1,12 @@
-"""A restarted model trial must not reuse state from only part of a conversation."""
+"""Validate restart behavior and provider boundaries used by the live-model comparison."""
 
 import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from nex.accounts.intent import AccountIntent
+from usage_benchmark.rig.providers import exact_mail
 from usage_benchmark.rig.run import completed_groups
 from usage_benchmark.scorecard import key
 
@@ -29,3 +31,13 @@ class ResumeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Duplicate"):
                 completed_groups(output, [row])
             self.assertEqual(output.read_text(), original)
+
+
+class ProviderFilterTests(unittest.TestCase):
+    def test_exact_phrase_and_individual_words_have_different_results(self):
+        for variants, expected in [((), ["Sample A"]), (("violet compass",), ["Sample A", "Sample D"])]:
+            intent = AccountIntent("gmail", False, topic="violet compass", unread=True, search_variants=variants)
+            ledger = []
+            with self.subTest(variants=variants):
+                self.assertEqual([r["subject"] for r in exact_mail(intent, ledger)], expected)
+                self.assertIn("is:unread", ledger[0]["gmail_filter"])

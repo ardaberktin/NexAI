@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from nex.accounts.app_signin import AppSignIn
 from nex.accounts.credentials import SCOPES, WRITE_SCOPES
+from nex.accounts.google import gmail_ids
 from nex.accounts.intent import date_window
 from nex.accounts.write_actions import CALENDAR_EVENTS, GMAIL_SEND, TICK_TASKS_URL
 from nex.mcp import connections
@@ -24,6 +25,28 @@ from .seed import ANCHOR, TOMORROW, uid
 PROGRAM = Page("Program", "https://lumen.example.test/program", "Doors open at 10:00. The public door code is AMBER-17.")
 PLACE = Place("Victoria", "British Columbia", "Canada", 48.43, -123.37)
 LISTS = [{"id": "inbox", "name": "Inbox"}, {"id": "studio", "name": "Studio"}]
+EXACT_MAIL = (
+    ("Sample A", "violet compass", True), ("Sample B", "violet compasses", True),
+    ("Sample C", "violet compass", False), ("Sample D", "violet field compass", True),
+)
+
+
+def exact_mail(intent, ledger):
+    """Capture the actual wire filter and apply it to the exact and near-match mailbox."""
+    with patch("nex.accounts.google.get", return_value={"messages": []}) as get:
+        gmail_ids("fixture", intent, 6)
+    query = get.call_args.args[2]["q"]
+    ledger.append({"gmail_filter": query})
+    rows = []
+    for subject, body, unread in EXACT_MAIL:
+        if "is:unread" in query and not unread:
+            continue
+        if '"violet compass"' in query and body != "violet compass":
+            continue
+        if '"compass"' in query and "compass" not in body.split():
+            continue
+        rows.append({"subject": subject, "body": body})
+    return rows
 
 
 def write_grant(vault, provider, settings):
@@ -55,12 +78,7 @@ class Sources:
             return provider, [], "Test provider unavailable"
         if provider == "gmail":
             if self.case == "jobs-exact":
-                terms = " ".join((query, intent.topic, *intent.search_variants)).lower()
-                rows = [{"subject": "Sample A", "body": "violet compass"}]
-                if not intent.unread:
-                    rows.append({"subject": "Sample C (read)", "body": "violet compass"})
-                if "violet compass" not in terms:
-                    rows.append({"subject": "Sample B", "body": "violet compasses"})
+                rows = exact_mail(intent, self.ledger)
             elif self.case == "jobs-empty":
                 rows = []
             else:
