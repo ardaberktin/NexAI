@@ -114,17 +114,29 @@ class Sources:
     def page(self):
         return Page(PAGE.title, PAGE.url, PAGE.text.replace("C14", self.room) + " Program: " + PROGRAM.url)
 
+    def headlines(self):
+        page = self.page()
+        current = Page(page.title, page.url, f"Published {ANCHOR.date()}. {page.text}")
+        yesterday = (ANCHOR - timedelta(days=1)).date()
+        older = Page("Club practice", "https://lumen.example.test/sport",
+                     f"Published {yesterday}. Yesterday's sports club practice moved to Field B.")
+        return current, older
+
     def search(self, request):
         text = (request.terms or request.url or "").lower()
         self.ledger.append({"web_query": text})
         if self.case == "web-unavailable":
             raise WebReadError("Test search provider unavailable")
+        if self.case == "web-news" and "lumen" in text:
+            return list(self.headlines())
         if "program" in text and (PROGRAM.url in text or self.case == "agent-recovery" and len(self.ledger) > 1):
             return [PROGRAM]
         return [self.page()] if "lumen" in text else []
 
     def news(self, day, zone, anchor, query):
         self.ledger.append({"news": str(day), "query": query})
+        if self.case == "web-news":
+            return [p for p in self.headlines() if p.text.startswith(f"Published {day}.")]
         return [self.page()] if day == anchor.astimezone(ANCHOR.tzinfo).date() else []
 
     def browser(self, url, **options):

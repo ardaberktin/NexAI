@@ -64,6 +64,8 @@ For a model comparison, keep the harness, fixtures, clock, device, audio, contex
 
 `compare` reports pass/fail/blocked/unrun counts and pass rates over the common graded turns for **each dimension**. It prints the number of excluded rows, paired latency median and nearest-rank p95, plus changed pass/fail outcomes for two files. Compare a single scorecard to see its own summary. Review individual blocking and privacy failures even when the aggregate is high. Repetitions are separate scorecards. Compare matched repetitions. Both files must use the same matrix revision and execution mode.
 
+The [full develop comparison](../../../docs/evaluations/2026-11-27-develop-model-matrix/report.md) includes completed scorecards for every matrix row and commands for grading another model on the same rig.
+
 ## Automated real-model replay
 
 The replay command uses a temporary account per conversation and invokes the production Chat handler or the live session's post-transcription response handler. It carries actual model replies and state into subsequent turns. A Unix socket connects to a disposable llama-server. Provider reads use synthetic mail and public pages. The process restricts outgoing connections to that socket and disables subprocesses. The caller must provide a model server with the desired checkpoint and context size.

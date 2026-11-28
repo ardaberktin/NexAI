@@ -174,6 +174,8 @@ def main():
     cmds = parser.add_subparsers(dest="command", required=True)
     new = cmds.add_parser("new", help="Create a scorecard for actual device or staging runs")
     output_args(new)
+    new.add_argument("--mode", choices=("device", "develop-components"), default="device",
+                     help="Use develop-components when grading the full isolated model rig")
     new.add_argument("--matrix", type=Path, default=MATRIX, help="Optional extended matrix in the same CSV format")
     new.add_argument("--profile", choices=("core", "develop"), default="core")
     new.add_argument("--surface", choices=SURFACES)
@@ -187,7 +189,7 @@ def main():
             rows = select(args.profile, args.surface, args.case, args.matrix)
             with args.output.open("x", encoding="utf-8", newline="") as file:
                 output = writer(file)
-                meta = metadata(args, "device", args.matrix)
+                meta = metadata(args, args.mode, args.matrix)
                 output.writerows(row | meta for row in rows)
             print(f"{len(rows)} turns in {args.output}")
     except (OSError, ValueError) as error:
