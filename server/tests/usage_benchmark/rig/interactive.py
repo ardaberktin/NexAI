@@ -82,7 +82,16 @@ class Rig(Conversation):
         except httpx.HTTPError as error:
             self.decisions.append({"stage": instruction, "transport": str(error)[:200]})
             raise
-        event = {"stage": instruction, "ms": round(1000 * (monotonic() - started))}
+        event = {"stage": instruction, "ms": round(1000 * (monotonic() - started)), "output": value}
+        if isinstance(messages[-1]["content"], str):
+            try:
+                request = json.loads(messages[-1]["content"])
+            except ValueError:
+                request = None
+            if isinstance(request, dict):
+                for field in ("goal_state", "previous_state", "prior_observations"):
+                    if field in request:
+                        event[field] = request[field]
         if isinstance(messages[-1]["content"], list):
             event["image"] = True
         try:

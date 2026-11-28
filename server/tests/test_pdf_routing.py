@@ -29,6 +29,7 @@ from nex.conversation.reply import (
     WRITE_GOAL_FORMAT,
 )
 from nex.conversation.routing_prompt import ROUTE_HEADER
+from nex.goal_progress import GOAL_STATE_PROMPT
 from nex.goal_runner import EXECUTE
 from nex.goal_update_pdfs import CHOOSE_COPY_LAYOUT, deliver_update_pdfs
 from nex.goals import Goals
@@ -249,6 +250,8 @@ class PDFRoutingTests(unittest.TestCase):
             self.assertEqual(data["goal"], task)
             if prompt == PLAN:
                 return '{"sources":["none"]}'
+            if prompt == GOAL_STATE_PROMPT:
+                return "{}"
             self.assertEqual(prompt, EXECUTE)
             return "NO_UPDATE" if calls == 0 else update
 

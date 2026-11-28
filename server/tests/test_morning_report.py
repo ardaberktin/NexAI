@@ -91,7 +91,7 @@ class MorningReportTests(unittest.TestCase):
             ('{"tools":[{"name":"agenda","query":"today"},{"name":"weather"},'
              '{"name":"gmail","unread":true,"priority":true}]}'),
             "2", ("Lab meeting at 10. Submit worksheet at 15:00. Call a classmate. "
-                  f"It is 9 degrees Celsius in Victoria. Lab report due today from Course team. {summary}\n\n{offer}"),
+                  f"It is 9 degrees Celsius in Victoria. Lab report due today from Course team. {summary}\n\n{offer}"), "{}",
         ])
         goals = Goals(self.store, generate=generate)
         with self.store.connect() as db:
@@ -105,7 +105,7 @@ class MorningReportTests(unittest.TestCase):
         for expected in ("Submit worksheet", "Lab meeting", "Call a classmate", "9 degrees Celsius in Victoria",
                          "Lab report due today", "Course team", "5 pm today", "Brightspace", offer):
             self.assertIn(expected, update["text"])
-        evidence = json.loads(generate.call_args.args[0][1]["content"])["evidence"]
+        evidence = json.loads(generate.call_args_list[2].args[0][1]["content"])["evidence"]
         self.assertCountEqual([item["title"] for item in evidence["agenda"]["items"]],
                               ["Lab meeting", "Submit worksheet", "Call a classmate"])
         selected, = evidence["gmail"]

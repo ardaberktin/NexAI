@@ -79,7 +79,7 @@ def execute(store, call, *, scheduled=False, approval=None, write_run=None):
         def invoke():
             result = session.call("tools/call", {"name": tool.name, "arguments": arguments}, argument_headers=headers)
             data = outcome(connection, tool, result)
-            return data | {"operation": approval.operation} if approval is not None else data
+            return data | {"operation": approval.operation if approval is not None else "read"}
 
         if not tool.read_only and write_run is not None:
             return write_run.dispatch(call, connection.name, tool.name, approval.operation, authorized, invoke)

@@ -174,6 +174,9 @@ def validated(tools):
         for key, value in tool.items():
             if key in {"unread", "lists", "priority", "access_check", "exact", "check_in", "format_only"}:
                 valid = type(value) is bool
+            elif key == "source_lines":
+                valid = value is None or (isinstance(value, list) and len(value) == 2 and all(type(n) is int for n in value)
+                         and 1 <= value[0] <= value[1])
             elif key == "terms":
                 valid = (isinstance(value, list) and len(value) <= 3
                          and all(isinstance(term, str) and 1 <= len(term) <= 110 for term in value))
@@ -253,6 +256,8 @@ def validated(tools):
 def validate_context(turn, plan):
     writes_pdf = any(tool["name"] == "create_pdf" for tool in plan.tools)
     for tool in plan.tools:
+        if tool.get("source_lines") and tool["source_lines"][1] > len(turn.text.splitlines()):
+            raise ValueError("Select only source lines present in the latest message.")
         if (writes_pdf and tool["name"] == "web" and (query := tool.get("query", "").strip())
                 and not literal_web_topic(turn.text, query)):
             raise ValueError("Copy a public topic or the supplied public URL verbatim into the web query.")
@@ -280,7 +285,7 @@ def validate_context(turn, plan):
 async def choose(turn, generate, *, recall=None):
     data = turn.prompt(planning=True) | {"language": turn.preference}
     mcp_route = None
-    if turn.mcp_tools and not (not turn.spoken and pasted_python(turn.text)):
+    if turn.mcp_tools:
         matches, workflow, language = await choose_connected(generate, turn.mcp_tools, data["question"], data["history"])
         turn.mcp_tools = matches
         if matches and workflow in {"general", "mixed", "schedule", "recurring", "document"}:
@@ -298,7 +303,7 @@ async def choose(turn, generate, *, recall=None):
 
 
 async def route_with_context(turn, generate, data, recall):
-    if turn.journal or (not turn.spoken and pasted_python(turn.text)):
+    if turn.journal:
         return Route("general")
     route = await route_turn(turn, generate, data, allow_recall=recall is not None)
     if route.recall_query is not None:
@@ -355,34 +360,39 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if setting_change:
         names = names | PREFERENCE_TOOLS
     direct_mcp = mcp_route is not None and label in {"general", "mixed"}
+    source_for_write = direct_mcp and any(not tool.read_only for _, tool in turn.mcp_tools.values())
     if label == "mixed":
         names = names | (PLANNING_TOOLS - PREFERENCE_TOOLS - {"screen"})
-    instructions = planning_instructions(names, selected=bool(route.tools) and label != "mixed")
+    elif source_for_write:
+        names = names | {"gmail", "ticktick", "calendar", "archive", "web"}
+    instructions = planning_instructions(names, selected=bool(route.tools) and not source_for_write and label != "mixed")
     if direct_mcp:
         instructions += ("\nThe request requires the selected MCP source. The connected server name identifies "
                          "the provider. Use the specific values in the request and history to fill its arguments. "
                          "Changes require the connected write tool. The built-in gmail, calendar and ticktick tools "
-                         "only retrieve existing data. Omit optional arguments that the user did not supply or use JSON null. "
+                         "only retrieve existing data. Include a lookup when the user requests source material for the action. "
+                         "Omit optional arguments that the user did not supply or use JSON null. "
                          "Use an empty tools array only when an essential argument is missing.")
     if label == "mixed":
-        instructions += "\nUse a built-in tool only for another independent part of the request."
+        instructions += "\nInclude each requested lookup, including the source of data for a subsequent action. Put the read first."
     if setting_change:
-        instructions += ("\nChoose at most one change. Personal facts and preferences go to save_memory. "
+        instructions += ("\nChoose at most one change. Use save_memory with file=soul for reply style, file=memory for personal facts. "
                          "Changing or forgetting the forecast city goes to weather_city. Act only on an explicit request.")
     if turn.journal:
         instructions += "\nThe user selected a journal entry. Use only daybook for facts about this selection."
         data["selected_highlight"] = turn.journal.focus
-    schema = plan_schema(names, minimum=1 if route.tools and not (setting_change or direct_mcp) else 0,
+    source_lines = []
+    if "python" in names and not turn.spoken and "pasted_program" not in data and "\n" in turn.text:
+        source_lines = turn.text.splitlines()
+        data = data | {"message_lines": dict(enumerate(source_lines, 1))}
+        instructions += ("\nFor Python, decide whether the user supplied the program to run or asked you to author it. "
+                         "For a supplied program, select its exact inclusive line numbers in source_lines, excluding "
+                         "prose and delimiters. Use null when the request requires a new program.")
+    schema = plan_schema(names, source_line_count=len(source_lines), minimum=1 if route.tools and not (setting_change or direct_mcp) else 0,
                          maximum=1 if setting_change else None)
     plan = await generate_plan(turn, generate, plan_messages(turn, instructions, data, names, schema),
                                available=names if route.tools else None,
-                               required_mcp=direct_mcp)
-    if plan.error and direct_mcp and label == "mixed":
-        names = turn.mcp_tools.keys()
-        repair = planning_instructions(names, selected=True)
-        repair += "\nUse the connected tool for the user's explicit request. Omit optional fields or use JSON null."
-        plan = await generate_plan(turn, generate, plan_messages(turn, repair, data, names, plan_schema(names)),
-                                   available=names)
+                               required_mcp=direct_mcp, mixed=direct_mcp and label == "mixed")
     if direct_mcp and not plan.tools and not plan.error:
         return Plan((), clarify=True)
     names = {tool["name"] for tool in plan.tools}
@@ -561,7 +571,7 @@ def schedule_context(turn, data):
 
 
 async def generate_plan(turn, generate, base, *, goal_review=None, available=None, required=None,
-                        required_mcp=False, pattern=None):
+                        required_mcp=False, mixed=False, pattern=None):
     if available is not None and not getattr(base, "response_format", None):
         base = constrained_messages(base, plan_schema(available))
     messages = base
@@ -587,6 +597,8 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
                 raise ValueError("Use only MCP tools advertised for this request.")
             if available is not None and any(tool["name"] not in available for tool in plan.tools):
                 raise ValueError("Use one of the tools described in this plan or return an empty tools array.")
+            if mixed and len(plan.tools) == 1:
+                raise ValueError("The selected mixed workflow needs the other requested lookup or action as well.")
             if required_mcp and plan.tools and not any(is_alias(tool["name"]) for tool in plan.tools):
                 raise ValueError("Include a matching MCP tool to use the connected source.")
             if required and plan.tools and all(tool["name"] != required for tool in plan.tools):

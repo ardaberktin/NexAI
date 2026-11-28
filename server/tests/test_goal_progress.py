@@ -1,0 +1,76 @@
+"""Exercise progress through scheduled occurrences, edits and retries."""
+
+import json
+import tempfile
+import unittest
+from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock, patch
+from uuid import uuid4
+
+from nex.goal_progress import GOAL_STATE_PROMPT
+from nex.goals import Goals
+from nex.store import Store
+
+
+class GoalProgressTests(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.store = Store(folder, 0, 2**20)
+        self.anchor = datetime(2026, 3, 1, 9, tzinfo=UTC)
+        self.identifier = str(uuid4())
+        self.generate = Mock()
+        self.goals = Goals(self.store, generate=self.generate)
+        self.definition = {"prompt": "Watch the register for changes.", "frequency_minutes": 60,
+                           "scheduled_at": self.anchor.isoformat(), "zone": "UTC"}
+        saved = self.goals.save(self.identifier, self.definition, anchor=self.anchor)
+        self.definition["revision"] = saved["revision"]
+
+    def test_silent_baseline_and_invalid_later_memory_preserve_observations(self):
+        plan = '{"tools":[{"name":"archive","query":"register"}]}'
+        baseline = {"scratchpad": ["Previous register value was 53."]}
+        self.generate.side_effect = [plan, "NO_UPDATE", json.dumps(baseline), plan, "Now 72.", "invalid JSON"]
+        with patch("nex.goal_runner.evidence_for", side_effect=[{"value": 53}, {"value": 72}]):
+            self.goals.run(self.anchor)
+            first = self.goals.detail(self.identifier)
+            self.assertEqual(first["plan_state"], baseline)
+            self.assertEqual(first["artifact_count"], 0)
+            self.goals.run(self.anchor)
+            self.assertEqual(self.generate.call_count, 3)
+            self.goals.run(self.anchor + timedelta(hours=1))
+        next_writer = json.loads(self.generate.call_args_list[4].args[0][-1]["content"])
+        self.assertEqual(next_writer["goal_state"], baseline)
+        self.assertIn("72", next_writer["evidence"]["archive"])
+        final = self.goals.detail(self.identifier)
+        self.assertEqual((final["plan_state"], final["latest"], final["artifact_count"]), (baseline, "Now 72.", 1))
+
+    def test_unverified_web_revision_cannot_publish_or_advance_progress(self):
+        plan = '{"tools":[{"name":"web","query":"register"}]}'
+        pages = [{"url": "https://example.test/register", "title": "Register", "text": "Value 53"}]
+        self.generate.side_effect = [plan, "Value 90", "NO", "Still 90", "NO"]
+        with patch("nex.goal_runner.evidence_for", return_value=pages):
+            self.goals.run(self.anchor)
+        revision = json.loads(self.generate.call_args_list[3].args[0][-1]["content"])
+        self.assertEqual(revision["verification"]["draft"], "Value 90")
+        self.assertIn("Value 53", revision["evidence"]["web"])
+        current = self.goals.detail(self.identifier)
+        self.assertTrue(current["error"])
+        self.assertNotIn("plan_state", current)
+        self.assertEqual(current["artifact_count"], 0)
+
+    def test_edit_while_writing_state_discards_the_entire_stale_occurrence(self):
+        def finish_late(messages, _limit):
+            if messages[0]["content"] == GOAL_STATE_PROMPT:
+                self.goals.save(self.identifier, self.definition | {"prompt": "Summarize the revised register."},
+                                anchor=self.anchor)
+                return '{"scratchpad":["Old baseline"]}'
+            if "evidence" in json.loads(messages[-1]["content"]):
+                return "Original baseline."
+            return '{"sources":["none"]}'
+
+        self.generate.side_effect = finish_late
+        self.goals.run(self.anchor)
+        current = self.goals.detail(self.identifier)
+        self.assertEqual(current["prompt"], "Summarize the revised register.")
+        self.assertNotIn("plan_state", current)
+        self.assertIsNone(current["latest"])
+        self.assertEqual(current["artifact_count"], 0)

@@ -30,6 +30,20 @@ def edited_title(data, prompt, previous):
     return title_from_description(prompt)
 
 
+def plan_state(row):
+    raw = dict(row).get("plan_state")
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            state = json.loads(raw)
+        except ValueError:
+            return {}
+        if isinstance(state, dict):
+            return state
+    return {}
+
+
 def summary(row):
     goal = {key: row[key] for key in GOAL_FIELDS} | {
         "frequency_minutes": row["interval_minutes"], "can_run_now": True,
@@ -38,11 +52,6 @@ def summary(row):
         goal["watch_provider"] = provider
     if instruction := row["pdf_instruction"]:
         goal["pdf_instruction"] = instruction
-    if raw_state := dict(row).get("plan_state"):
-        try:
-            state = json.loads(raw_state)
-            if isinstance(state, dict):
-                goal["plan_state"] = state
-        except ValueError:
-            pass
+    if state := plan_state(row):
+        goal["plan_state"] = state
     return goal

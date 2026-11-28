@@ -33,7 +33,7 @@ class PromptGoalTests(unittest.TestCase):
         self.save(prompt, 1440)
         self.generate.side_effect = [
             '{"tools":[{"name":"calendar","query":"today"},{"name":"weather","query":"Victoria"}]}',
-            "Lab at 10. It’s 9°C in Victoria.",
+            "Lab at 10. It’s 9°C in Victoria.", "{}",
         ]
         with self.store.connect() as db:
             db.execute("INSERT INTO iphone_push_registration VALUES(1,?,?,?)",
@@ -46,7 +46,7 @@ class PromptGoalTests(unittest.TestCase):
             self.goals.run(self.due)
         self.assertEqual(calendar.call_args.args[1].provider, "calendar")
         self.assertEqual(weather.call_args.args[-1], "Victoria")
-        model_input = json.loads(self.generate.call_args.args[0][1]["content"])
+        model_input = json.loads(self.generate.call_args_list[1].args[0][1]["content"])
         self.assertEqual(model_input["goal"], prompt)
         self.assertIn("Lab", model_input["evidence"]["calendar"])
         self.assertIn("9°C", model_input["evidence"]["weather"])
@@ -64,7 +64,7 @@ class PromptGoalTests(unittest.TestCase):
         saved = self.goals.save(self.id, draft, anchor=self.now, request=original, language="tr")
         amended = "Summarize the garden lights every day."
         self.goals.save(self.id, draft | {"prompt": amended, "revision": saved["revision"]}, anchor=self.now)
-        self.generate.side_effect = ['{"tools":[]}', "Bahçe ışıkları açık."]
+        self.generate.side_effect = ['{"tools":[]}', "Bahçe ışıkları açık.", "{}"]
         self.goals.run(self.due)
         for call in self.generate.call_args_list:
             data = json.loads(call.args[0][1]["content"])
@@ -111,7 +111,7 @@ class PromptGoalTests(unittest.TestCase):
     def test_invalid_plan_retries_and_a_conditional_goal_can_return_no_update(self):
         self.save("Alert me if there are any meetings tomorrow", 60)
         self.generate.side_effect = [
-            '{"tools":[{"name":"send_email"}]}', '{"tools":[{"name":"calendar","query":"tomorrow"}]}', "NO_UPDATE",
+            '{"tools":[{"name":"send_email"}]}', '{"tools":[{"name":"calendar","query":"tomorrow"}]}', "NO_UPDATE", "{}",
         ]
         self.goals.run(self.due)
         self.assertEqual(self.goals.detail(self.id)["error"], MODEL_ERROR)
@@ -125,7 +125,7 @@ class PromptGoalTests(unittest.TestCase):
     def test_model_selected_gmail_trigger_does_not_repeat_the_same_message(self):
         self.save("Notify me about inbox messages concerning lab deadlines", 15)
         plan = '{"tools":[{"name":"new_mail"}]}'
-        self.generate.side_effect = [plan, "The lab report is due Friday.\nNO_UPDATE", plan]
+        self.generate.side_effect = [plan, "The lab report is due Friday.\nNO_UPDATE", "{}", plan]
         self.goals.classify = Mock(return_value="YES")
         received = int(self.due.timestamp() * 1000)
         body = "Here is an update about the class. " * 8 + "The deadline is this Friday."
@@ -150,7 +150,7 @@ class PromptGoalTests(unittest.TestCase):
         self.save("Every morning give me my agenda, the weather, and anything important", 1440)
         self.generate.side_effect = [
             '{"tools":[{"name":"agenda","query":"today"},{"name":"weather"},{"name":"gmail","unread":true}]}',
-            "The lab moved to room 214. Want me to draft a note to your lab partner with the new room?",
+            "The lab moved to room 214. Want me to draft a note to your lab partner with the new room?", "{}",
         ]
         mail = [{"subject": "A location change", "sender": "Course team", "body": "The lab moved to room 214."}]
         with (patch("nex.goal_runner.prepare_account", return_value=("Gmail", mail, "")) as gmail,
@@ -159,14 +159,14 @@ class PromptGoalTests(unittest.TestCase):
             self.goals.run(self.due)
         intent = gmail.call_args.args[1]
         self.assertTrue(intent.unread and intent.include_body)
-        model_input = json.loads(self.generate.call_args.args[0][1]["content"])
+        model_input = json.loads(self.generate.call_args_list[1].args[0][1]["content"])
         self.assertEqual(model_input["evidence"]["gmail"][0]["excerpt"], mail[0]["body"])
         self.assertIn("draft a note", chat_history(self.store)[0]["text"])
 
     def test_ai_can_combine_new_calendar_events_with_other_sources(self):
         self.save("Tell me about new dental appointments and include the weather", 15)
         plan = '{"tools":[{"name":"new_calendar","query":"dental appointment"},{"name":"weather"}]}'
-        self.generate.side_effect = [plan, "Dentist next week. It’s 9°C in Victoria.", plan]
+        self.generate.side_effect = [plan, "Dentist next week. It’s 9°C in Victoria.", "{}", plan]
         classify = Mock(return_value="YES")
         self.goals.classify = classify
         event = {"title": "Dentist", "start": "2026-11-04 10:00", "end": "2026-11-04 11:00",

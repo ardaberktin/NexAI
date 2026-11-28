@@ -51,7 +51,8 @@ commit the external action. Use an external draft tool only if the user requests
 Choose the workflow, up to four numeric tool numbers, and the reply language (en or tr):
 other = no connected data or action needed, an unclear reference, or an edit to an existing goal.
 general = look up private or provider-owned data or perform a supported action now.
-mixed = use a connected tool plus a separate lookup or action explicitly requested in the same message.
+mixed = use a connected tool plus another lookup or action. Include reads whose results supply the subject
+or arguments of a requested change, even if the read is provided by a built-in tool outside mcp_candidates.
 A title, address, date, list, message body, or other argument for a single action is part of that action, not mixed.
 schedule = set up a new single future run that uses connected data.
 recurring = set up a new repeating lookup or report using connected data, such as every week or every Friday.

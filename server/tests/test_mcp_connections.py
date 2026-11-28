@@ -91,6 +91,8 @@ class MCPConnectionsTests(MCPFixture):
 
         def generate(messages, *_args, **_kwargs):
             data = json.loads(messages[1]["content"])
+            if "draft_to_classify" in data:
+                return "YES" if data["draft_to_classify"] == "I ordered 23 monitors." else "NO"
             if candidates := data.get("mcp_candidates"):
                 questions.append(data["latest_message"])
                 choice = next(tool for tool in candidates if tool["tool"] == "inventory")
@@ -106,9 +108,11 @@ class MCPConnectionsTests(MCPFixture):
             if "tools" in data:
                 composed.append(data["tools"])
                 if alias in data["tools"]:
+                    self.assertEqual(data["tools"][alias]["operation"], "read")
+                    self.assertEqual(data["confirmed_external_changes"], [])
                     self.assertEqual(data["tools"][alias]["structured_content"]["count"], 23)
                     self.assertNotIn(SECRET, messages[1]["content"])
-                    return "West has 23 monitors."
+                    return "West has 23 monitors." if "verification" in data else "I ordered 23 monitors."
             return "Inventory counts are measured per warehouse."
 
         self.host.owner.assistant = Assistant(self.store, None, None)

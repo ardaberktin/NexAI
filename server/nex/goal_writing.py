@@ -37,6 +37,23 @@ def ask(generate, system, data, tokens, *, schema=None):
     return result.strip() if isinstance(result, str) else ""
 
 
+def write_update(generate, instructions, context, budget, verify):
+    def draft(data):
+        text = ask(generate, instructions, data, budget)
+        if not text:
+            return None
+        return "\n".join(line for line in text.splitlines()
+                         if line.strip().upper().rstrip(".") != "NO_UPDATE").strip()[:5000]
+
+    update = draft(context)
+    if not update or verify is None or verify(update):
+        return update, False
+    feedback = {"draft": update, "issue": "The web claims could not be verified. Revise using the supplied "
+                "page excerpts for current observations and saved goal_state only for prior observations."}
+    revised = draft(context | {"verification": feedback})
+    return (revised, False) if revised and verify(revised) else (None, True)
+
+
 def yes_no(result):
     if not isinstance(result, str):
         return None

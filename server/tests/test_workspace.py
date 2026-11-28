@@ -326,7 +326,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_watch_recovers_deduplicates_matches_and_ignores_an_inflight_paused_check(self):
         identifier = str(uuid4())
         plan = '{"tools":[{"name":"new_mail"}]}'
-        generate = Mock(side_effect=[plan, plan, "Appointment confirmed", plan, plan, "Appointment changed"])
+        generate = Mock(side_effect=[plan, plan, "Appointment confirmed", "{}", plan, plan, "Appointment changed", "{}"])
         goals = Goals(self.store, generate=generate)
         goal = goals.save(identifier, self.draft(prompt="Notify me of new appointment emails", frequency_minutes=15,
                                                 scheduled_at=self.anchor.isoformat()), anchor=self.anchor)

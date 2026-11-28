@@ -22,7 +22,8 @@ CATALOG = {
                "url = exact public HTTPS URL. action = open, links, or search_page. query = search text on page.",
     "skill": "Run an owner-approved reusable workspace Python skill. skill = exact skill name. "
              "arguments = optional JSON input object.",
-    "python": "Offline computation or running requested code. query = the task in words, not Python source.",
+    "python": "Offline computation. Use query for the task to compute or new code to write. "
+              "When message_lines is available, source_lines can select an inclusive range of unchanged code.",
     "agenda": "The user's combined schedule, calendar and tasks unless a specific service is named. "
               "Use start_date and optional exclusive end_date (YYYY-MM-DD), or a relative day in query.",
     "gmail": "Search the user's Gmail. query is the subject matter they want to find. terms are up to three "
@@ -41,8 +42,8 @@ CATALOG = {
                   "or start_at/end_at (local ISO times). For latest optionally select a category and date bounds. query = topic.",
     "daybook": "Read a day or the selected journal entry. date = YYYY-MM-DD.",
     "memory": "Read personal context. file = memory (facts), soul (preferences), or now (recent focus). "
-              "Set query to the topic, or omit it to read the file.",
-    "save_memory": "Save an explicitly requested fact or preference to a memory file. file = memory or soul. "
+              "Set query to the topic. For a fact lookup include terms with short equivalent keywords in English and Turkish, the supported memory languages. Use empty terms for a file read.",
+    "save_memory": "Save an explicitly requested fact or preference to a memory file. file = soul for how Nex should communicate, memory for other personal facts or preferences. "
                    "query = the fact or preference. Location changes for forecasts use weather_city.",
     "weather_city": "Change the saved forecast city. operation=set with query=the named city, or operation=clear.",
     "goal": "Save an explicitly requested reminder, watch or recurring goal. query = what Nex should do when it runs. "
@@ -59,13 +60,13 @@ OPTIONS = {
     "create_pdf": {"goal_query"},
     "web": {"date"},
     "browser": {"action", "url", "max_links"},
-    "skill": {"skill", "arguments"},
+    "skill": {"skill", "arguments"}, "python": {"source_lines"},
     "weather_city": {"operation"}, "weather": {"period", "date"}, "gmail": {"unread", "priority", "terms", "exact"},
     "agenda": {"start_date", "end_date"}, "calendar": {"start_date", "end_date"},
     "ticktick": {"lists", "access_check", "start_date", "end_date"}, "daybook": {"date"},
     "activities": {"date", "mode", "category", "start_date", "end_date", "start_at", "end_at"},
     "past_questions": {"count", "before", "start_date", "end_date"},
-    "archive": {"date", "start_date", "end_date"}, "memory": {"file"},
+    "archive": {"date", "start_date", "end_date"}, "memory": {"file", "terms"},
     "save_memory": {"file"}, "goal": {"start", "timing", "frequency", "check_in", "target", "watch_provider"},
     "manage_goal": {"operation", "format_only"},
 }

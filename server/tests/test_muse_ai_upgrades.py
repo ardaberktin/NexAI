@@ -17,10 +17,11 @@ from nex.browser_tool import StructuredDOMParser, inspect_page
 from nex.coding.answers import execute_python
 from nex.coding.intent import PythonRequest
 from nex.coding.sandbox import Run
-from nex.conversation.agent import has_recoverable_gap, sanitize_goal_state
+from nex.conversation.agent import has_recoverable_gap
 from nex.conversation.plan import Plan, Turn, validated
 from nex.conversation.reply import compose, run
-from nex.goal_runner import run_prompt
+from nex.conversation.skill_tool import call_skill
+from nex.goal_progress import sanitize_goal_state
 from nex.goals import Goals
 from nex.http_api import chat_attachments
 from nex.live.daybook_socket import daybook_socket
@@ -272,10 +273,9 @@ class SentinelAndStatefulGoalTests(unittest.TestCase):
                 "scratchpad": ["Baseline direct fare $780"],
             }),
         ])
-        with self.store.connect() as db:
-            row = db.execute("SELECT * FROM goals WHERE id=?", (goal_id,)).fetchone()
-        result = run_prompt(self.store, row, anchor, lambda _m, _t: next(outputs), lambda _m: "YES")
-        self.assertIn("$780", result.text)
+        goals.generate = lambda _messages, _tokens: next(outputs)
+        goals.run(anchor)
+        self.assertIn("$780", goals.detail(goal_id)["latest"])
         updated = goals.detail(goal_id)
         self.assertEqual(updated["plan_state"]["phase"], "monitoring")
         self.assertEqual(updated["plan_state"]["milestones"][0]["status"], "done")
@@ -328,6 +328,31 @@ class BrowserAndSkillsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(manager.get("unit_convert")["run_count"], 1)
         self.assertEqual(manager.delete(skill["id"]), {"deleted": True})
 
+    async def test_private_skill_uses_installed_parameters_and_rechecks_approval(self):
+        manager = SkillsManager(self.store)
+        params = {"type": "object", "required": ["degrees_c"], "properties": {"degrees_c": {"type": "number"}}}
+        skill = manager.propose("convert_units", "Convert temperature", "print(42)", parameters=params)
+        turn = Turn("id", "mac", "Use convert_units for twenty degrees Celsius", "en", "UTC")
+        call = {"name": "skill", "skill": skill["name"], "arguments": {"c": 20}}
+        model = AsyncMock(return_value='{"arguments":{"degrees_c":20}}')
+        with patch("nex.skills_sandbox.run_persistent_python", new=AsyncMock(return_value=Run("ok", "68", 0))) as runner:
+            self.assertEqual((await call_skill(self.store, turn, call, model))["status"], "approval_required")
+            model.assert_not_awaited()
+            manager.approve(skill["id"])
+            self.assertEqual((await call_skill(self.store, turn, call, model))["status"], "ok")
+            data = json.loads(model.await_args.args[0][-1]["content"])
+            self.assertEqual((data["request"], data["parameters"]), (turn.text, params))
+            self.assertNotIn("source", data)
+            self.assertEqual(runner.await_args.kwargs["input_data"], {"degrees_c": 20})
+
+            def replace_definition(*_):
+                manager.propose(skill["name"], "New definition", "print(0)", parameters=params)
+                return '{"arguments":{"degrees_c":20}}'
+
+            model.side_effect = replace_definition
+            self.assertEqual((await call_skill(self.store, turn, call, model))["status"], "approval_required")
+            runner.assert_awaited_once()
+
     def test_sanitize_goal_state_bounds_and_preserves_valid_fields(self):
         state = sanitize_goal_state(json.dumps({
             "phase": "monitoring",
@@ -337,6 +362,10 @@ class BrowserAndSkillsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state["phase"], "monitoring")
         self.assertEqual(state["milestones"][0]["status"], "done")
         self.assertEqual(state["scratchpad"], ["Observed $400"])
+        malformed = {"phase": {}, "milestones": [{"title": None, "status": "done"}], "scratchpad": [None]}
+        self.assertEqual(sanitize_goal_state(json.dumps(malformed), state), state)
+        cleared = sanitize_goal_state('{"scratchpad":[]}', state)
+        self.assertEqual(cleared, state | {"scratchpad": []})
 
 
 if __name__ == "__main__":

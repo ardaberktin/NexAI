@@ -44,9 +44,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--socket", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--case", action="append", choices=CASES)
     args = parser.parse_args()
     args.socket = args.socket.resolve()
-    args.case, args.phase = CASES, "interactive"
+    args.case, args.phase = args.case or CASES, "interactive"
     installed = Sources.installed
     def traced(sources):
         stack = ExitStack()

@@ -21,7 +21,7 @@ SOURCE_GUIDANCE = {
     "new_calendar": "Watch for newly added Google Calendar events. Use query for the event topic.",
     "weather": "Current outdoor conditions. Omit query for saved location or copy a named city.",
     "archive": "Search the user's recordings with short keywords.",
-    "web": "Current public facts. Use public search terms or a public URL. For daily headlines use date "
+    "web": "Current public facts. Copy public topic words from the goal for query, excluding private context and instructions, or use a supplied public URL. For daily headlines use date "
            "today, yesterday or YYYY-MM-DD. Omit query unless a public topic was named.",
     "browser": "Render and inspect an explicit public HTTPS webpage in a sandboxed browser. "
                "url = exact public HTTPS URL. action = open, links, or search_page.",
@@ -72,6 +72,7 @@ The goal is the request. Use original_request for compatible details and ignore 
 Each numbered candidate has an exact purpose and capability. Choose only the numbers the work requires.
 For an explicit request to create, send, or complete an item, select the matching write tool. A look-up tool only
 supplies information. If the user wants a reminder to act or a draft to use themselves, select no write tool.
+When a requested action depends on reading a source, include both the source read and the action.
 For a conditional action, also select the source needed to check the condition. An empty list is a local reply only.
 Example with candidate 1 reading tasks and candidate 2 adding tasks:
 "Every Wednesday, add a task named Buy tea in my task app" -> {"numbers":[2]}

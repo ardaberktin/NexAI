@@ -221,12 +221,12 @@ class PDFWorkflowTests(unittest.TestCase):
         generate = Mock(side_effect=[
             '{"tools":[{"name":"create_pdf","query":"newspaper"},{"name":"agenda","query":"today"}]}',
             "A planning meeting starts at 9:00 a.m.", json.dumps(EDITION),
-            "The Morning Edition is available in Files and this goal’s Artifacts.",
+            "The Morning Edition is available in Files and this goal’s Artifacts.", "{}",
         ])
         runner = Goals(self.store, generate=generate)
         runner.run(due)
         runner.run(due + timedelta(minutes=1))
-        self.assertEqual(generate.call_count, 4)
+        self.assertEqual(generate.call_count, 5)
         context = json.loads(generate.call_args_list[2].args[0][1]["content"])
         self.assertIn("agenda", context["evidence"])
         self.assertEqual(context["document_brief"], "newspaper")

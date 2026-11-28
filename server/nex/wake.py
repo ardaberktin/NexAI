@@ -105,6 +105,7 @@ class SpokenQuestion:
     text: str
     target: Row
     neighbor: Row | None = None
+    transcript: str = ""
 
 
 def wake_candidates(text):
@@ -124,7 +125,7 @@ def find_question(store, row, text, at=None, *, select=None):
     at = at or datetime.now(UTC)
     if not select or not recently_listening(row, at):
         return None
-    candidates = [SpokenQuestion(candidate, row) for candidate in wake_candidates(text)]
+    candidates = [SpokenQuestion(candidate, row, transcript=text) for candidate in wake_candidates(text)]
     for before in (True, False):
         peer = store.neighbor(row["device"], row["started"], before)
         if (peer is None or peer["state"] != "ready" or peer["reply"] is not None
@@ -139,5 +140,5 @@ def find_question(store, row, text, at=None, *, select=None):
         for candidate in wake_candidates(combined):
             # A request with its entire wake cue in the second clip can be handled on its own.
             if candidate not in tail_candidates:
-                candidates.append(SpokenQuestion(candidate, second, peer))
+                candidates.append(SpokenQuestion(candidate, second, peer, combined))
     return select(candidates) if candidates else None

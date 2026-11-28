@@ -1,5 +1,6 @@
 """Execute validated tool calls. Only the approved private path can open owner data."""
 import http.client
+import json
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
@@ -40,6 +41,20 @@ class Evidence:
     goal_id: str | None = None
     attachment: str = ""
     recall_cursor: dict | None = None
+
+
+def bounded(value, limit):
+    if isinstance(value, str):
+        return excerpt(value, limit)
+    if isinstance(value, (dict, list)) and len(json.dumps(value, ensure_ascii=False)) > limit:
+        # Keep keys, units, page numbers and valid JSON even when provider text is very long.
+        if isinstance(value, dict):
+            share = max(20, limit // max(len(value), 1) - 24)
+            return {key: bounded(item, share) for key, item in value.items()}
+        rows = value[:max(1, limit // 260)]
+        share = max(20, limit // max(len(rows), 1) - 4)
+        return [bounded(item, share) for item in rows]
+    return value
 
 
 def weather_result(store, turn, tool, coordinates):
@@ -138,9 +153,10 @@ def memory_result(store, turn, tool):
             item = files.current(datetime.now(UTC)) if key == "now" else files.read(key)
         markdown_excerpt = context_excerpt(key, item["markdown"], query)
         if key == "memory" and active.count() > 0:
-            recalled = active.recall(query or turn.text, limit=8)
-            if recalled:
-                return Evidence({"markdown": markdown_excerpt, "active_facts": recalled})
+            lookup = " ".join([query or turn.text, *tool.get("terms", [])])
+            recalled = active.recall(lookup, limit=8)
+            return Evidence({"markdown": markdown_excerpt, "active_facts": recalled,
+                             "structured_recall": "matched" if recalled else "empty"})
         return Evidence(markdown_excerpt)
     content = safe_line(query, 500)
     if not content:

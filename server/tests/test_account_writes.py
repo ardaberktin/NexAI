@@ -124,6 +124,8 @@ class AccountWriteEntryPoints(HostedAccountFixture):
 
     def generate(self, messages, *_args, **_kwargs):
         data = json.loads(messages[1]["content"])
+        if "draft_to_classify" in data:
+            return "NO"
         if candidates := data.get("mcp_candidates"):
             self.questions.append(data["latest_message"])
             names = {ACTIONS[call["name"]].tool.name for call in self.proposals}

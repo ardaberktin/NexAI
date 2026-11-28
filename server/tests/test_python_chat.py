@@ -17,6 +17,7 @@ from nex.coding.function_examples import (
 from nex.coding.intent import ENGINE, PythonRequest, python_request
 from nex.coding.sandbox import Run
 from nex.http_api import chat_message
+from nex.privacy.public import chat
 from nex.settings import Settings
 from nex.store import Store
 from nex.voice_lookup import lookup_query
@@ -70,7 +71,22 @@ class PythonChatTests(unittest.TestCase):
         run.assert_awaited_once_with(code)
         self.assertIn("0\n1\nValueError: example", answer["text"])
         self.assertIn("status 1", answer["text"])
-        self.assertEqual(self.engine.generate.call_count, 2)
+        self.assertEqual(self.engine.generate.call_count, 3)
+
+    def test_model_selected_source_lines_run_exactly_once_even_on_an_explicit_error(self):
+        program = "values = []\nprint(values[1])"
+        for wording in ("Try this unchanged", "What happens when you run these lines?"):
+            with self.subTest(wording=wording):
+                def select(data):
+                    self.assertEqual(data["message_lines"]["3"], "print(values[1])")
+                    return [{"name": "python", "source_lines": [2, 3]}]
+
+                self.engine.generate = model(select)
+                with patch("nex.coding.answers.run_python", return_value=Run("error", "IndexError", 1)) as run:
+                    answer = chat(self.assistant, str(uuid4()), "mac", wording + "\n" + program, "en", "UTC",
+                                  agent_loop=True)
+                run.assert_awaited_once_with(program)
+                self.assertIn("IndexError", answer["text"])
 
     def test_long_scripts_are_accepted_and_their_contents_never_become_personal_requests(self):
         source = "# Ask what am I doing today and what's in my inbox?\n" * 85 + "print(42)"

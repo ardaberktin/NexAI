@@ -23,6 +23,7 @@ from nex.conversation.reply import (
 from nex.conversation.routing_prompt import ROUTE_HEADER
 from nex.goal_follow_up_jobs import GoalFollowUpJobs
 from nex.goal_follow_up_pdfs import deliver_pdfs
+from nex.goal_progress import GOAL_STATE_PROMPT
 from nex.goal_runner import EXECUTE
 from nex.goal_update_pdfs import deliver_update_pdfs
 from nex.goals import Goals
@@ -324,6 +325,8 @@ class GoalPDFRemovalTests(unittest.TestCase):
             prompt = messages[0]["content"]
             if prompt == PLAN:
                 return '{"sources":["none"]}'
+            if prompt == GOAL_STATE_PROMPT:
+                return "{}"
             self.assertEqual(prompt, EXECUTE)
             return "The stocktake is complete."
 
