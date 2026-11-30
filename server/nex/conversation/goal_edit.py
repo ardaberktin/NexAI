@@ -8,7 +8,7 @@ from ..goal_writing import json_object, model_messages, yes_no
 from ..store import excerpt
 from .calendar_scope import scope_prompt, weekday_selector, with_weekday
 from .goal_context import clarification_exchange
-from .goal_edit_fields import edit_schema
+from .goal_edit_fields import edit_schema, read_edit_time
 from .goal_lookup import describe
 from .goal_management_prompts import (
     EDIT_GOAL,
@@ -63,29 +63,6 @@ def changes_for(turn, goal, changes):
     return data, required
 
 
-async def ground_time_edit(turn, changes, data, generate):
-    if "start" not in changes or not isinstance(changes.get("timing"), str):
-        return changes
-    sources = [turn.text]
-    if earlier := data.get("clarification"):
-        sources.append(earlier[0]["content"])
-    if changes["timing"].strip() and any(changes["timing"].casefold() in text.casefold() for text in sources):
-        return changes
-    # A local model may normalize the quoted clock (e.g. digit formatting). Independently check
-    # the proposed instant against the original words and the selected goal before binding the edit.
-    instructions = """Check the proposed schedule change against the user's words and the selected goal.
-Which supplied message explicitly requests this new local date and time, including dates inherited
-from the goal? Return its source number or zero for missing timing, disagreement or ambiguity."""
-    schema = {"type": "object", "required": ["source"], "additionalProperties": False,
-              "properties": {"source": {"enum": list(range(len(sources) + 1))}}}
-    request = {"numbered_messages": dict(enumerate(sources, start=1)), "selected_goal": data["selected_goal"],
-               "device_time": turn.prompt()["local_time"], "time_zone": turn.zone, "proposed_start": changes["start"]}
-    source = json_object(await generate(model_messages(instructions, request, schema=schema), 24) or "").get("source")
-    if type(source) is int and 1 <= source <= len(sources):
-        return changes | {"timing": sources[source - 1]}
-    return changes
-
-
 async def plan_edit(turn, goal, context, generate):
     data = {key: value for key, value in context.items() if key != "goals"}
     data["selected_goal"] = describe(goal, 1, None) | {"task": goal["prompt"]}
@@ -96,6 +73,11 @@ async def plan_edit(turn, goal, context, generate):
     schema = await edit_schema(data, generate)
     if schema is None:
         return None
+    expected_time = None
+    if "start" in schema["properties"]:
+        expected_time = await read_edit_time(data, generate)
+        if expected_time is None:
+            return None
     instructions = EDIT_GOAL
     for _ in range(2):
         changes = json_object(await generate(model_messages(instructions, data, schema=schema), 260) or "")
@@ -109,11 +91,15 @@ async def plan_edit(turn, goal, context, generate):
         if "frequency" in changes and (type(changes["frequency"]) is not int or changes["frequency"] not in FREQUENCIES):
             raise UnsupportedSchedule
         try:
-            changes = await ground_time_edit(turn, changes, data, generate)
-            if (isinstance(start := changes.get("start"), str) and len(start) > 10
-                    and (weekday := weekday_selector({"query": changes.get("timing")}))):
-                day = with_weekday({}, weekday, turn.zone, turn.started)["start_date"]
-                changes = changes | {"start": day + start[10:]}
+            if expected_time:
+                start = changes["start"]
+                if (isinstance(start, str) and len(start) > 10
+                        and (weekday := weekday_selector({"query": expected_time["timing"]}))):
+                    day = with_weekday({}, weekday, turn.zone, turn.started)["start_date"]
+                    start = day + start[10:]
+                if start != expected_time["start"]:
+                    raise ValueError(f"The owner's time instruction resolves to {expected_time['start']} in the device zone.")
+                changes.update(expected_time)
             if changes.keys() == {"format_instruction"}:
                 result = await plan_output_edit(turn, data, generate)
                 if result != "other":

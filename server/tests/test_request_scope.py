@@ -113,13 +113,20 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, ({"questions": ["Where is the library?"]}, ["q-2"], {"turn": "2"}))
 
     async def test_question_pagination_can_continue_or_start_fresh_with_an_existing_cursor(self):
-        turn = SimpleNamespace(text="And the earlier two?", history=[{"text": "A prior question", "recall_cursor": {"turn": "2"}}])
+        turn = SimpleNamespace(text="And the earlier two?", history=[
+            {"kind": "question", "text": "Quote my last question."},
+            {"kind": "answer", "text": "A prior question", "recall_cursor": {"turn": "2"}}])
         calls = [{"name": "past_questions", "before": "last_result", "count": 1}]
         for origin in ("before_previous_page", "latest"):
             model = AsyncMock(return_value=json.dumps({"origin": origin, "count": 2}))
             tool, = await question_page(turn, calls, model)
             self.assertEqual(tool["count"], 2)
             self.assertEqual(tool.get("before"), "last_result" if origin == "before_previous_page" else None)
+            messages = model.await_args.args[0]
+            self.assertEqual([m["role"] for m in messages], ["system", "user", "assistant", "user"])
+            self.assertEqual(messages[1]["content"], turn.history[0]["text"])
+            self.assertEqual(messages[2]["content"], turn.history[1]["text"])
+            self.assertEqual(json.loads(messages[-1]["content"]), {"latest_request": turn.text})
 
     async def test_deadline_is_resolved_independently_in_the_devices_zone(self):
         turn = SimpleNamespace(text="Yarın saat üçte bana hatırlat.", zone="Europe/Istanbul")

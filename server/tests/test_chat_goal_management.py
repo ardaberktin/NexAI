@@ -7,7 +7,7 @@ from uuid import uuid4
 from conversation_fixtures import unlock
 from nex.assistant import Assistant
 from nex.conversation.goal_edit import PDF_MODE
-from nex.conversation.goal_edit_fields import CHOOSE_FIELDS
+from nex.conversation.goal_edit_fields import CHOOSE_FIELDS, READ_EDIT_TIME
 from nex.conversation.goal_edit_receipt import VERIFY_EDIT, WRITE_EDIT
 from nex.conversation.goal_management_prompts import (
     CHOOSE_DELETION_SCOPE,
@@ -49,6 +49,7 @@ class ChatGoalManagementTests(unittest.TestCase):
         self.other = self.save("Pick up the dry cleaning")
         self.decision = "complete"
         self.edit = {}
+        self.independent_time = None
         self.verify = lambda: "MATCH"
         self.reads = 0
         self.intent = "MANAGE"
@@ -83,6 +84,13 @@ class ChatGoalManagementTests(unittest.TestCase):
         if prompt == CHOOSE_FIELDS:
             return json.dumps({"fields": [key for key in self.edit if key not in {"question", "timing"}],
                                "authorization": data["latest_edit_request"]})
+        if prompt == READ_EDIT_TIME:
+            if self.independent_time is not None:
+                return json.dumps(self.independent_time)
+            instant = datetime.fromisoformat(self.edit["start"])
+            return json.dumps({"quote": self.edit["timing"], "day": instant.date().isoformat(),
+                               "hour": instant.hour % 12 or 12, "period": "pm" if instant.hour >= 12 else "am",
+                               "minute": instant.minute})
         if prompt.startswith(EDIT_GOAL):
             return json.dumps(self.edit)
         if prompt.startswith(VERIFY_CHANGE):
@@ -270,6 +278,23 @@ class ChatGoalManagementTests(unittest.TestCase):
             self.ask("The pass might get here tomorrow.", session=session)
             self.assertEqual(self.goals.detail(self.card["id"])["revision"], self.card["revision"])
             self.assertEqual(len(self.goals.overview()), 2)
+
+    def test_a_quoted_time_cannot_authorize_a_different_deadline(self):
+        day = (datetime.now(UTC) + timedelta(days=4)).date().isoformat()
+        self.card = self.goals.save(self.card["id"], self.card | {"scheduled_at": f"{day}T15:00+00:00"})
+        self.intent = "EDIT"
+        self.decision = "edit"
+        session = unlock(self.store)
+        words = "five that afternoon"
+        self.independent_time = {"quote": words, "day": day, "hour": 5, "period": "pm", "minute": 0}
+        self.edit = {"start": f"{day}T16:00", "timing": words}
+        self.ask(f"Move the library pass reminder to {words}.", session=session)
+        saved = self.goals.detail(self.card["id"])
+        self.assertEqual(saved["revision"], self.card["revision"])
+        self.assertTrue(saved["scheduled_at"].startswith(f"{day}T15:00"))
+        self.edit = {"start": f"{day}T17:00", "timing": "5 that afternoon"}
+        self.ask(f"Move the library pass reminder to {words}.", session=session)
+        self.assertTrue(self.goals.detail(self.card["id"])["scheduled_at"].startswith(f"{day}T17:00"))
 
     def test_concurrent_edit_invalidates_a_pending_delete(self):
         def rename_before_commit():
