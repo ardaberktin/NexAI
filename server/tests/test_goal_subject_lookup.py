@@ -13,11 +13,29 @@ class GoalSubjectLookupTests(unittest.IsolatedAsyncioTestCase):
     async def test_reported_outcome_needs_an_exact_reference_to_only_one_title(self):
         titles = [{"target": 2, "title": "Collect the library card"}, {"target": 5, "title": "Collect the transit pass"}]
         question = "The transit pass arrived. Mark that goal done."
-        for target, words, expected in ((5, "transit pass", titles[1]), (2, "transit pass", None),
-                                        (5, "transit passport", None), (2, "the", None), (None, None, None)):
-            with self.subTest(target=target, words=words):
-                generate = AsyncMock(return_value=json.dumps({"target": target, "subject": words}))
-                self.assertEqual(await completed_subject(titles, question, generate), expected)
+        for words in ([], ["transit pass", "library card"], ["transit passport"], ["transit pas"], ["the"],
+                      [None], [""], "transit pass", None):
+            with self.subTest(words=words):
+                generate = AsyncMock(return_value=json.dumps({"subjects": words}))
+                self.assertIsNone(await completed_subject(titles, question, generate))
+
+    async def test_completion_depends_on_the_owners_report_across_saved_goal_orders(self):
+        for subject, question, title, sibling in (
+            ("transit pass", "The transit pass arrived.", "Collect transit pass", "Collect library card"),
+            ("mavi dosya", "Mavi dosya tamamlandı.", "Mavi dosya teslimi", "Yeşil dosya teslimi"),
+        ):
+            rows = [{"target": 2, "title": title}, {"target": 5, "title": sibling}]
+            for candidates in (rows, rows[::-1]):
+                with self.subTest(subject=subject, titles=[row["title"] for row in candidates]):
+                    model = AsyncMock(return_value=json.dumps({"subjects": [subject]}))
+                    self.assertEqual(await completed_subject(candidates, question, model), rows[0])
+                    messages, _ = model.await_args.args
+                    self.assertEqual(json.loads(messages[1]["content"]), {"message": question})
+
+    async def test_identical_saved_titles_cannot_authorize_a_single_completion(self):
+        rows = [{"target": number, "title": "Collect library card"} for number in (3, 7)]
+        model = AsyncMock(return_value='{"subjects":["library card"]}')
+        self.assertIsNone(await completed_subject(rows, "I collected my library card.", model))
 
     async def test_clarification_separates_requested_and_protected_targets(self):
         candidates = [{"target": 3, "title": "Greenhouse humidity"}, {"target": 7, "title": "Greenhouse temperature"}]
