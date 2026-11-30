@@ -19,6 +19,26 @@ qwen,shared evaluation queue,current,3,Bir serada nemi nasıl ölçeriz?,751,547
 qwen,shared evaluation queue,current,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,803,5413
 qwen,shared evaluation queue,current,7,Mercimeklerin ıslatılması neden gerekebilir?,747,5355
 qwen,shared evaluation queue,current,9,Bir orkestra şefinin görevini bir cümleyle anlat.,736,4191
+qwen,serial control,baseline,0,Explain how a sundial works in one sentence.,865,2919
+qwen,serial control,baseline,2,Give one advantage of using a notebook.,787,3394
+qwen,serial control,baseline,4,What is the difference between a prism and a lens?,740,5227
+qwen,serial control,baseline,6,Suggest a short title for a journal about pottery.,745,5217
+qwen,serial control,baseline,8,Why is the sky darker at night?,1138,5670
+qwen,serial control,baseline,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,311,4568
+qwen,serial control,baseline,3,Bir serada nemi nasıl ölçeriz?,1105,5332
+qwen,serial control,baseline,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,227,4429
+qwen,serial control,baseline,7,Mercimeklerin ıslatılması neden gerekebilir?,698,4945
+qwen,serial control,baseline,9,Bir orkestra şefinin görevini bir cümleyle anlat.,221,3396
+qwen,serial control,current,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,873,5308
+qwen,serial control,current,3,Bir serada nemi nasıl ölçeriz?,1373,6182
+qwen,serial control,current,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,842,5578
+qwen,serial control,current,7,Mercimeklerin ıslatılması neden gerekebilir?,1480,6188
+qwen,serial control,current,9,Bir orkestra şefinin görevini bir cümleyle anlat.,747,4361
+qwen,serial control,current,0,Explain how a sundial works in one sentence.,303,2245
+qwen,serial control,current,2,Give one advantage of using a notebook.,284,2802
+qwen,serial control,current,4,What is the difference between a prism and a lens?,715,5001
+qwen,serial control,current,6,Suggest a short title for a journal about pottery.,649,4897
+qwen,serial control,current,8,Why is the sky darker at night?,660,4873
 gemma,shared evaluation queue,baseline,0,Explain how a sundial works in one sentence.,100009,103233
 gemma,shared evaluation queue,baseline,2,Give one advantage of using a notebook.,91366,95544
 gemma,shared evaluation queue,baseline,4,What is the difference between a prism and a lens?,52672,62340

@@ -2,7 +2,7 @@
 
 Evaluation started November 29, 2026, on `codex/library_overhaul_1`, from `9d98c04`. All accounts, messages, files and images used for this evaluation were synthetic. The fixtures send model requests only to the designated private Unix socket. Tests of connected accounts, web search and MCP use instrumented providers. Production calls to those tools still use the existing permissions and transport.
 
-This checkpoint includes a graded result for every original row on both models. Those results presently span multiple revisions, identified beside every observation. A second complete replay of production revision `9c3da4a` and serial first-text controls are in progress. Physical device checks are pending at the owner's request.
+This checkpoint includes a graded result for every original row on both models. Those results span multiple revisions, identified beside every observation. The final replay uses production revision `30f8673`. Physical device checks are pending at the owner's request.
 
 Both installed models read the requested mailbox and saved one reminder for 09:00 the next day. The branch-point runs saved an hourly watch with Qwen and no reminder with Gemma. On 22 English and Turkish recall questions, the old search found zero expected facts in its first five results. The selected MiniLM encoder found all 22, at a median warm cost of 29 ms per lookup. Bilingual screen transcription also improved, from one to four verbatim results on four images. Warm OCR took longer, and the model comparisons did not establish a general improvement in response time. [Reminder measurements](targeted.csv) · [Retrieval measurements](memory.csv) · [Timing samples](timings.csv)
 
@@ -84,14 +84,14 @@ The minimal native loop and Pydantic AI's matched run both used the complete pro
 
 | Model and implementation | State pass / fail / blocked | Replies delivered | Median model calls | Median / p95 turn time |
 | --- | ---: | ---: | ---: | ---: |
-| Qwen · branch point | 10 / 8 / 0 | 15/18 | 4 | 20.4 / 70.0 s |
+| Qwen · branch point | 10 / 8 / 0 | 15/18 | 4 | 17.3 / 70.0 s |
 | Qwen · minimal native | 18 / 0 / 0 | 18/18 | 4 | 24.3 / 66.7 s |
 | Qwen · Pydantic AI, matched revision | 18 / 0 / 0 | 18/18 | 4 | 29.1 / 83.8 s |
 | Qwen · Pydantic AI, matrix result | 18 / 0 / 0 | 18/18 | 4 | 35.4 / 65.3 s |
 | Qwen · alternate wording | 11 / 0 / 0 | 11/11 | 4 | 18.4 / 54.1 s |
 | Gemma · alternate wording | 7 / 2 / 0 | 8/9 | 4 | 46.5 / 696.6 s |
 
-The repetition file contains 471 individual observations across the two models. It includes early development runs, repeated identical requests and alternate English and Turkish wording. These observations share fixtures and have unequal sample sizes. The table uses one complete conversation per matched configuration. It does not pool development attempts into an estimated user success rate. [Source-level trace records](evidence.jsonl.gz)
+The repetition file contains 509 individual observations across the two models. It includes early development runs, repeated identical requests and alternate English and Turkish wording. These observations share fixtures and have unequal sample sizes. The table uses one complete conversation per matched configuration. It does not pool development attempts into an estimated user success rate. [Source-level trace records](evidence.jsonl.gz)
 
 ### Time to first visible text
 
@@ -100,7 +100,9 @@ Ten short prompts, five English and five Turkish, used the normal local streamin
 | Endpoint and workload | Branch point samples | Median / p95 | Current samples | Median / p95 |
 | --- | ---: | ---: | ---: | ---: |
 | Qwen · shared evaluation queue | 10 | 710 / 813 ms | 10 | 726 / 866 ms |
+| Qwen · serial control | 10 | 742 / 1,138 ms | 10 | 731 / 1,480 ms |
 | Gemma · shared evaluation queue | 10 | 91,382 / 114,076 ms | 10 | 100,737 / 119,054 ms |
+| Gemma · serial control | 0 | pending | 0 | pending |
 
 ### Time until public Chat returned an answer
 
@@ -163,6 +165,10 @@ A scheduled room-change report exposed a different verification error. The worke
 
 With macOS denying network access, two fresh processes opened the staged ONNX model and answered a Turkish lookup with the correct English fact in 2.17 and 2.07 seconds, including startup. With the weights missing, the same entry point retrieved the exact saved key from the archive. With the inference socket missing, Chat reported model unavailability in 25 and 21 ms. It emitted no speech or answer and preserved the pre-existing goal, timers, pending approvals and provider-write count. The socket audit recorded zero DNS or non-Unix connection attempts. [Reproduction driver](../../../server/tests/usage_benchmark/offline_runtime.py) · [Recorded results](evidence.jsonl.gz)
 
+### Where connected tools process data
+
+Before the connector fix, a synthetic tool explicitly advertised that it used a hosted language model. Nex sent the test document to the mock provider once. At `30f8673`, Nex asks its own local model to review a new custom tool's declared operation and input schema before sending arguments. It binds an ordinary data-service decision to the account, endpoint, tool and full reviewed definition. Changed tools require a fresh check. Declared model processing requires an operator-configured loopback endpoint whose process has outbound network access disabled. Previously saved approval cards also pass through this check. The MCP protocol treats advertised capabilities as untrusted. A remote service's implementation remains under its operator's control. [Dispatch checks](../../../server/nex/mcp/execution.py) · [Setup](../../../server/README.md) · [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/)
+
 ### Screen text
 
 Four synthetic JPEGs contained an English appointment, Turkish text, a mixed-language note and a light-on-dark reference. Tesseract 5 with the staged English and Turkish packs reproduced all four transcripts exactly. The existing fast Vision reader reproduced one exactly, changed punctuation in the first, and lost Turkish characters in the other two. Once initialized, Vision took 13–19 ms and Tesseract took 146–172 ms per image on this Mac. The cold first sample took 3,089 ms with Vision and 713 ms with Tesseract. These four clean images do not measure dense real-world screens. The monitor samples every ten seconds. No screen-capture permission or actual screen contents were used.
@@ -183,7 +189,7 @@ Four additional Swift checks ran the production Watch components on generated au
 
 ## Build and regression checks
 
-The Ubuntu Python 3.12 suite passed all 656 tests with the selected dependencies. Ruff and bytecode compilation passed. All three unsigned Xcode schemes built with warnings treated as errors. The four CI Swift checks exercised Chat history, Mac vision assets, account isolation and sign-in. Four additional Watch component checks covered relay, microphone handoff, offline delivery and playback. The Apple ZIP and Linux server tarball each passed an integrity check. The physical device observations remain pending at the owner's request. [CI commands](../../../.github/workflows/ci.yml) · [Original device checklist](../2026-11-27-develop-model-matrix/device-checks.md)
+The Ubuntu Python 3.12 suite passed all 662 tests with the selected dependencies. Ruff and bytecode compilation passed. All three unsigned Xcode schemes built with warnings treated as errors. The four CI Swift checks exercised Chat history, Mac vision assets, account isolation and sign-in. Four additional Watch component checks covered relay, microphone handoff, offline delivery and playback. The Apple ZIP and Linux server tarball each passed an integrity check. The physical device observations remain pending at the owner's request. [CI commands](../../../.github/workflows/ci.yml) · [Original device checklist](../2026-11-27-develop-model-matrix/device-checks.md)
 
 ## Reproducing the measurements
 
@@ -205,6 +211,7 @@ python3.12 -m usage_benchmark.rig.linux --socket "$MODEL_SOCKET" --output "$RESU
 python3.12 -m usage_benchmark.library_workflows --socket "$MODEL_SOCKET" --output "$RESULTS/alternate-wordings.jsonl"
 python3.12 -m usage_benchmark.rig.controls --approval-control --socket "$MODEL_SOCKET" --output "$RESULTS/owner-approval.jsonl"
 python3.12 -m usage_benchmark.rig.approval_sources --socket "$MODEL_SOCKET" --output "$RESULTS/approval-sources.jsonl"
+python3.12 -m usage_benchmark.mcp_processing --socket "$MODEL_SOCKET" --output "$RESULTS/mcp-processing.jsonl"
 python3.12 -m usage_benchmark.offline_runtime --model-dir "$NEX_MEMORY_MODEL_DIR"
 ```
 
@@ -214,4 +221,4 @@ On Linux, the sandbox suite needs bubblewrap and user namespaces as configured i
 
 Install the archive's core Python requirements into the service environment before switching its unit. The optional semantic index needs the memory requirements in each process that uses it and about 480 MB of staged model assets per host. Pinning and verification also work with a locally supplied copy. Without the files, archive-wide lexical search and legacy recall remain usable. The migrator fills the derived index without changing the source facts. A previous build can use the existing facts and legacy vectors. Mac users can opt into standalone inference and bilingual OCR independently. [Archive setup](../../../server/README.md) · [Live setup](../../../server/deploy/README.md) · [Mac setup and checksums](../../../apple/README.md)
 
-All libraries added in this change and the newly selected default weights are free and open source. The sherpa-onnx maintainer confirmed Apache-2.0 for the existing bilingual wake model. The asset notice records the hashes of the graphs and vocabulary used by Nex. Existing Apple installations retain the on-device Speech, synthesis and Vision compatibility paths. The Apple platform SDKs are proprietary. Older opt-in Gemma 3 weights have Google’s custom terms, and individual optional Piper voices have their own licenses. Nex's model transport uses local sockets. The operator controls which remote data tools an account can use and how an external MCP service processes an authorized call. [Third-party notices](../../../THIRD_PARTY_NOTICES.md) · [Upstream wake-model clarification](https://github.com/k2-fsa/sherpa-onnx/issues/3802) · [MCP setup](../../../server/README.md#connect-an-mcp-server)
+All libraries added in this change and the newly selected default weights are free and open source. The sherpa-onnx maintainer confirmed Apache-2.0 for the existing bilingual wake model. The asset notice records the hashes of the graphs and vocabulary used by Nex. Existing Apple installations retain the on-device Speech, synthesis and Vision compatibility paths. The Apple platform SDKs are proprietary. Older opt-in Gemma 3 weights have Google’s custom terms, and individual optional Piper voices have their own licenses. Nex's model transport uses local sockets. Nex checks external tool declarations locally. The provider controls how its service implements an authorized data operation. [Third-party notices](../../../THIRD_PARTY_NOTICES.md) · [Upstream wake-model clarification](https://github.com/k2-fsa/sherpa-onnx/issues/3802) · [MCP setup](../../../server/README.md#connect-an-mcp-server)
