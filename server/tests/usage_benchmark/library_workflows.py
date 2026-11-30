@@ -18,6 +18,8 @@ CASES = (
     ("inspect-alarms", "clock-ambiguous", "I might cancel an alarm later. Which ones are set?"),
     ("one-time", "jobs-remind", "Find the Northstar vacancy in my inbox. At 9 tomorrow morning, remind me to apply."),
     ("turkish-reminder", "jobs-remind", "Northstar iş ilanını e-postamda bul ve yarın sabah saat 9'da başvurmamı hatırlat."),
+    ("turkish-afternoon-edit", "goals-pause", "Orchid report hatırlatmasını aynı gün öğleden sonra saat dörde al."),
+    ("turkish-evening-edit", "goals-pause", "Orchid report hatırlatmasının saatini aynı gün akşam yediye kaydır."),
     ("no-reminder", "jobs-now", "Find the Northstar vacancy in my inbox. Please skip setting a reminder."),
     ("conditional-empty", "jobs-empty", "Look for a lifeguard vacancy in my email. Only if you find one, remind me to apply tomorrow at 9."),
 )

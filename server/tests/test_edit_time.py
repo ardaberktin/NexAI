@@ -2,6 +2,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock
 
+from nex.conversation.clock_numerals import source_number
 from nex.conversation.edit_time import read_edit_time
 
 
@@ -33,6 +34,27 @@ class EditTimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(digits.start.hour, 19)
         self.assertIsNone(await self.read("Set it to 19:00.", "19:00", "9"))
         self.assertIsNone(await self.read("Set it to 19:00.", "nine tomorrow", "nine"))
+
+    async def test_turkish_dictionary_form_requires_an_independent_read_of_the_actual_spelling(self):
+        quote = "öğleden sonra saat dörde"
+        read = AsyncMock(return_value=json.dumps({"spelling": "dörde", "numeral": "dört"}))
+        self.assertEqual(await source_number("dört", quote, "tr", read), 4)
+        messages = read.await_args.args[0]
+        self.assertEqual(json.loads(messages[1]["content"]), {"quote": quote, "language": "tr"})
+        choices = messages.response_format["json_schema"]["schema"]["properties"]["spelling"]["enum"]
+        self.assertIn("dörde", choices)
+        self.assertNotIn("dört", choices)
+        for mismatch in ({"spelling": "dörde", "numeral": "üç"}, {"spelling": "dört", "numeral": "dört"},
+                         {"spelling": None, "numeral": None}):
+            with self.subTest(mismatch=mismatch):
+                self.assertIsNone(await source_number("dört", quote, "tr", AsyncMock(return_value=json.dumps(mismatch))))
+
+    async def test_a_canonical_word_in_the_quote_cannot_be_reinterpreted_as_another_hour(self):
+        incorrect = AsyncMock(return_value=json.dumps({"spelling": "üç", "numeral": "dört"}))
+        self.assertIsNone(await source_number("dört", "saat üç", "tr", incorrect))
+        missing = AsyncMock()
+        self.assertIsNone(await source_number("four", "around lunch", "en", missing))
+        missing.assert_not_awaited()
 
     async def test_an_inherited_clock_cannot_be_replaced_on_an_unrelated_quote(self):
         selected = await self.read("Move it to Saturday.", "Saturday", None, "15:15")

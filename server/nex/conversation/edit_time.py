@@ -1,14 +1,11 @@
 """Validate a goal's requested local time against its previous value and the owner's words."""
 
-import re
 from dataclasses import dataclass
 from datetime import date, datetime, time
-from functools import cache
-
-from num2words import num2words
 
 from ..goal_writing import json_object, model_messages
 from ..recall_dates import time_zone
+from .clock_numerals import source_number
 
 READ_EDIT_TIME = """Read the owner's requested change to a saved reminder. Return hour_word as only
 the digits or number word the owner used for the new hour. Copy its original spelling. Use null
@@ -29,38 +26,6 @@ SCHEMA = {"anyOf": [
 ]}
 
 
-def numeral_key(text):
-    return "".join(text.casefold().replace("-", " ").split())
-
-
-@cache
-def hour_names(language):
-    return {numeral_key(num2words(number, lang=language)): number for number in range(24)}
-
-
-async def hour_number(word, language, generate):
-    if word.isdecimal():
-        number = int(word)
-        return number if number < 24 else None
-    names = hour_names(language)
-    if (number := names.get(numeral_key(word))) is not None:
-        return number
-    # An inflected numeral can have a different surface form from the dictionary entry.
-    # Give only the selected token to the local model. No calendar or proposed time is needed.
-    schema = {"type": "object", "properties": {"numeral": {"enum": [*names, None]}},
-              "required": ["numeral"], "additionalProperties": False}
-    task = "Choose the dictionary form of this hour numeral. Use null for anything that is not a number."
-    raw = await generate(model_messages(task, {"word": word, "language": language}, schema=schema), 32)
-    result = json_object(raw or "").get("numeral")
-    return names.get(result) if isinstance(result, str) else None
-
-
-def contains_numeral(quote, word):
-    # Validate the model-selected argument as a whole numeral, including an attached clock suffix on digits.
-    boundary = r"\d" if word.isdecimal() else r"\w"
-    return re.search(rf"(?<!{boundary}){re.escape(word)}(?!{boundary})", quote, re.IGNORECASE) is not None
-
-
 async def resolved_clock(value, data, generate):
     clock = time.fromisoformat(value["clock"])
     minute, period, word = value["minute"], value["period"], value["hour_word"]
@@ -70,10 +35,8 @@ async def resolved_clock(value, data, generate):
     clock = clock.replace(minute=minute)
     if word is None:
         return clock
-    if not isinstance(word, str) or not 1 <= len(word.strip()) <= 32 or not contains_numeral(value["quote"], word):
-        return None
     language = data.get("language") if data.get("language") in ("en", "tr") else "en"
-    hour = await hour_number(word, language, generate)
+    hour = await source_number(word, value["quote"], language, generate)
     if hour is None:
         return None
     if 1 <= hour <= 12:

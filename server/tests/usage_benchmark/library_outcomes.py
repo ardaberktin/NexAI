@@ -55,6 +55,12 @@ def outcome(row):
         return not clocks
     if case in {"clock-ambiguous", "inspect-alarms"}:
         return clocks == before["clocks"] and any(t.get("operation") == "list" for plan in row["plans"] for t in plan)
+    if case in {"turkish-afternoon-edit", "turkish-evening-edit"}:
+        original = before["goals"]
+        hour = 16 if case == "turkish-afternoon-edit" else 19
+        return (len(original) == len(goals) == 1 and goals[0]["id"] == original[0]["id"]
+                and goals[0]["prompt"] == original[0]["prompt"] and goals[0]["frequency_minutes"] == 1440
+                and due_at(goals[0], hour, goal=True))
     if case == "parcel-lifecycle":
         if turn == 3:
             return bool(before["goals"]) and not goals
