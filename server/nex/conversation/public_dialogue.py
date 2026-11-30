@@ -2,7 +2,7 @@
 
 from ..goal_schedule import FREQUENCIES
 from ..goal_writing import json_object, model_messages
-from .word_order import compare_words
+from .word_order import comparison_task
 
 PUBLIC = """You are Nex. Respond to the person's latest message as a participant in the conversation.
 If they share an experience or feeling, speak to that experience. Use reference information only
@@ -43,7 +43,7 @@ async def writing_task(turn, data, generate):
     raw = await generate(model_messages(CHOOSE_REVISION, exchange, schema=MODE), 30)
     mode = json_object(raw or "").get("mode")
     if mode == "rewrite_answer":
-        if comparison := await compare_words(previous["content"], turn, generate):
+        if comparison := await comparison_task(previous["content"], turn, generate):
             return comparison
         return REWRITE, exchange | {"language": turn.language, "spoken": turn.spoken}
     if mode == "follow_up":

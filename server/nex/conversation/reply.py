@@ -70,7 +70,7 @@ from .skill_tool import call_skill
 from .tools import Evidence, bounded, fetch
 from .verify_tool_reply import verify_or_revise
 from .web_citations import merge_pages, review_web_reply, verified_web
-from .word_order import compare_words
+from .word_order import comparison_task
 
 
 def reply(turn, text, engine="local_model", sources=()):
@@ -326,7 +326,7 @@ async def compose_matched(turn, generate, tokens, preferences):
     instructions = WRITE_MATCHED
     current_private = turn.private_chat and turn.recalled_chat.get("current_private_exchange") is True
     if current_private:
-        if task := await compare_words(question["text"], turn, generate):
+        if task := await comparison_task(question["text"], turn, generate):
             instructions, data = task
         instructions += "\nThe prior exchange is context. No tool action was taken on the current turn."
     instructions, data = with_preferences(instructions, data, preferences)

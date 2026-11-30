@@ -9,6 +9,7 @@ from nex.conversation.reply import compose
 from nex.conversation.word_order import (
     ANSWER,
     CRITERION,
+    CURRENT_QUANTITIES,
     checked_order,
     order_labels,
     sorting_language,
@@ -85,7 +86,21 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
         except ImportError:
             self.skipTest("The optional ICU binding is not installed.")
         self.assertEqual(order_labels(["İpek", "Işık", "Irmak", "İzmir"], "tr"), ["Irmak", "Işık", "İpek", "İzmir"])
-        for words, actual in (("Turkish alphabetical order", "tr"), ("Swedish alphabet", None)):
+        for words, actual in (("Turkish alphabetical order", "tr"), ("Swedish alphabet", None),
+                              ("alphabetically", "en"), ("alphabetical order", "en")):
             selected = sorting_language({"alphabet": "other", "alphabet_words": words},
                                         "Use the " + words + ".", "Answer in English.", "en")
             self.assertEqual(selected, actual)
+
+    async def test_recalculate_with_both_owner_measurements_after_a_correction(self):
+        earlier = "The left board weighs 25 grams and the right weighs 40. Which is heavier?"
+        self.turn.history = ({"kind": "question", "text": earlier},
+                             {"kind": "answer", "text": "The right board is heavier."})
+        self.turn.text = "I reweighed the left board. It is 50 grams. Which is heavier now?"
+        generate = AsyncMock(side_effect=['{"mode":"rewrite_answer"}', '{"operation":"numeric"}', "The left board."])
+        self.assertEqual(await compose(self.turn, {}, generate), "The left board.")
+        message = generate.await_args.args[0]
+        self.assertEqual(message[0]["content"], CURRENT_QUANTITIES)
+        self.assertEqual(json.loads(message[1]["content"]),
+                         {"earlier_question": earlier, "latest_request": self.turn.text,
+                          "requested_language": "en", "spoken": False})
