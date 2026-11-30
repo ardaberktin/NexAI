@@ -1,7 +1,7 @@
 """Check model-extracted action claims against the current turn's tool outcomes."""
 
 from ..goal_schedule import FREQUENCIES
-from ..goal_writing import json_object, model_messages, yes_no
+from ..goal_writing import json_object, model_messages
 from ..store import excerpt
 
 VERIFY_TOOL_REPLY = """Extract what the draft actually claims. Return JSON with these fields.
@@ -63,16 +63,7 @@ async def verified_tool_reply(question, draft, tools, local_time, generate):
     if not mail_claim_matches(claims["mail_search"], gmail):
         if claims["mail_search"] != "none" or not data.get("returned_messages"):
             return False
-        # A direct summary may never mention searching. Verify the actual excerpt and attribution
-        # independently before accepting it as a completed read.
-        instructions = ("Judge only what the answer says about the mailbox read. Does it identify a returned "
-                        "message as found or accurately describe its contents? Identifying a found message by "
-                        "its subject is sufficient for a request to act on it. Quoted dialogue belongs to "
-                        "the message. Ignore separate operations such as a change pending approval. Answer NO "
-                        "for a denied search, an offer to search, a mailbox claim absent from the evidence, "
-                        "or an answer that omits the mail result. Answer only YES or NO.")
-        evidence = {key: data[key] for key in ("question", "draft", "returned_messages")}
-        if yes_no(await generate(model_messages(instructions, evidence), 8)) is not True:
+        if not await identifies_message(draft, data["returned_messages"], generate):
             return False
     saved = "schedule_text" in goal
     return (claims["saved_watch"] is saved
@@ -86,3 +77,24 @@ def mail_claim_matches(claim, gmail):
     if gmail and gmail.get("status") in {"ok", "empty"}:
         return claim == "checked"
     return claim in ("none", "unavailable")
+
+
+async def identifies_message(draft, messages, generate):
+    """Verify an implicit read by locating its source in both the actual reply and returned email."""
+    instructions = ("Match the email mentioned in the assistant's answer to a returned record. "
+                    "A report of finding the message, or a fact from its contents, identifies it. "
+                    "Ignore separate actions awaiting approval. A quotation reported as dialogue belongs "
+                    "to the message. If the answer identifies an email accurately, choose its number and "
+                    "copy the supporting words from the answer and source. Choose null if the answer "
+                    "omits the result, merely proposes a search, denies finding it, or contradicts the record.")
+    fields = {"message": {"enum": [None, *range(1, len(messages) + 1)]},
+              "answer_words": {"type": "string"}, "source_words": {"type": "string"}}
+    schema = {"type": "object", "required": list(fields), "properties": fields, "additionalProperties": False}
+    data = {"answer": draft, "returned_records": [{"number": i, **item} for i, item in enumerate(messages, 1)]}
+    match = json_object(await generate(model_messages(instructions, data, schema=schema), 105) or "")
+    number, answer, source = (match.get(field) for field in fields)
+    if (type(number) is not int or not 1 <= number <= len(messages)
+            or not isinstance(answer, str) or not isinstance(source, str) or not answer.strip() or not source.strip()):
+        return False
+    return (answer.strip().casefold() in draft.casefold()
+            and any(source.strip().casefold() in field.casefold() for field in messages[number - 1].values()))

@@ -8,11 +8,25 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from nex.goal_progress import GOAL_STATE_PROMPT, compare_observations
+from nex.goal_runner import verify_web_update
 from nex.goals import Goals
 from nex.store import Store
 
 
 class GoalProgressTests(unittest.TestCase):
+    def test_link_listed_in_a_source_can_be_reported_but_never_used_as_a_read_page(self):
+        source, link = "https://gallery.example/", "https://gallery.example/tickets"
+        evidence = {"web": [{"url": source, "text": f"Reserve seats at {link}."}]}
+        check = Mock(return_value="YES")
+        self.assertTrue(verify_web_update(check, {"goal": "Find the ticket link"}, evidence, f"Tickets: {link}"))
+        payload = json.loads(check.call_args.args[0][-1]["content"])
+        self.assertEqual(payload["links_visible_on_retrieved_pages"], {link: source})
+        check.return_value = "NO"
+        self.assertFalse(verify_web_update(check, {"goal": "Find prices"}, evidence, f"Tickets cost $45 per {link}"))
+        check.reset_mock()
+        self.assertFalse(verify_web_update(check, {"goal": "Find prices"}, evidence, "Visit https://unseen.example/"))
+        check.assert_not_called()
+
     def test_web_comparison_keeps_values_attested_by_their_own_occurrence(self):
         saved = {"scratchpad": ["The old reading was amber."]}
         current = [{"text": "The current reading is blue."}]

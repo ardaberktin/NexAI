@@ -2,6 +2,7 @@
 
 from ..goal_writing import json_object, model_messages, yes_no
 from ..model_context import direct_generation
+from .lookup_requirement import lookup_message, resolve_lookup
 
 SOURCES = {"mailbox": "gmail", "calendar": "calendar", "task_list": "ticktick",
            "recordings": "archive", "public_web": "web"}
@@ -82,6 +83,13 @@ async def review_scope(generate, request, history, choices, workflow, prerequisi
         # a tool identifier as timing. Only a grounded independent decision releases that hold.
         workflow, prerequisites = "general", frozenset()
     category = scope.get("lookup_source")
+    if category in SOURCES and scope["lookup_words"] is None and immediate:
+        readers = [{"service": server, "tool": tool.name} for server, tool in choices.values() if tool.read_only]
+        raw = await direct(lookup_message(request, SOURCES, readers), 90)
+        category, words = resolve_lookup(raw, request, SOURCES, readers)
+        if category == "unclear":
+            return "clarify", frozenset()
+        scope["lookup_words"] = words
     if source := SOURCES.get(category):
         if quoted(scope["lookup_words"], request):
             return "mixed", prerequisites | {source}

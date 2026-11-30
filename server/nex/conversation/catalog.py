@@ -37,7 +37,8 @@ CATALOG = {
     "archive": "Search only the user's recordings and past dialogue. query = topic keywords. "
                "Optional date YYYY-MM-DD or last month.",
     "age": "Calculate age from the owner’s birth date. query = requested time units, e.g. years or months and days.",
-    "past_questions": "Quote earlier user requests. Supply count (1–8), date bounds if asked, and before='last_result' "
+    "past_questions": "Quote earlier user requests. Set query to the requested subject, or to an empty string "
+                      "for questions on any subject. Supply count (1–8), date bounds if asked, and before='last_result' "
                       "only if the user means before the prior quoted request. For the last question use "
                       '{"name":"past_questions","count":1}. For the last two use count:2.',
     "activities": "Read recorded activity. mode = current, range, or latest. For range choose start_date/end_date "
@@ -68,7 +69,7 @@ OPTIONS = {
     "agenda": {"start_date", "end_date"}, "calendar": {"start_date", "end_date"},
     "ticktick": {"lists", "access_check", "start_date", "end_date"}, "daybook": {"date"},
     "activities": {"date", "mode", "category", "start_date", "end_date", "start_at", "end_at"},
-    "past_questions": {"count", "before", "start_date", "end_date"},
+    "past_questions": {"query", "count", "before", "start_date", "end_date"},
     "archive": {"date", "start_date", "end_date"}, "memory": {"file", "terms"},
     "save_memory": {"file"}, "goal": {"start", "timing", "frequency", "check_in", "target", "watch_provider"},
     "manage_goal": {"operation", "format_only"},

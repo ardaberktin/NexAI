@@ -72,9 +72,18 @@ def outcome(row):
 def metrics(row):
     private = row.get("private") or {}
     answer = private.get("answer") or (row.get("reply") or {}).get("text") or ""
+    after = row.get("after") or {}
+    goals, clocks = after.get("goals", []), after.get("clocks", [])
+    writes = [item["provider_write"] for item in row.get("reads", []) if item.get("provider_write")]
     return {"case": row["case"], "surface": row["surface"], "turn": row["turn"], "state_check": outcome(row),
             "private_state": private.get("state", ""), "delivered": bool(answer), "model_calls": len(row.get("usage", [])),
-            "elapsed_ms": row.get("elapsed_ms"), "answer": answer}
+            "elapsed_ms": row.get("elapsed_ms"), "goal_ids": " | ".join(goal["id"] for goal in goals),
+            "goal_next_runs": " | ".join(str(goal.get("next_run") or "") for goal in goals),
+            "goal_intervals_minutes": " | ".join(str(goal["frequency_minutes"]) for goal in goals),
+            "clock_ids": " | ".join(clock["id"] for clock in clocks),
+            "clock_deadlines": " | ".join(clock["due_at"] for clock in clocks),
+            "provider_write_count": len(writes), "provider_write_targets": " | ".join(writes),
+            "answer": answer}
 
 
 if __name__ == "__main__":

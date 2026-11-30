@@ -117,14 +117,18 @@ class QuestionCandidates:
     entries: tuple
 
 
+def has_question_page(answer):
+    selected = answer.get("selected_tools", ())
+    return bool(answer.get("recall_cursor") or "past_questions" in selected
+                or (not selected and answer.get("engine") == "archive_search" and answer.get("sources")))
+
+
 def selected_questions(store, count, bounds, history, anchor, exclude, *, before=False, zone="UTC"):
     cursor = None
     if before:
         for index in range(len(history) - 1, 0, -1):
             answer = history[index]
-            selected = answer.get("selected_tools", ())
-            if (answer.get("recall_cursor") or "past_questions" in selected
-                    or (answer.get("engine") == "archive_search" and answer.get("sources"))):
+            if has_question_page(answer):
                 cursor = previous_cursor(store, (history[index - 1], answer), zone)
                 break
         if cursor is None:

@@ -443,7 +443,7 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
                 and proposal is None and not tools):
             from .one_time_reminder import plan_personal_reminder
 
-            return await plan_personal_reminder(turn, context, generate)
+            return await plan_personal_reminder(turn, context, generate, clock=pattern.clock)
         if goal_type == "check_in":
             # A check-in is conditional on the user's answer. Its requested delivery clock is not a fixed recurrence.
             pattern = None

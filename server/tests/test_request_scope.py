@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -76,6 +77,17 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             apply_fields({"title": "File receipts", "due": due}, fields, ["Add File receipts to my list."])
 
+    async def test_calendar_destination_with_no_lookup_quote_requires_an_independent_source_check(self):
+        tool = Tool("add", "Create an event", {"properties": {"start": {"type": "string"}}}, False)
+        request = "Add the lunch event tomorrow, based on my note."
+        first = IMMEDIATE_SCOPE | {"time_expression": "tomorrow", "applies_to": "field_on_created_item",
+                                   "lookup_words": None, "lookup_source": "calendar"}
+        for source, words, outcome in [("none", None, ("general", set())),
+                                      ("recordings", "my note", ("mixed", {"archive"})),
+                                      ("mailbox", "check email", ("clarify", set()))]:
+            model = AsyncMock(side_effect=[json.dumps(first), json.dumps({"source": source, "words": words})])
+            self.assertEqual(await review_scope(model, request, [], {"add": ("Calendar", tool)}, "general", set()), outcome)
+
     def test_title_span_is_bounded_by_the_proposed_name_and_keeps_the_destination_separate(self):
         request = "Put Collect invoices on my Home list, due Friday."
         data, schema = field_request({"title": "Put Collect invoices", "list": "Home"}, request)
@@ -88,8 +100,8 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
     async def test_latest_eligible_archived_question_uses_storage_order_and_keeps_its_cursor(self):
         entries = (("Hello", "q-3", {"turn": "3"}), ("Where is the library?", "q-2", {"turn": "2"}),
                    ("Who founded it?", "q-1", {"turn": "1"}))
-        model = AsyncMock(return_value='{"eligible":[false,true,true]}')
-        result = await select_quotes(SimpleNamespace(text="My most recent question?"), QuestionCandidates(1, entries), model)
+        model = AsyncMock(return_value='{"kinds":["other","request","request"]}')
+        result = await select_quotes(QuestionCandidates(1, entries), model)
         self.assertEqual(result, ({"questions": ["Where is the library?"]}, ["q-2"], {"turn": "2"}))
 
     async def test_question_pagination_can_continue_or_start_fresh_with_an_existing_cursor(self):
@@ -110,6 +122,14 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
                                                    f"2030-03-18T{hour}:00+00:00", data, model), expected)
         self.assertNotIn("proposed", model.await_args.args[0][-1]["content"])
 
+    async def test_read_clock_and_independently_resolved_day_must_both_match_the_written_proposal(self):
+        turn = SimpleNamespace(text="Tomorrow at three remind me to visit the library.", zone="Europe/Istanbul")
+        data = {"local_time": "2030-03-17T10:00+03:00", "tomorrow_date": "2030-03-18"}
+        model = AsyncMock(return_value='{"day":"2030-03-18"}')
+        for deadline, expected in [("2030-03-18T12:00Z", True), ("2030-03-19T12:00Z", False), ("2030-03-18T00:00Z", False)]:
+            self.assertEqual(await matches_deadline(turn, {}, deadline, data, model, clock=time(15)), expected)
+        self.assertEqual(model.await_count, 2)
+
     async def test_repeating_local_clock_advances_across_dst_only_for_an_ordinary_recurrence(self):
         turn = SimpleNamespace(text="Every day at nine, check the inventory.", zone="America/New_York")
         data = {"local_time": "2030-03-09T15:00-05:00", "tomorrow_date": "2030-03-10", "mcp_frequency": 1440}
@@ -126,10 +146,14 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         classifications = json.dumps({"mail_search": "none", "saved_watch": False, "cadence": None,
                                       "wrong_next_check": False, "unsupported_delivery": False})
         evidence = {"gmail": {"status": "ok", "messages": [{"subject": "Workshop", "excerpt": "The room is D3."}]}}
-        for answer, verdict in [("The workshop email gives room D3.", "YES"), ("I will search later.", "NO")]:
-            model = AsyncMock(side_effect=[classifications, verdict])
-            self.assertIs(await verified_tool_reply("Summarize the workshop message", answer, evidence, "", model),
-                          verdict == "YES")
+        claim = {"message": 1, "answer_words": "room D3", "source_words": "room is D3"}
+        for answer, match, accepted in [
+            ("The workshop email gives room D3.", claim, True),
+            ("I will search later.", claim | {"message": None}, False),
+            ("Room D7.", claim | {"answer_words": "D7", "source_words": "D7"}, False),
+        ]:
+            model = AsyncMock(side_effect=[classifications, json.dumps(match)])
+            self.assertIs(await verified_tool_reply("Summarize the workshop message", answer, evidence, "", model), accepted)
 
     def test_worker_keeps_each_required_read_and_strips_unrequested_provider_deadlines(self):
         create = next(alias for alias, entry in ACTIONS.items() if entry.tool.name == "create_task")
@@ -168,6 +192,14 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual("browser" in names, offered)
             call = {"tools": [{"name": "browser", "url": url}]}
             self.assertEqual(read_plan(call, {"goal": goal}), call["tools"] if offered else None)
+
+    def test_scheduled_unknown_service_cannot_substitute_a_public_search_for_a_private_record(self):
+        first = json.dumps(IMMEDIATE_SCOPE | {"lookup_source": "connected_service"})
+        goal = "Read the notice someone sent me before adding the appointment."
+        model = Mock(side_effect=[first, '{"source":"mailbox","words":"the notice someone sent me"}', '{"words":null}'])
+        self.assertEqual(required_sources(model, goal, {"web", "create"}), {"gmail", "create"})
+        model = Mock(side_effect=[first, '{"source":"connected_service","words":"the notice"}'])
+        self.assertIsNone(required_sources(model, goal, {"web", "create"}))
 
 
 class ApprovedGoalScopeTests(unittest.TestCase):

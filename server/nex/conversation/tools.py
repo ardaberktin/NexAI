@@ -13,7 +13,7 @@ from ..activities.recall import activity_evidence, selected_activity
 from ..age_intent import AgeRequest, age_request, units_in
 from ..browser_tool import inspect_page
 from ..conversation_history import recent_dialogue
-from ..conversation_recall import recent_question_reply, selected_questions
+from ..conversation_recall import selected_questions
 from ..daybook import Daybook, DayContext
 from ..goal_writing import mail_context
 from ..news_sources import news_date
@@ -91,7 +91,8 @@ def web_result(store, turn, tool):
         local = turn.device_clock.local_time() if turn.device_clock else turn.started.astimezone(zone)
         day = news_date(tool["date"], local.date())
         pages = news_pages(day, zone, turn.started, query)
-        items = [{"number": index, "title": page.title, "url": page.url, "excerpt": page.text}
+        items = [{"number": index, "title": page.title, "url": page.url, "excerpt": page.text,
+                  "edition_date": day.isoformat(), "device_date": local.date().isoformat()}
                  for index, page in enumerate(pages, start=1)]
         sources = [item["url"] for item in items] if turn.private_chat else save_pages(store, pages)
         return Evidence(items, sources, "web_lookup")
@@ -192,14 +193,9 @@ def archive_result(store, turn, tool):
     bounds = tuple(map(time_key, local_bounds(selection, turn.zone))) if selection else None
     if name == "past_questions":
         rows = recent_dialogue(store, turn.started)
-        if "count" in tool or "before" in tool or bounds:
-            candidates = selected_questions(store, tool.get("count", 1), bounds, turn.history or rows,
-                                            turn.started, turn.exclude, before="before" in tool, zone=turn.zone)
-            return Evidence(candidates, engine="archive_search")
-        scope = recall_dates(turn.text, turn.zone, turn.started)
-        if recent := recent_question_reply(store, turn.text, turn.language, scope, asked_at=turn.started,
-                                          exclude=turn.exclude, history=turn.history or rows, zone=turn.zone):
-            return Evidence(recent["text"], recent["sources"], "archive_search", recall_cursor=recent.get("recall_cursor"))
+        candidates = selected_questions(store, tool.get("count", 1), bounds, turn.history or rows,
+                                        turn.started, turn.exclude, before="before" in tool, zone=turn.zone)
+        return Evidence(candidates, engine="archive_search")
     elif name == "archive":
         scope = recall_dates(tool.get("date", ""), turn.zone, turn.started)
         filters = {"limit": 5, "bounds": bounds or (scope.bounds if scope else None),

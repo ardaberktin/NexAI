@@ -40,7 +40,17 @@ async def verified_web(text, evidence, question, generate):
     pages = [page for page in web.data if page["number"] in cited]
     data = {"question": excerpt(question, 1500), "reply": text, "cited_pages": pages,
             "other_tools": {key: bounded(item.data, 650) for key, item in evidence.items() if key != "web"}}
-    verdict = await generate(model_messages(VERIFY_WEB, data), 10)
+    instructions = VERIFY_WEB
+    if editions := [p for p in pages if p.get("edition_date")]:
+        data["selected_editions"] = [{"page": p["number"], "published_on": p["edition_date"],
+                                      "device_date": p["device_date"]} for p in editions]
+        instructions = ("Check a summary of a dated news lookup. selected_editions is the date filter used by "
+                        "the news reader, including the requesting device's date. A single retrieved notice can "
+                        "satisfy a request for today's headlines on its subject. The date it was published does "
+                        "not establish the date of the event. Check each statement against the corresponding "
+                        "title and excerpt. Reject invented headlines, dates, and claims contradicted by a source. "
+                        "Answer YES when the summary accurately reports the requested news, otherwise NO.")
+    verdict = await generate(model_messages(instructions, data), 10)
     return yes_no(verdict) is True
 
 

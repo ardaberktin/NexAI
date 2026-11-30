@@ -1,6 +1,7 @@
 """Verify the sources a due goal needs before it can prepare an external write."""
 
 from ..goal_writing import ask, json_object
+from .lookup_requirement import lookup_message, resolve_lookup
 from .request_scope import SCHEMA, SCOPE, SOURCES, quoted
 
 PUBLIC_LOOKUP = """The saved task needs private information and will also change an external account.
@@ -21,6 +22,13 @@ def required_sources(generate, goal, selected, connected=None):
     category = scope.get("lookup_source")
     if not isinstance(category, str) or category not in SCHEMA["properties"]["lookup_source"]["enum"]:
         return None
+    if ((category == "connected_service" and not services)
+            or (category in SOURCES and scope.get("lookup_words") is None)):
+        raw = generate(lookup_message(goal, SOURCES, services), 90) if generate else None
+        category, words = resolve_lookup(raw, goal, SOURCES, services)
+        if category == "unclear":
+            return None
+        scope["lookup_words"] = words
     source = SOURCES.get(category)
     if source is None:
         return None if category == "unclear" and scope.get("lookup_words") else selected

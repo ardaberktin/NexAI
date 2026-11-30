@@ -54,7 +54,7 @@ resolve references. Copy verbatim_time_words exactly, preserving the language an
 Decide whether a match is required or the reminder applies even to an unsuccessful lookup.
 When the user did not authorize a reminder, or the timing or subject is unclear, choose no_reminder."""
 
-async def validate_reminder(turn, choice, generate):
+async def validate_reminder(turn, choice, generate, *, clock=None):
     if not choice.authorizing_words.strip() or choice.authorizing_words.strip().casefold() not in turn.text.casefold():
         raise ModelRetry("Copy the user's exact words authorizing the reminder.")
     if not choice.task.strip():
@@ -63,7 +63,8 @@ async def validate_reminder(turn, choice, generate):
     try:
         tool = choice.goal()
         _, start = resolve_goal(turn, tool, turn.started)
-        if not (known_new_goal_schedule(turn, tool, start, data) or await matches_deadline(turn, tool, start, data, generate)):
+        if not (known_new_goal_schedule(turn, tool, start, data)
+                or await matches_deadline(turn, tool, start, data, generate, clock=clock)):
             raise GoalPlanError("Resolve the user's time phrase using the device time and time zone.")
     except GoalPlanError as exc:
         raise ModelRetry(str(exc)) from exc

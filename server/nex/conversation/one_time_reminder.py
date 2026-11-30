@@ -22,7 +22,7 @@ Resolve the deadline using the supplied calendar and zone. Copy the original tim
 Use recent requests to resolve references. If the action or deadline cannot be established choose need_detail."""
 
 
-async def plan_personal_reminder(turn, context, generate):
+async def plan_personal_reminder(turn, context, generate, *, clock=None):
     direct = direct_generation(generate)
     agent = local_agent(direct, INSTRUCTIONS, [], [
         ToolOutput(PersonalReminder, name="schedule_once", description="Save one timed reminder for the requested action."),
@@ -32,7 +32,7 @@ async def plan_personal_reminder(turn, context, generate):
     @agent.output_validator
     async def validate(choice: PersonalReminder | NoReminder):
         if isinstance(choice, PersonalReminder):
-            await validate_reminder(turn, choice, direct)
+            await validate_reminder(turn, choice, direct, clock=clock)
         return choice
 
     try:

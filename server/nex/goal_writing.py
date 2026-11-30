@@ -50,6 +50,9 @@ def write_update(generate, instructions, context, budget, verify):
         return update, False
     feedback = {"draft": update, "issue": "The web claims could not be verified. Revise using the supplied "
                 "page excerpts for current observations and saved goal_state only for prior observations."}
+    if context.get("retrieved_source_urls"):
+        feedback["available_citations"] = context["retrieved_source_urls"]
+        feedback["link_guidance"] = "Cite the page you read for each claim. Omit secondary links unless the user asked for them."
     revised = draft(context | {"verification": feedback})
     return (revised, False) if revised and verify(revised) else (None, True)
 

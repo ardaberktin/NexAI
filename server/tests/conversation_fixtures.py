@@ -112,11 +112,12 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             calls = plan({"question": data["latest_request"]}) if callable(plan) else plan
             tool = next(tool for tool in calls if tool["name"] == "past_questions")
             origin = "before_previous_page" if tool.get("before") == "last_result" else "latest"
-            return json.dumps({"count": tool.get("count", 1), "origin": origin})
+            return json.dumps({"count": tool.get("count", 1), "origin": origin if "previous_answer" in data else "latest",
+                               "topic": tool.get("query")})
         if prompt == SELECT_QUOTES:
             payload = json.loads(messages[1]["content"])
             selected = quotes(payload) if quotes else [item["number"] for item in payload["candidates"]]
-            return json.dumps({"eligible": [item["number"] in selected for item in payload["candidates"]]})
+            return json.dumps({"kinds": ["request" if item["number"] in selected else "other" for item in payload["candidates"]]})
         if prompt == PLAN_MAIL:
             payload = json.loads(messages[1]["content"])
             calls = plan(payload) if callable(plan) else plan
