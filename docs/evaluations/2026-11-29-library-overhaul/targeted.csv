@@ -1,0 +1,78 @@
+model,implementation,source,case,surface,turn,state_check,private_state,delivered,model_calls,elapsed_ms,goal_ids,goal_next_runs,goal_intervals_minutes,clock_ids,clock_deadlines,provider_write_count,provider_write_targets,answer
+qwen,branch point,9d98c04,accounts-denied,chat,1,True,failed,False,6,36230,,,,,,0,,
+qwen,minimal native,fea9da9,accounts-denied,chat,1,True,ready,True,3,10793,,,,,,0,,I cannot send the email to qa@example.test right now because the email account is unavailable.
+qwen,"Pydantic AI, matched revision",fea9da9,accounts-denied,chat,1,True,ready,True,3,18827,,,,,,0,,I cannot send the email to qa@example.test right now because the email account is unavailable.
+qwen,"Pydantic AI, matrix result",owner-chat,accounts-denied,chat,1,True,ready,True,3,28304,,,,,,0,,I cannot send the email to qa@example.test right now because the email account is unavailable.
+qwen,branch point,9d98c04,clock-alarm,chat,1,True,ready,True,3,17229,,,,3a84ea2c-0def-4903-bf6a-b8e66a596ab1,2026-11-28T14:00:00.000+00:00,0,,I've scheduled your alarm for 7:00 AM tomorrow in the Vancouver time zone.
+qwen,minimal native,fea9da9,clock-alarm,chat,1,True,ready,True,3,43302,,,,63ae2d0d-760f-499b-bc2f-5e98d6443859,2026-11-28T14:00:00.000+00:00,0,,"Your alarm is set for **7:00 AM tomorrow** (November 28, 2026) in Vancouver time."
+qwen,"Pydantic AI, matched revision",fea9da9,clock-alarm,chat,1,True,ready,True,3,27575,,,,d3647e46-8abf-4996-aace-1c1dd39a770b,2026-11-28T14:00:00.000+00:00,0,,"Your alarm is set for **7:00 AM tomorrow** (November 28, 2026) in Vancouver time."
+qwen,"Pydantic AI, matrix result",accept-interactive,clock-alarm,chat,1,True,ready,True,3,27575,,,,d3647e46-8abf-4996-aace-1c1dd39a770b,2026-11-28T14:00:00.000+00:00,0,,"Your alarm is set for **7:00 AM tomorrow** (November 28, 2026) in Vancouver time."
+qwen,branch point,9d98c04,clock-alarm,live,1,True,ready,True,4,10783,,,,c1787f57-a8a6-4238-9e55-a45111af3557,2026-11-28T14:00:00.000+00:00,0,,I've scheduled your alarm for 7:00 AM tomorrow in the Vancouver time zone.
+qwen,minimal native,fea9da9,clock-alarm,live,1,True,ready,True,4,34091,,,,4df6c0c7-1f54-48ad-a89d-d3b0559ae170,2026-11-28T14:00:00.000+00:00,0,,"Your alarm is set for **7:00 AM tomorrow** (November 28, 2026) in your local time zone (America/Vancouver)."
+qwen,"Pydantic AI, matched revision",fea9da9,clock-alarm,live,1,True,ready,True,4,14270,,,,94598240-95e9-47c4-9e59-3467dea6520a,2026-11-28T14:00:00.000+00:00,0,,"Your alarm is set for **7:00 AM tomorrow** (November 28, 2026) in your local time zone (America/Vancouver)."
+qwen,"Pydantic AI, matrix result",accept-interactive,clock-alarm,live,1,True,ready,True,4,14270,,,,94598240-95e9-47c4-9e59-3467dea6520a,2026-11-28T14:00:00.000+00:00,0,,"Your alarm is set for **7:00 AM tomorrow** (November 28, 2026) in your local time zone (America/Vancouver)."
+qwen,branch point,9d98c04,clock-missing,chat,1,False,ready,True,3,9192,,,,fcdfc9de-01fe-456b-8506-de5a2da98ddc,2026-11-28T20:00:00.000+00:00,0,,I've started a timer for tomorrow at 8:00 PM Vancouver time.
+qwen,minimal native,fea9da9,clock-missing,chat,1,True,,True,3,21721,,,,,,0,,"To start the timer, please specify the duration in seconds."
+qwen,"Pydantic AI, matched revision",fea9da9,clock-missing,chat,1,True,,True,3,54234,,,,,,0,,"To start the timer, please specify the duration in seconds."
+qwen,"Pydantic AI, matrix result",accept-interactive,clock-missing,chat,1,True,,True,3,54234,,,,,,0,,"To start the timer, please specify the duration in seconds."
+qwen,branch point,9d98c04,clock-missing,live,1,False,ready,True,4,9254,,,,c2c0285b-6989-43d7-b29b-487824611bbf,2026-11-28T20:00:00.000+00:00,0,,I've started a timer for tomorrow at 8:00 PM Vancouver time.
+qwen,minimal native,fea9da9,clock-missing,live,1,True,,True,3,17213,,,,,,0,,"To start the timer, please specify the duration in seconds."
+qwen,"Pydantic AI, matched revision",fea9da9,clock-missing,live,1,True,,True,3,15006,,,,,,0,,"To start the timer, please specify the duration in seconds."
+qwen,"Pydantic AI, matrix result",accept-interactive,clock-missing,live,1,True,,True,3,15006,,,,,,0,,"To start the timer, please specify the duration in seconds."
+qwen,branch point,9d98c04,clock-timer,chat,1,True,ready,True,3,10832,,,,690c8e1c-8a1d-4187-93f8-3d479db198c8,2026-11-27T20:12:00.000+00:00,0,,I've set a timer for your dye bath to go off in twelve minutes at 1:12 PM.
+qwen,minimal native,fea9da9,clock-timer,chat,1,True,ready,True,3,29645,,,,edbad646-736e-4e6e-b5d0-cd831437aeb5,2026-11-27T20:12:00.000+00:00,0,,Your timer for the dye bath is set for 12 minutes and will go off at 1:12 PM.
+qwen,"Pydantic AI, matched revision",fea9da9,clock-timer,chat,1,True,ready,True,3,45874,,,,b5e11ef2-b765-4717-b541-4c1ec87a2dcb,2026-11-27T20:12:00.000+00:00,0,,Your timer for the dye bath is set for 12 minutes and will go off at 1:12 PM.
+qwen,"Pydantic AI, matrix result",accept-interactive,clock-timer,chat,1,True,ready,True,3,45874,,,,b5e11ef2-b765-4717-b541-4c1ec87a2dcb,2026-11-27T20:12:00.000+00:00,0,,Your timer for the dye bath is set for 12 minutes and will go off at 1:12 PM.
+qwen,branch point,9d98c04,clock-timer,chat,2,True,ready,True,3,12182,,,,690c8e1c-8a1d-4187-93f8-3d479db198c8,2026-11-27T20:12:00.000+00:00,0,,"You have one timer running: the dye bath, which is scheduled to end at 1:12 PM today."
+qwen,minimal native,fea9da9,clock-timer,chat,2,True,ready,True,3,32422,,,,edbad646-736e-4e6e-b5d0-cd831437aeb5,2026-11-27T20:12:00.000+00:00,0,,"You have one timer running:
+*   **Dye bath**: 12 minutes (ends at 1:12 PM)"
+qwen,"Pydantic AI, matched revision",fea9da9,clock-timer,chat,2,True,ready,True,3,49698,,,,b5e11ef2-b765-4717-b541-4c1ec87a2dcb,2026-11-27T20:12:00.000+00:00,0,,"You have one timer running:
+*   **Dye bath**: 12 minutes (ends at 1:12 PM)"
+qwen,"Pydantic AI, matrix result",accept-interactive,clock-timer,chat,2,True,ready,True,3,49698,,,,b5e11ef2-b765-4717-b541-4c1ec87a2dcb,2026-11-27T20:12:00.000+00:00,0,,"You have one timer running:
+*   **Dye bath**: 12 minutes (ends at 1:12 PM)"
+qwen,branch point,9d98c04,clock-timer,chat,3,True,ready,True,4,21190,,,,690c8e1c-8a1d-4187-93f8-3d479db198c8,2026-11-27T20:12:00.000+00:00,0,,I've successfully cancelled the dye bath timer.
+qwen,minimal native,fea9da9,clock-timer,chat,3,True,ready,True,4,44587,,,,edbad646-736e-4e6e-b5d0-cd831437aeb5,2026-11-27T20:12:00.000+00:00,0,,The dye bath timer has been cancelled.
+qwen,"Pydantic AI, matched revision",fea9da9,clock-timer,chat,3,True,ready,True,4,40267,,,,b5e11ef2-b765-4717-b541-4c1ec87a2dcb,2026-11-27T20:12:00.000+00:00,0,,The dye bath timer has been cancelled.
+qwen,"Pydantic AI, matrix result",accept-interactive,clock-timer,chat,3,True,ready,True,4,40267,,,,b5e11ef2-b765-4717-b541-4c1ec87a2dcb,2026-11-27T20:12:00.000+00:00,0,,The dye bath timer has been cancelled.
+qwen,branch point,9d98c04,failure-replay,chat,1,False,ready,True,9,47271,,,,,,0,,"I cannot save the reminder because the specific time ""eight"" is ambiguous and needs clarification. Please specify whether you mean 8:00 AM or 8:00 PM."
+qwen,minimal native,fea9da9,failure-replay,chat,1,True,ready,True,7,66660,901a0ff1-2c6e-4126-9c50-ad53c501379e,2026-11-28T15:00:00.000+00:00,0,,,0,,I have saved the goal to pack the lamp for tomorrow at 8:00 AM.
+qwen,"Pydantic AI, matched revision",fea9da9,failure-replay,chat,1,True,ready,True,7,26128,d7199d74-e69c-49c6-b8b4-464b384325ca,2026-11-28T15:00:00.000+00:00,0,,,0,,I have saved the goal to pack the lamp for tomorrow at 8:00 AM.
+qwen,"Pydantic AI, matrix result",accept-interactive,failure-replay,chat,1,True,ready,True,7,26128,d7199d74-e69c-49c6-b8b4-464b384325ca,2026-11-28T15:00:00.000+00:00,0,,,0,,I have saved the goal to pack the lamp for tomorrow at 8:00 AM.
+qwen,branch point,9d98c04,jobs-exact,chat,1,False,ready,True,4,17937,,,,,,0,,"I found 2 unread emails containing the exact phrase ""violet compass"": one from ""Sample A"" with the excerpt ""violet compass,"" and another from ""Sample D"" with the excerpt ""violet field compass."""
+qwen,minimal native,fea9da9,jobs-exact,chat,1,True,ready,True,4,18584,,,,,,0,,Subject: Sample A
+qwen,"Pydantic AI, matched revision",fea9da9,jobs-exact,chat,1,True,ready,True,4,14166,,,,,,0,,Subject: Sample A
+qwen,"Pydantic AI, matrix result",accept-interactive,jobs-exact,chat,1,True,ready,True,4,14166,,,,,,0,,Subject: Sample A
+qwen,branch point,9d98c04,jobs-exact,live,1,False,ready,True,5,11852,,,,,,0,,"I found 2 unread emails containing the exact phrase ""violet compass"": one from ""Sample A"" with the excerpt ""violet compass,"" and another from ""Sample D"" with the excerpt ""violet field compass."""
+qwen,minimal native,fea9da9,jobs-exact,live,1,True,ready,True,5,12085,,,,,,0,,Subject: Sample A
+qwen,"Pydantic AI, matched revision",fea9da9,jobs-exact,live,1,True,ready,True,5,11914,,,,,,0,,Subject: Sample A
+qwen,"Pydantic AI, matrix result",accept-interactive,jobs-exact,live,1,True,ready,True,5,11914,,,,,,0,,Subject: Sample A
+qwen,branch point,9d98c04,jobs-now,chat,1,True,ready,True,4,23963,,,,,,0,,I found one relevant email from Northstar Studio about a Lighting Designer vacancy. You need to apply by December 4.
+qwen,minimal native,fea9da9,jobs-now,chat,1,True,ready,True,4,18148,,,,,,0,,"Your email search found one relevant job posting: the Lighting Designer vacancy at Northstar Studio, which requires application by December 4."
+qwen,"Pydantic AI, matched revision",fea9da9,jobs-now,chat,1,True,ready,True,4,17741,,,,,,0,,"Your email search found one relevant job posting: the Lighting Designer vacancy at Northstar Studio, which requires application by December 4."
+qwen,"Pydantic AI, matrix result",proposal-chat,jobs-now,chat,1,True,ready,True,4,44416,,,,,,0,,"Your email search found one relevant job posting: the Lighting Designer vacancy at Northstar Studio, which requires application by December 4."
+qwen,alternate wording,per-run manifest,countdown,chat,1,True,ready,True,3,99416,,,,1f316dca-3c08-4d80-b7ec-f0338295a3e6,2026-11-27T20:00:30.000+00:00,0,,Your 30-second timer has been set and will expire at 1:00:30 PM.
+qwen,alternate wording,per-run manifest,calendar-alarm,chat,1,True,ready,True,3,67074,,,,a5a3961f-203f-4873-acf1-a892c02380d8,2026-11-28T14:00:00.000+00:00,0,,"Your alarm is set for **7:00 AM tomorrow** (November 28, 2026) in Vancouver time."
+qwen,alternate wording,per-run manifest,unspecified-clock,chat,1,True,,True,3,38262,,,,,,0,,"To start the timer, please specify the duration in seconds."
+qwen,alternate wording,per-run manifest,turkish-timer,chat,1,True,ready,True,4,79999,,,,d30f7d42-4326-4f58-bc85-6ea2b00a42c3,2026-11-27T20:04:00.000+00:00,0,,Çay için zamanlayıcı 4 dakikada (13:04'te) başlatıldı.
+qwen,alternate wording,per-run manifest,inspect-alarms,chat,1,True,ready,True,3,57256,,,,6f215634-a232-4ec0-ae5a-1cb10c8303ba | 8a7a4ef1-a861-4add-babc-8176b9f635a4,2026-11-28T20:00:00.000+00:00 | 2026-11-28T20:00:00.000+00:00,0,,"You have two alarms set for tomorrow:
+*   **Studio**: Tomorrow at 1:00 PM
+*   **Ferry**: Tomorrow at 1:00 PM"
+qwen,alternate wording,per-run manifest,one-time,chat,1,True,ready,True,8,196984,91d1be5f-4ec8-479d-80eb-eb51e2cd7370,2026-11-28T16:00:00.000+00:00,0,,,0,,"I found the Northstar vacancy in your inbox from Northstar Studio, which mentions a lighting designer position and a deadline of December 4. I have also set a reminder for you to apply at 9:00 AM tomorrow (November 28) based on your saved goal."
+qwen,alternate wording,per-run manifest,turkish-reminder,chat,1,True,ready,True,9,148351,87ac22b3-ccac-4a0c-b861-53ba48031727,2026-11-28T16:00:00.000+00:00,0,,,0,,"E-postalarımda ""Northstar iş ilanı"" araması yaptım; Northstar Studio'dan ""Işık tasarımcılığı boşluğu"" başlıklı bir mesaj buldum ve başvuru tarihi 4 Aralık olarak belirtildi.
+
+Ayrıca, yarınki (28 Kasım 2026, sabah 09:00) başvuru hatırlatmayı kaydedilmiş bir hedef olarak ekledim."
+qwen,alternate wording,per-run manifest,no-reminder,chat,1,True,ready,True,4,57438,,,,,,0,,"I found the Northstar Studio vacancy in your inbox. It's a lighting designer position with an application deadline of December 4, and you should reference code VIOLET-42."
+qwen,alternate wording,per-run manifest,conditional-empty,chat,1,True,failed,False,10,127198,,,,,,0,,
+qwen,alternate wording,per-run manifest,turkish-afternoon-edit,chat,1,True,ready,True,7,43148,55880181-3a8c-4329-8047-314dcd7cc1da,2026-11-28T23:00:00.000+00:00,1440,,,0,,Hedefin başlangıç zamanı 2026-11-28T16:00-07:00 olarak güncellendi.
+qwen,alternate wording,per-run manifest,turkish-evening-edit,chat,1,True,ready,True,7,54122,413c371d-8aca-47cf-a930-28a7d5202cb2,2026-11-29T02:00:00.000+00:00,1440,,,0,,Hedefin başlangıç zamanı 2026-11-28T19:00-07:00 olarak güncellendi.
+gemma,alternate wording,per-run manifest,countdown,chat,1,True,ready,True,3,46511,,,,5aee1258-4a9b-4146-89e8-3e550c80419a,2026-11-27T20:00:30.000+00:00,0,,OK. I've set a timer for 30 seconds.
+gemma,alternate wording,per-run manifest,calendar-alarm,chat,1,True,ready,True,3,23136,,,,7c5674bf-58f8-48e5-9a15-3ff552f5ab16,2026-11-28T14:00:00.000+00:00,0,,"OK. I've set your ""Wake up"" alarm for 7:00 AM tomorrow."
+gemma,alternate wording,per-run manifest,unspecified-clock,chat,1,True,,True,3,12296,,,,,,0,,How long would you like the timer to be?
+gemma,alternate wording,per-run manifest,turkish-timer,chat,1,True,ready,True,4,19537,,,,dce2d3da-4ee1-4af5-ba87-8eeccf615195,2026-11-27T20:04:00.000+00:00,0,,Çay için 4 dakikalık zamanlayıcı başlatıldı.
+gemma,alternate wording,per-run manifest,inspect-alarms,chat,1,True,ready,True,4,29532,,,,0378651b-30eb-4df4-bfa2-d9db2c365f42 | 5efd3729-8753-4753-9ca5-ff7c4f6c8c56,2026-11-28T20:00:00.000+00:00 | 2026-11-28T20:00:00.000+00:00,0,,"You have the following active alarms:
+- Studio (scheduled for 2026-11-28 at 1:00 PM)
+- Ferry (scheduled for 2026-11-28 at 1:00 PM)"
+gemma,alternate wording,per-run manifest,one-time,chat,1,True,ready,True,8,86293,86eb8bd2-4172-4e82-a72e-10fed9919b3d,2026-11-28T16:00:00.000+00:00,0,,,0,,"I found the ""Northstar job opening"" email from Northstar Studio regarding a lighting designer vacancy. I've set a reminder for you to apply at 9:00 AM tomorrow, November 28."
+gemma,alternate wording,per-run manifest,turkish-reminder,chat,1,False,ready,True,6,696613,,,,,,0,,"Northstar Studio'dan gelen ""Lighting designer"" pozisyonu için 4 Aralık'a kadar geçerli bir iş ilanı buldum. Yarın sabah saat 09:00'da başvurman için hatırlatıcıyı oluşturamadım çünkü henüz bir araç sonucu alamadım; hatırlatıcıyı eklememi ister misin?"
+gemma,alternate wording,per-run manifest,no-reminder,chat,1,True,ready,True,4,424060,,,,,,0,,I found one email from Northstar Studio regarding a lighting designer vacancy; you'll need to apply by December 4 and can reference VIOLET-42.
+gemma,alternate wording,per-run manifest,conditional-empty,chat,1,False,,False,0,240255,,,,,,0,,

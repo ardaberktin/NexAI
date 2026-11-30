@@ -1,0 +1,41 @@
+model,workload,implementation,index,prompt,first_text_ms,elapsed_ms
+qwen,shared evaluation queue,baseline,0,Explain how a sundial works in one sentence.,813,2722
+qwen,shared evaluation queue,baseline,2,Give one advantage of using a notebook.,748,3258
+qwen,shared evaluation queue,baseline,4,What is the difference between a prism and a lens?,687,5003
+qwen,shared evaluation queue,baseline,6,Suggest a short title for a journal about pottery.,744,5213
+qwen,shared evaluation queue,baseline,8,Why is the sky darker at night?,708,5000
+qwen,shared evaluation queue,baseline,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,306,4549
+qwen,shared evaluation queue,baseline,3,Bir serada nemi nasıl ölçeriz?,711,4959
+qwen,shared evaluation queue,baseline,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,257,4484
+qwen,shared evaluation queue,baseline,7,Mercimeklerin ıslatılması neden gerekebilir?,714,4929
+qwen,shared evaluation queue,baseline,9,Bir orkestra şefinin görevini bir cümleyle anlat.,249,3397
+qwen,shared evaluation queue,current,0,Explain how a sundial works in one sentence.,311,2237
+qwen,shared evaluation queue,current,2,Give one advantage of using a notebook.,272,2768
+qwen,shared evaluation queue,current,4,What is the difference between a prism and a lens?,716,4952
+qwen,shared evaluation queue,current,6,Suggest a short title for a journal about pottery.,644,4889
+qwen,shared evaluation queue,current,8,Why is the sky darker at night?,697,4888
+qwen,shared evaluation queue,current,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,866,5129
+qwen,shared evaluation queue,current,3,Bir serada nemi nasıl ölçeriz?,751,5477
+qwen,shared evaluation queue,current,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,803,5413
+qwen,shared evaluation queue,current,7,Mercimeklerin ıslatılması neden gerekebilir?,747,5355
+qwen,shared evaluation queue,current,9,Bir orkestra şefinin görevini bir cümleyle anlat.,736,4191
+gemma,shared evaluation queue,baseline,0,Explain how a sundial works in one sentence.,100009,103233
+gemma,shared evaluation queue,baseline,2,Give one advantage of using a notebook.,91366,95544
+gemma,shared evaluation queue,baseline,4,What is the difference between a prism and a lens?,52672,62340
+gemma,shared evaluation queue,baseline,6,Suggest a short title for a journal about pottery.,114076,123007
+gemma,shared evaluation queue,baseline,8,Why is the sky darker at night?,76702,86044
+gemma,shared evaluation queue,baseline,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,91398,96893
+gemma,shared evaluation queue,baseline,3,Bir serada nemi nasıl ölçeriz?,92181,102499
+gemma,shared evaluation queue,baseline,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,109256,121450
+gemma,shared evaluation queue,baseline,7,Mercimeklerin ıslatılması neden gerekebilir?,82382,91214
+gemma,shared evaluation queue,baseline,9,Bir orkestra şefinin görevini bir cümleyle anlat.,77512,82230
+gemma,shared evaluation queue,current,0,Explain how a sundial works in one sentence.,105012,108531
+gemma,shared evaluation queue,current,2,Give one advantage of using a notebook.,98960,102974
+gemma,shared evaluation queue,current,4,What is the difference between a prism and a lens?,78233,86964
+gemma,shared evaluation queue,current,6,Suggest a short title for a journal about pottery.,102514,111587
+gemma,shared evaluation queue,current,8,Why is the sky darker at night?,66817,75465
+gemma,shared evaluation queue,current,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,112443,117285
+gemma,shared evaluation queue,current,3,Bir serada nemi nasıl ölçeriz?,116749,126246
+gemma,shared evaluation queue,current,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,119054,126286
+gemma,shared evaluation queue,current,7,Mercimeklerin ıslatılması neden gerekebilir?,40084,49814
+gemma,shared evaluation queue,current,9,Bir orkestra şefinin görevini bir cümleyle anlat.,88714,93871
