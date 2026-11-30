@@ -41,6 +41,7 @@ from nex.conversation.schedule_pattern import READ_PATTERN, REVIEW_READ_TIME
 from nex.conversation.verify_tool_reply import VERIFY_TOOL_REPLY
 from nex.conversation.web_citations import CITE_ANSWER
 from nex.conversation.web_planning import PLAN_WEB
+from nex.privacy.continuation import BASIS
 from nex.privacy.state import digest
 from nex.privacy.voice import WRITE_APPROVAL_NOTICE
 from nex.recorded_intent import INSTRUCTIONS as RECORDED_INTENT
@@ -77,6 +78,8 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             return goal_intent
         if prompt == CHOOSE_REVISION:
             return '{"mode":"follow_up"}'
+        if prompt == BASIS:
+            return '{"basis":"independent"}'
         if prompt == REVIEW_READ_TIME:
             return '{"when":"now","delivery_words":null}'
         if prompt == CHECK_REQUEST:

@@ -5,13 +5,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from nex.conversation.goal_authorization import (
-    accepted_offer,
     owner_recurring_activity,
-    public_exchange,
     requested_future_action,
 )
 from nex.conversation.goal_clarifications import compose_recurring_clarification
 from nex.conversation.goal_edit_fields import edit_schema
+from nex.conversation.goal_offers import accepted_offer, public_exchange
 from nex.conversation.goal_tools import original_goal_request
 from nex.conversation.plan import Turn, requested_schedule, select_schedule, validated
 from nex.conversation.planning_schema import plan_schema
@@ -125,17 +124,20 @@ class GoalSchedulePatternTests(unittest.IsolatedAsyncioTestCase):
         turn = Turn("test", "mac", latest, "en", "UTC", history=(
             {"kind": "question", "text": prior}, {"kind": "answer", "text": offer, "engine": "local_model"}))
         pattern = Pattern("interval", 10080, ("Thursday",), time(8), "clock")
-        extracted = '{"activity":"check the seedlings","acceptance":"Yes, please do that"}'
-        generate = AsyncMock(side_effect=['{"activity":null}', extracted, '{"content":"activity"}'])
+        own_offer = '{"author":"assistant_offer"}'
+        proposed = '{"offered_activity":"check the seedlings"}'
+        generate = AsyncMock(side_effect=['{"activity":null}', own_offer, proposed, '{"words_of_agreement":"Yes, please do that"}',
+                                          '{"content":"activity"}'])
         plan = await plan_recurring(turn, turn.prompt() | {"goal_references": []}, pattern, generate)
         goal, = plan.tools
         self.assertEqual(goal["query"], "check the seedlings")
         self.assertEqual(original_goal_request(turn, goal), prior + "\n\n" + latest)
         exchange = public_exchange(turn.history)
-        for response in ({"activity": "send someone money", "acceptance": "Yes"},
-                         {"activity": "check the seedlings", "acceptance": "I approve that transfer"},
-                         {"activity": None, "acceptance": None}):
-            self.assertEqual(await accepted_offer(exchange, latest, AsyncMock(return_value=json.dumps(response))), "")
+        for answers in (['{"author":"other"}'], [own_offer, '{"offered_activity":"check the seed"}'],
+                        [own_offer, '{"offered_activity":null}'],
+                        [own_offer, proposed, '{"words_of_agreement":"I approve that transfer"}'],
+                        [own_offer, proposed, '{"words_of_agreement":null}']):
+            self.assertEqual(await accepted_offer(exchange, latest, AsyncMock(side_effect=answers)), "")
         for metadata in ({"private": True}, {"sources": ["mail"]}, {"engine": "web"}, {"selected_tools": ["gmail"]}):
             self.assertIsNone(public_exchange((turn.history[0], turn.history[1] | metadata)))
 

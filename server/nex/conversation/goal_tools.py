@@ -8,7 +8,7 @@ from ..goal_schedule import display_time
 from ..goals import Goals
 from ..recall_dates import time_zone
 from ..workspace_schema import WorkspaceConflict, WorkspaceMissing
-from .goal_authorization import public_exchange
+from .goal_offers import public_exchange
 from .goal_plans import GoalPlanError, resolve_goal
 
 

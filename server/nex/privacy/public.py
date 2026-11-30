@@ -16,6 +16,7 @@ from ..personal_learning import enqueue_context
 from ..store import now
 from . import chat_settings
 from .chat_recall import recall_chat
+from .continuation import current_private_exchange
 from .keys import validate_session
 from .requests import queue, request_notice, resolve
 from .voice import with_approval_notice
@@ -130,6 +131,12 @@ def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
     private = not saved and (needs_unlock(turn, plan, force) or chat_settings.prefers_private(defaults, plan))
     # A private follow-up's context must never enter a public answer or public search terms.
     if history and history[-1].get("private") and not private:
+        if (session and defaults.get("enabled") and not (lookup_only or saved or plan.error or plan.clarify or plan.tools)
+                and turn.recalled_chat is None):
+            match = asyncio.run(current_private_exchange(turn, generator(assistant, turn)))
+            if match:
+                turn.recalled_chat = match
+                return plan, True
         turn.history = ()
         turn.goal_titles = ()
         if not saved:
@@ -211,5 +218,5 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
         return result
     save_public(store, turn, result, learn=bool(session and not lookup_only))
     if followups:
-        followups.remember(device, session, identifier, text, result)
+        followups.remember(device, session, identifier, text, result, tools=plan.tools)
     return result

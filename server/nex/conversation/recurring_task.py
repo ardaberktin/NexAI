@@ -2,11 +2,10 @@
 
 from ..goal_writing import json_object, model_messages
 from .goal_authorization import (
-    accepted_offer,
     owner_recurring_activity,
-    public_exchange,
     requested_future_action,
 )
+from .goal_offers import accepted_offer, public_exchange
 from .goal_plans import review_goal_plan
 from .plan_validation import Plan, validated
 

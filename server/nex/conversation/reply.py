@@ -70,6 +70,7 @@ from .skill_tool import call_skill
 from .tools import Evidence, bounded, fetch
 from .verify_tool_reply import verify_or_revise
 from .web_citations import merge_pages, review_web_reply, verified_web
+from .word_order import compare_words
 
 
 def reply(turn, text, engine="local_model", sources=()):
@@ -322,8 +323,20 @@ async def compose_matched(turn, generate, tokens, preferences):
     prompt = turn.prompt()
     data = {"question": prompt["question"], "previous_question": question["text"], "previous_answer": answer["text"]}
     data.update({key: prompt[key] for key in ("language", "local_time", "local_time_zone", "history")})
-    instructions, data = with_preferences(WRITE_MATCHED, data, preferences)
-    text = await generate(model_messages(instructions, data), tokens)
+    instructions = WRITE_MATCHED
+    current_private = turn.private_chat and turn.recalled_chat.get("current_private_exchange") is True
+    if current_private:
+        if task := await compare_words(question["text"], turn, generate):
+            instructions, data = task
+        instructions += "\nThe prior exchange is context. No tool action was taken on the current turn."
+    instructions, data = with_preferences(instructions, data, preferences)
+
+    async def write():
+        return await generate(model_messages(instructions, data), tokens)
+
+    text = await write()
+    if current_private and isinstance(text, str) and text.strip():
+        text = await verify_or_revise(turn.text, text, {}, prompt["local_time"], generate, write)
     return text.strip() if isinstance(text, str) else ""
 
 
@@ -469,7 +482,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions += "\nUse conversation history to understand references. Only tools describes actions in this turn."
     original_context = data
     public_conversation = not (evidence or clarify or turn.private_chat or turn.journal or turn.recalled_chat is not None
-                               or turn.attachments or preferences or active_memory or verify_actions)
+                               or turn.attachments or preferences or active_memory or verify_actions
+                               or any(item.get("private") for item in turn.history))
     if public_conversation and (task := await writing_task(turn, data, generate)):
         instructions, data = task
     messages = _with_attachments(model_messages(instructions, data), turn.attachments)

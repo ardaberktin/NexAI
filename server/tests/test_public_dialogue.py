@@ -6,7 +6,13 @@ from unittest.mock import AsyncMock, patch
 from nex.conversation.plan import Turn
 from nex.conversation.public_dialogue import CHOOSE_REVISION, PUBLIC, REWRITE
 from nex.conversation.reply import compose
-from nex.conversation.word_order import ANSWER, CRITERION, checked_order, order_labels
+from nex.conversation.word_order import (
+    ANSWER,
+    CRITERION,
+    checked_order,
+    order_labels,
+    sorting_language,
+)
 
 
 class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
@@ -49,9 +55,9 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.turn.history = ({"kind": "question", "text": "Between melon and pear, which comes last alphabetically?"},
                              {"kind": "answer", "text": "Pear comes last."})
         self.turn.text = "Rename pear to apple. Which comes last now?"
-        choice = {"alphabet": "en", "position": "last", "items": [{"label": "apple"}, {"label": "melon"}]}
+        choice = {"position": "last", "items": [{"label": "apple"}, {"label": "melon"}]}
         generate = AsyncMock(side_effect=['{"mode":"rewrite_answer"}', '{"operation":"alphabetical"}',
-                                          json.dumps(choice), "Melon comes last."])
+                                          json.dumps(choice), '{"alphabet":"default","alphabet_words":null}', "Melon comes last."])
         self.assertEqual(await compose(self.turn, {}, generate), "Melon comes last.")
         message = generate.await_args.args[0]
         self.assertEqual(message[0]["content"], ANSWER)
@@ -61,8 +67,8 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
 
     def test_only_distinct_complete_grounded_current_labels_are_comparable(self):
         def compare(labels, alphabet="en"):
-            return checked_order({"items": [{"label": label} for label in labels], "position": "first", "alphabet": alphabet},
-                                 "An apple and two pears.", "Replace apple with melon.")
+            return checked_order({"items": [{"label": label} for label in labels], "position": "first"},
+                                 "An apple and two pears.", "Replace apple with melon.", alphabet)
 
         self.assertIsNotNone(compare(["pears", "melon"]))
         for labels in (["pear", "melon"], ["pears", "lime"], ["melon", "MELON"], ["pears", None], ["pears"]):
@@ -79,3 +85,7 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
         except ImportError:
             self.skipTest("The optional ICU binding is not installed.")
         self.assertEqual(order_labels(["İpek", "Işık", "Irmak", "İzmir"], "tr"), ["Irmak", "Işık", "İpek", "İzmir"])
+        for words, actual in (("Turkish alphabetical order", "tr"), ("Swedish alphabet", None)):
+            selected = sorting_language({"alphabet": "other", "alphabet_words": words},
+                                        "Use the " + words + ".", "Answer in English.", "en")
+            self.assertEqual(selected, actual)
