@@ -10,6 +10,8 @@ from .routing_prompt import VOICE_ROUTE
 CLARITY = VOICE_ROUTE
 
 CATALOG = {
+    "mail_reminder": "Search existing Gmail now and set a single personal reminder based on that lookup. Use alone.",
+    "unavailable_account_action": "Report an explicitly requested account write that is unavailable. Use alone.",
     "clock": CLOCK_DESCRIPTION,
     "create_pdf": PDF_DESCRIPTION,
     "weather": "Current, earlier, or future outdoor conditions, temperatures and precipitation. "
@@ -56,6 +58,7 @@ CATALOG = {
 }
 PUBLIC = {"weather", "web", "python", "browser"}
 OPTIONS = {
+    "unavailable_account_action": {"operation"},
     "clock": CLOCK_FIELDS,
     "create_pdf": {"goal_query"},
     "web": {"date"},
@@ -70,7 +73,7 @@ OPTIONS = {
     "save_memory": {"file"}, "goal": {"start", "timing", "frequency", "check_in", "target", "watch_provider"},
     "manage_goal": {"operation", "format_only"},
 }
-PLANNING_TOOLS = CATALOG.keys() - {"clock", "goal", "manage_goal", "create_pdf"}
+PLANNING_TOOLS = CATALOG.keys() - {"clock", "goal", "manage_goal", "create_pdf", "mail_reminder", "unavailable_account_action"}
 INSTRUCTIONS = """Choose up to four tools needed for the latest question. Return JSON with a tools array.
 Each tool is a flat object. Put all arguments beside its name. Return {"tools":[]} for general knowledge,
 conversation, the device's current time or date, and clarification. Examples:

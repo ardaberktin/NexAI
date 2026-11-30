@@ -644,12 +644,7 @@ final class Controller: ObservableObject {
     }
 
     private func supplyTranscript(_ clip: Clip, url: URL, connection: NexAPI) async throws {
-        // Apple requires an explicit recognition locale. Automatic server detection uses Whisper.
         let locale = NexLanguage(rawValue: clip.language) ?? .auto
-        guard locale != .auto else {
-            localSpeechUnavailable = true
-            return
-        }
         if lastSpeechLanguage == locale && Date.now.timeIntervalSince(lastSpeechIssue) < 60 { return }
         let transcriber = OfflineRecognition()
         let text: String

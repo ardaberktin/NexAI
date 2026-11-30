@@ -1,0 +1,57 @@
+"""Expose ordinary public searches and date-bounded news editions as separate local model functions."""
+
+import json
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic_ai import ToolOutput, UnexpectedModelBehavior, UsageLimitExceeded
+
+from ..goal_writing import json_object, model_messages
+from ..model_context import direct_generation
+from .local_agent import LIMITS, local_agent
+from .plan import Plan, validated
+
+
+class Search(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    query: str = Field(min_length=1, max_length=420, description="The public subject to search for.")
+
+
+class News(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    day: Literal["today", "yesterday"] | date
+    topic: str = Field(default="", max_length=420, description="Optional subject, empty for general headlines.")
+
+
+PLAN_WEB = """Choose the public source requested by the user. Use a news edition for articles or
+headlines published on a specified day. For a current news edition use today's date. Use a web search
+for specific facts and current information. A time described by an event can differ from the publication
+date of its coverage. When the latest message names the subject, copy its short public name verbatim
+as the query. Omit invented synonyms. Resolve an implicit reference from public conversation context.
+Keep private account details out of all public queries."""
+
+
+async def public_topic(question, generate):
+    instructions = ("Select the shortest contiguous text naming the public subject the person explicitly wants "
+                    "searched. Copy it verbatim. Return null for a private, missing or ambiguous subject.")
+    schema = {"type": "object", "required": ["subject"], "additionalProperties": False,
+              "properties": {"subject": {"type": ["string", "null"]}}}
+    raw = await generate(model_messages(instructions, {"request": question}, schema=schema), 90)
+    subject = json_object(raw or "").get("subject")
+    return subject.strip() if isinstance(subject, str) and 0 < len(subject.strip()) <= 420 else None
+
+
+async def plan_web(context, generate):
+    agent = local_agent(direct_generation(generate), PLAN_WEB, [], [
+        ToolOutput(News, name="read_news_edition", description="Read dated headlines, optionally filtered by topic."),
+        ToolOutput(Search, name="search_public_web", description="Search public pages for factual information."),
+    ])
+    try:
+        result = await agent.run(json.dumps(context, ensure_ascii=False), usage_limits=LIMITS)
+    except (UnexpectedModelBehavior, UsageLimitExceeded):
+        return Plan((), "model_unavailable")
+    choice = result.output
+    if isinstance(choice, News):
+        return validated([{"name": "web", "date": str(choice.day), "query": choice.topic}])
+    return validated([{"name": "web", "query": choice.query}])

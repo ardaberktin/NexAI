@@ -56,6 +56,10 @@ or arguments of a requested change, even if the read is provided by a built-in t
 A title, address, date, list, message body, or other argument for a single action is part of that action, not mixed.
 schedule = set up a new single future run that uses connected data.
 recurring = set up a new repeating lookup or report using connected data, such as every week or every Friday.
+For a write-capable menu, decide when Nex is asked to perform the external operation. A due date on a new task
+or the date of a calendar event describes the saved object. It can be created now. A future time at which
+Nex should check a condition and act is a deferred execution. Copy the words scheduling execution.
+Identify a separate required source when the user asks for evidence from that source to inform the write.
 document = make or schedule a PDF that requires connected data.
 For a candidate numbered 2 that reads supplier invoices:
 "What is a supplier invoice?" -> {"workflow":"other","tools":[],"language":"en"}
@@ -71,7 +75,7 @@ For a candidate numbered 3 that creates tasks in a task list:
 async def choose_connected(generate, catalog, question, history):
     requests = shortlist_requests(catalog, question, context=history[-2:])
     batches = [batch for batch, _, _ in requests] or [catalog_menu(catalog)]
-    choices, workflows, language = {}, set(), None
+    choices, workflows, language, prerequisites = {}, set(), None, set()
     for batch in batches:
         index = dict(enumerate(batch, 1))
         candidates = [{"number": number, "server": batch[alias][0], "tool": batch[alias][1],
@@ -85,7 +89,13 @@ async def choose_connected(generate, catalog, question, history):
                 "language": {"enum": ["en", "tr"]},
             },
         }
-        raw = await generate(model_messages(CHOOSE_CONNECTED, data, schema=schema), 120)
+        if any(not catalog[alias][1].read_only for alias in batch):
+            fields = {"execution": {"enum": ["execute_now_or_use_workflow", "future_once", "future_repeated"]},
+                      "execution_words": {"type": ["string", "null"]},
+                      "read_before_change": {"enum": [None, "gmail", "calendar", "ticktick", "archive", "web"]}}
+            schema["required"] += list(fields)
+            schema["properties"] = fields | schema["properties"]
+        raw = await generate(model_messages(CHOOSE_CONNECTED, data, schema=schema), 190)
         outcome = json_object(raw if isinstance(raw, str) else "")
         names = outcome.get("tools")
         if not isinstance(names, list):
@@ -94,11 +104,21 @@ async def choose_connected(generate, catalog, question, history):
         if picks:
             choices.update({alias: catalog[alias] for alias in picks})
             workflow = outcome.get("workflow")
-            if workflow in WORKFLOWS:
+            if workflow in {"general", "mixed"} and any(not catalog[alias][1].read_only for alias in picks):
+                timing = outcome.get("execution_words")
+                if outcome.get("execution") in {"future_once", "future_repeated"}:
+                    # A model that identifies a deferred action must never dispatch it immediately.
+                    workflow = "clarify"
+                    if isinstance(timing, str) and timing.strip() and timing.strip().casefold() in question.casefold():
+                        workflow = "schedule" if outcome["execution"] == "future_once" else "recurring"
+                elif (source := outcome.get("read_before_change")) in {"gmail", "calendar", "ticktick", "archive", "web"}:
+                    workflow = "mixed"
+                    prerequisites.add(source)
+            if workflow in (*WORKFLOWS, "clarify"):
                 workflows.add(workflow)
             language = outcome.get("language")
     workflow = next(iter(workflows)) if len(workflows) == 1 else "other"
-    return choices, workflow, language
+    return choices, workflow, language, frozenset(prerequisites)
 
 
 def shortlist_goal(generate, catalog, goal):

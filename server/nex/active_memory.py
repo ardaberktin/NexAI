@@ -1,119 +1,21 @@
 """Hybrid Active Memory: unlimited structured facts with bilingual FTS5 + vector recall."""
 
-import array
-import hashlib
 import logging
-import math
-import re
-import sqlite3
 from datetime import UTC, datetime
+from functools import cached_property
 from uuid import uuid4
 
+from .memory_encoder import staged_encoder
+from .memory_search import HASH_MODEL, bilingual_hash_vector, pack_vector, rank_facts
 from .personal_files import FACT, LEARNED, PersonalFiles, safe_line
-from .store import excerpt, normalized, query_terms
+from .store import excerpt, normalized
 
 LOG = logging.getLogger(__name__)
-VECTOR_DIM = 128
-HASH_MODEL = "bilingual-char3-v1"
 VALID_CATEGORIES = frozenset({"fact", "preference", "project", "goal", "person", "note"})
-
-ACTIVE_MEMORY_SCHEMA = """
-CREATE TABLE IF NOT EXISTS memory_facts (
-    id TEXT PRIMARY KEY,
-    fact_key TEXT UNIQUE NOT NULL,
-    display_key TEXT NOT NULL,
-    category TEXT NOT NULL DEFAULT 'fact',
-    content TEXT NOT NULL,
-    confidence REAL NOT NULL DEFAULT 1.0,
-    source_id TEXT NOT NULL DEFAULT '',
-    created TEXT NOT NULL,
-    updated TEXT NOT NULL,
-    expires_at TEXT,
-    active INTEGER NOT NULL DEFAULT 1
-);
-CREATE INDEX IF NOT EXISTS memory_facts_active ON memory_facts(active, updated DESC);
-CREATE VIRTUAL TABLE IF NOT EXISTS memory_facts_fts USING fts5(
-    display_key, content, category,
-    content='memory_facts', content_rowid='rowid',
-    tokenize='unicode61 remove_diacritics 2'
-);
-CREATE TRIGGER IF NOT EXISTS memory_facts_ai AFTER INSERT ON memory_facts BEGIN
-    INSERT INTO memory_facts_fts(rowid, display_key, content, category)
-    VALUES (new.rowid, new.display_key, new.content, new.category);
-END;
-CREATE TRIGGER IF NOT EXISTS memory_facts_ad AFTER DELETE ON memory_facts BEGIN
-    INSERT INTO memory_facts_fts(memory_facts_fts, rowid, display_key, content, category)
-    VALUES ('delete', old.rowid, old.display_key, old.content, old.category);
-END;
-CREATE TRIGGER IF NOT EXISTS memory_facts_au AFTER UPDATE OF display_key, content, category ON memory_facts BEGIN
-    INSERT INTO memory_facts_fts(memory_facts_fts, rowid, display_key, content, category)
-    VALUES ('delete', old.rowid, old.display_key, old.content, old.category);
-    INSERT INTO memory_facts_fts(rowid, display_key, content, category)
-    VALUES (new.rowid, new.display_key, new.content, new.category);
-END;
-CREATE TABLE IF NOT EXISTS memory_vectors (
-    fact_id TEXT PRIMARY KEY REFERENCES memory_facts(id) ON DELETE CASCADE,
-    dim INTEGER NOT NULL,
-    model TEXT NOT NULL,
-    vector BLOB NOT NULL
-);
-"""
 
 
 def _stamp():
     return datetime.now(UTC).isoformat(timespec="milliseconds")
-
-
-def _normalize_vector(values):
-    norm = math.sqrt(sum(v * v for v in values))
-    if norm <= 1e-12:
-        return [0.0] * len(values)
-    return [v / norm for v in values]
-
-
-def pack_vector(values):
-    return array.array("f", _normalize_vector(values)).tobytes()
-
-
-def unpack_vector(blob):
-    arr = array.array("f")
-    arr.frombytes(blob)
-    return arr
-
-
-def dot_similarity(left, right):
-    if len(left) != len(right) or not left:
-        return 0.0
-    return sum(a * b for a, b in zip(left, right, strict=False))
-
-
-def bilingual_hash_vector(text, dim=VECTOR_DIM):
-    """Deterministic EN+TR character 3-gram + stem projection vector with zero external dependencies."""
-    clean = normalized(text or "")
-    vec = [0.0] * dim
-    tokens = re.findall(r"[a-z0-9]+", clean)
-    features = []
-    for token in tokens:
-        if len(token) >= 2:
-            features.append(("w", token, 2.0))
-        if len(token) >= 5:
-            features.append(("s", token[:5], 1.5))
-        padded = f"^{token}$"
-        for idx in range(len(padded) - 2):
-            features.append(("g", padded[idx:idx + 3], 1.0))
-    for kind, feat, weight in features:
-        digest = hashlib.blake2b(f"{kind}:{feat}".encode(), digest_size=8).digest()
-        bucket = int.from_bytes(digest[:4], "little") % dim
-        sign = 1.0 if digest[4] & 1 else -1.0
-        vec[bucket] += sign * weight
-    return _normalize_vector(vec)
-
-
-def _fts_query(text):
-    terms = query_terms(text)
-    if not terms:
-        return ""
-    return " OR ".join(f'"{term}"*' for term in terms[:10])
 
 
 class ActiveMemory:
@@ -123,6 +25,10 @@ class ActiveMemory:
         self.store = store
         self.embed_fn = embed_fn
         self.files = PersonalFiles(store.root)
+
+    @cached_property
+    def encoder(self):
+        return staged_encoder(self.store) if self.embed_fn is None else None
 
     def _vector_for(self, text):
         if self.embed_fn is not None:
@@ -145,6 +51,7 @@ class ActiveMemory:
         stamp = _stamp()
         model_name, vec = self._vector_for(f"{display_key}: {clean_content}")
         blob = pack_vector(vec)
+        semantic = self._encode([f"{display_key}: {clean_content}"])
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute("SELECT id FROM memory_facts WHERE fact_key=?", (fact_key,)).fetchone()
@@ -171,6 +78,10 @@ class ActiveMemory:
                 "INSERT OR REPLACE INTO memory_vectors(fact_id, dim, model, vector) VALUES(?,?,?,?)",
                 (fact_id, len(vec), model_name, blob),
             )
+            db.execute("DELETE FROM memory_semantic_vectors WHERE fact_id=?", (fact_id,))
+            if semantic:
+                db.execute("INSERT INTO memory_semantic_vectors VALUES(?,?,?)",
+                           (fact_id, self.encoder.model_id, pack_vector(semantic[0])))
         if sync_markdown:
             self._mirror_to_markdown(display_key, clean_content)
         return fact_id
@@ -216,59 +127,55 @@ class ActiveMemory:
             row = db.execute("SELECT count(*) FROM memory_facts WHERE active=1").fetchone()
             return row[0] if row else 0
 
-    def recall(self, query, *, limit=6, include_now=False):
-        """Hybrid FTS5 + cosine similarity retrieval over structured active memories."""
-        anchor = _stamp()
+    def has_facts(self):
         with self.store.connect() as db:
-            rows = db.execute(
-                """SELECT f.id, f.display_key, f.category, f.content, f.updated, f.confidence,
-                          v.dim, v.model, v.vector
-                   FROM memory_facts f
-                   LEFT JOIN memory_vectors v ON v.fact_id=f.id
-                   WHERE f.active=1 AND (f.expires_at IS NULL OR f.expires_at>?)
-                   ORDER BY f.updated DESC LIMIT 600""",
-                (anchor,),
-            ).fetchall()
-            fts_scores = {}
-            if expr := _fts_query(query):
-                try:
-                    for rank_idx, hit in enumerate(db.execute(
-                        """SELECT f.id FROM memory_facts_fts
-                           JOIN memory_facts f ON f.rowid=memory_facts_fts.rowid
-                           WHERE memory_facts_fts MATCH ? AND f.active=1
-                           ORDER BY bm25(memory_facts_fts) LIMIT 24""",
-                        (expr,),
-                    )):
-                        fts_scores[hit["id"]] = 1.0 / (1.0 + 0.15 * rank_idx)
-                except sqlite3.OperationalError:
-                    pass
+            return db.execute("SELECT 1 FROM memory_facts WHERE active=1 LIMIT 1").fetchone() is not None
 
+    def _encode(self, texts):
+        if self.encoder:
+            try:
+                return self.encoder.encode(texts)
+            except Exception as exc:  # noqa: BLE001 - a failed optional runtime cannot prevent saving or reading a fact
+                LOG.warning("Local memory encoding failed (%s)", type(exc).__name__)
+        return None
+
+    def reindex_batch(self, anchor, size=16):
+        """Index a small snapshot outside the write lock. Concurrently edited or removed facts are skipped."""
+        with self.store.connect() as db:
+            rows = db.execute("""SELECT f.id, f.display_key, f.content FROM memory_facts f
+                                 LEFT JOIN memory_semantic_vectors s ON f.id=s.fact_id AND s.model=?
+                                 WHERE s.fact_id IS NULL AND f.active=1 AND (f.expires_at IS NULL OR f.expires_at>?)
+                                 ORDER BY f.updated DESC, f.rowid DESC LIMIT ?""",
+                              (self.encoder.model_id, anchor, size)).fetchall()
         if not rows:
-            results = []
-        else:
-            query_model, query_vec = self._vector_for(query or "")
-            hash_vec = query_vec if query_model == HASH_MODEL else bilingual_hash_vector(query or "")
-            scored = []
-            for idx, row in enumerate(rows):
-                lexical = fts_scores.get(row["id"], 0.0)
-                semantic = 0.0
-                if row["vector"]:
-                    stored = unpack_vector(row["vector"])
-                    if row["model"] == query_model and len(stored) == len(query_vec):
-                        semantic = max(0.0, dot_similarity(query_vec, stored))
-                    elif row["model"] == HASH_MODEL and len(stored) == len(hash_vec):
-                        semantic = max(0.0, dot_similarity(hash_vec, stored))
-                recency = 0.12 / (1.0 + 0.08 * idx)
-                score = (0.55 * lexical) + (0.45 * semantic) + recency
-                if query.strip() and lexical == 0.0 and semantic < 0.08:
-                    continue
-                scored.append((score, row))
-            scored.sort(key=lambda item: item[0], reverse=True)
-            results = [
-                {"key": row["display_key"], "category": row["category"], "content": row["content"],
-                 "updated": row["updated"]}
-                for _, row in scored[:limit]
-            ]
+            return 0
+        vectors = self._encode([f"{r['display_key']}: {r['content']}" for r in rows])
+        if vectors:
+            with self.store.connect() as db:
+                db.executemany("""INSERT OR REPLACE INTO memory_semantic_vectors(fact_id, model, vector)
+                                  SELECT id, ?, ? FROM memory_facts
+                                  WHERE id=? AND display_key=? AND content=? AND active=1""",
+                               [(self.encoder.model_id, pack_vector(vec), row['id'], row['display_key'], row['content'])
+                                for row, vec in zip(rows, vectors, strict=True)])
+            return len(rows)
+        return 0
+
+    def backfill(self, stop, enabled):
+        """Resume an existing archive after startup. Short batches release SQLite before running inference."""
+        while not stop.is_set():
+            if enabled() and (not self.has_facts() or not self.encoder or not self.reindex_batch(_stamp())):
+                return
+            stop.wait(1)
+
+    def recall(self, query, *, limit=6, include_now=False):
+        anchor = _stamp()
+        semantic = None
+        if query.strip() and self.has_facts() and self.encoder and (encoded := self._encode([query])):
+            self.reindex_batch(anchor)
+            semantic = self.encoder.model_id, encoded[0]
+        with self.store.connect() as db:
+            db.execute("BEGIN")
+            results = rank_facts(db, query, anchor, limit, self._vector_for(query), semantic)
 
         if not include_now:
             return results
@@ -284,7 +191,7 @@ class ActiveMemory:
 
     def context_bundle(self, query, *, limit=5):
         """Compact active-memory snapshot ready for automatic turn or goal injection."""
-        if self.count() == 0:
+        if not self.has_facts():
             self.sync_from_markdown()
         bundle = self.recall(query, limit=limit, include_now=True)
         if not bundle["facts"] and not bundle["now"]:

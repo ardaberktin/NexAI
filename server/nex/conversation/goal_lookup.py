@@ -77,6 +77,8 @@ async def shortlist(descriptions, context, generate, *, verify_match=False):
             labels = [row["title"] if row["title"].casefold() == row["task"].casefold()
                       else f"{row['title']} — {row['task']}" for row in page]
         data = {"goals": labels, "message": context["question"], "operation": context.get("requested_action")}
+        if recent := next((row for row in page if row.get("last_discussed_goal")), None):
+            data["last_discussed_goal"] = recent["title"]
         if context.get("history"):
             data["history"] = context["history"]
         size = len(page)
@@ -94,7 +96,7 @@ async def shortlist(descriptions, context, generate, *, verify_match=False):
     return matches
 
 
-async def clarified_edit_target(candidates, context, generate):
+async def clarified_target(candidates, context, generate):
     instructions = """Resolve the user's answer to the preceding choice of saved goals. Compare all offered
 goals together. Return the number of the one to change, or zero for cancellation, uncertainty or multiple
 change targets. A goal the user wants kept at its existing setting is excluded. Copy the words from the

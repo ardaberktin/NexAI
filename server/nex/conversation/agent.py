@@ -102,6 +102,11 @@ async def decide_next_step(request_text, evidence, executed_signatures, availabl
     if goal_state:
         payload["goal_state"] = goal_state
     prompt = GOAL_STEP_PROMPT if goal_state is not None else NEXT_STEP_PROMPT
+    if allowed == ["web"]:
+        calls = map(dict, sorted(executed_signatures))
+        payload["attempted_queries"] = [call["query"] for call in calls if call.get("name") == "web" and "query" in call]
+        prompt += ("\nCompare the requested fact with the excerpts. When a result points to another public page "
+                   "that could contain the missing fact, refine the search using that page's title and subject.")
     raw = await generate(model_messages(prompt, payload, schema=step_schema(allowed)), 220)
     decision = json_object(raw if isinstance(raw, str) else "")
     if decision.get("action") != "call_tools":

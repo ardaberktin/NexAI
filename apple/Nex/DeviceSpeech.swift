@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import NexVoiceCapture
 import Speech
 
 @MainActor
@@ -9,7 +10,18 @@ final class OfflineRecognition {
     private var deadline: Task<Void, Never>?
 
     func transcribe(_ audio: URL, language: NexLanguage) async throws -> String {
-        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.locale)),
+        if let models = WhisperTranscriber.modelDirectory {
+            let hint = language == .auto ? nil : language.rawValue
+            let worker = Task.detached(priority: .utility) {
+                try WhisperTranscriber.transcribe(audio, language: hint, models: models)
+            }
+            let text = await withTaskCancellationHandler {
+                try? await worker.value
+            } onCancel: { worker.cancel() }
+            try Task.checkCancellation()
+            if let text { return text }
+        }
+        guard language != .auto, let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.locale)),
               recognizer.supportsOnDeviceRecognition else { throw NexError.offlineSpeech }
         let permission = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }

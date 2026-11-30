@@ -9,10 +9,11 @@ BOOLEAN = {"unread", "priority", "exact", "lists", "access_check", "check_in", "
 INTEGER = {"count", "duration_seconds", "frequency", "target", "max_links"}
 REQUIRED = {"memory": ("terms",), "gmail": ("query", "terms"), "weather": ("period", "date"), "save_memory": ("query",), "clock": ("operation",),
             "past_questions": ("count",), "activities": ("mode",), "weather_city": ("operation",),
-            "browser": ("url",), "skill": ("skill",)}
+            "browser": ("url",), "skill": ("skill",), "unavailable_account_action": ("operation",)}
 SCHEDULED_FIELDS = {"new_calendar": {"start_date", "end_date"}, "new_mail": set(), "create_pdf": set(),
                     "weather": set(), "browser": {"action", "url", "max_links"}}
 VALUES = {
+    ("unavailable_account_action", "operation"): sorted(entry.tool.name for entry in ACTIONS.values()),
     ("browser", "action"): ["open", "links", "search_page"],
     ("weather", "period"): ["current", "forecast", "past"],
     ("weather_city", "operation"): ["set", "clear"],
@@ -51,7 +52,7 @@ def tool_object(name, scheduled, goal_type, goal_frequency, goal_start_mode, sou
                 "required": ["name", "arguments"], "additionalProperties": False}
     options = SCHEDULED_FIELDS if scheduled and name in SCHEDULED_FIELDS else OPTIONS
     fields = set(options.get(name, ())) - {"watch_provider"}
-    if name not in {"clock", "manage_goal", "screen", "past_questions"}:
+    if name not in {"clock", "manage_goal", "screen", "past_questions", "mail_reminder", "unavailable_account_action"}:
         fields.add("query")
     properties = {"name": {"const": name}} | {field: argument_schema(name, field) for field in sorted(fields)}
     required = [field for field in REQUIRED.get(name, ()) if field in fields]

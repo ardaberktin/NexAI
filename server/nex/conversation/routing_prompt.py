@@ -82,9 +82,11 @@ weather = outdoor conditions now, earlier, or in the future. web = current publi
 browser = open and inspect an explicit public webpage or its links. skill = run an approved workspace skill.
 python = run code or perform a calculation. agenda = the user's schedule, appointments or generic calendar.
 calendar = the named Google Calendar service. ticktick = the named TickTick service.
-gmail = read existing emails. archive = search the user's recordings or prior conversations by topic.
+gmail = read or summarize existing emails, including an individual message named by its topic.
+archive = search the user's recordings or prior conversations by topic.
 age = calculate the user's age. past_questions = quote what the user previously asked.
-activities = read detected activities. daybook = read a journal entry.
+activities = read what Nex's sensors detected, what the person is doing now or what happened during a stated
+time interval. Only private observations can establish those facts. daybook = read a journal entry.
 memory = read saved facts, preferences, or current focus. save_memory = store a stated fact or preference.
 weather_city = change or forget the saved weather city. screen = inspect the shared Mac screen.
 clock = start, list, or cancel timers and alarms, including a request to wake the user.
@@ -137,7 +139,10 @@ With a matching saved inbox watch, "Switch that to once an hour" -> {"capabiliti
 "Is it raining outside here?" -> {"capabilities":["weather"],"language":"en"}
 Use tr for a Turkish request or when requested explicitly. Use en for an English request."""
 ROUTE = ROUTE_HEADER + ROUTE_CAPABILITIES + ROUTE_EXAMPLES
-VOICE_ROUTE = ROUTE + "\nUse clarify for unfinished or garbled speech. Social speech addressed to Nex can use answer."
+VOICE_ROUTE = ROUTE + """
+Use clarify for unfinished or garbled speech. Social speech addressed to Nex can use answer. Use web for
+a requested fresh public lookup. A particular event's current opening hours, venue or schedule needs
+current evidence. Answer from general knowledge when the person asks for an explanation instead."""
 MCP_ROUTE = """Resolve the requested source before choosing a capability. The mcp_tools input maps capability
 identifiers to [connected server name, tool name, purpose, capability]. For a lookup of data supplied by a connected MCP
 tool, copy that capability identifier into capabilities. An inventory, ticket, or other private provider
@@ -158,6 +163,7 @@ class Route:
     tools: frozenset = frozenset()
     recall_query: str | None = None
     exchange: int | None = None
+    required_reads: frozenset = frozenset()
 
 
 def route_schema(schema, general):
@@ -222,6 +228,14 @@ async def route_turn(turn, generate, data, *, allow_recall=False):
         request["mcp_tools"] = catalog_menu(turn.mcp_tools)
         instructions = ROUTE_HEADER + MCP_ROUTE + MCP_PROMPT + instructions.removeprefix(ROUTE_HEADER)
         limit += 75
+    if len(request["history"]) > 4:
+        # Keep the controlling instruction adjacent to the generation boundary after a long conversation.
+        request["history"] = [{**item, "content": item["content"][:240]} for item in request["history"]]
+        request["latest_message"] = request.pop("latest_message")
+        instructions = instructions.removesuffix(ROUTE_EXAMPLES)
+        instructions += ("\nSelect the source of the requested answer. A request for a fresh lookup or public "
+                         "citation requires its source tool, even when it mentions an earlier conversation. "
+                         "Use earlier messages only to resolve references in the latest request.")
     raw = await generate(model_messages(instructions, request, schema=schema), limit)
     raw = raw if isinstance(raw, str) else ""
     decision = json_object(raw)

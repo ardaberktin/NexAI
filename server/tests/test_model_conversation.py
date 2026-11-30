@@ -22,15 +22,17 @@ from nex.conversation.goal_authorization import CHECK_REQUEST
 from nex.conversation.goal_management_prompts import GOAL_INTENT
 from nex.conversation.mail_watch_plan import CHOOSE_MAIL_ACTION, PLAN_MAIL_WATCH
 from nex.conversation.plan import Plan, choose, validated
-from nex.conversation.reply import REVIEW_REPLY, VERIFY_WEB, compose, run
+from nex.conversation.reply import REVIEW_REPLY, compose, run
 from nex.conversation.schedule_pattern import READ_PATTERN
 from nex.conversation.sync import make_turn
 from nex.conversation.tools import Evidence
 from nex.conversation.weather import hourly
+from nex.conversation.web_citations import cited_answer, merge_pages
 from nex.live.public_reply import public_reply
 from nex.privacy import public, requests
 from nex.store import Store
 from nex.weather import Place
+from nex.web_grounding import VERIFY_WEB
 from nex.web_html import Page
 
 QUESTION = "How was the weather outside today?"
@@ -73,27 +75,28 @@ class ModelConversationTests(unittest.TestCase):
         question = "Is it likely to rain tomorrow?"
         self.turn.text = question
         generate = AsyncMock(side_effect=[
-            '{"capabilities":["weather"],"language":"en"}', '{"when":"now","delivery_words":null}',
-            tools({"name": "weather", "period": "forecast", "date": "tomorrow"}),
+            '{"capabilities":["weather"],"language":"en"}', json.dumps({"tool_calls": [{"id": "weather",
+                "function": {"name": "weather_on_day", "arguments": {"period": "forecast", "day": "tomorrow"}}}]}),
         ])
         plan = asyncio.run(choose(self.turn, generate))
         self.assertEqual(plan.tools, ({"name": "weather", "period": "forecast", "date": "2026-11-23"},))
-        self.assertEqual(generate.await_count, 3)
+        self.assertEqual(generate.await_count, 2)
         messages = generate.await_args.args[0]
-        schema = messages.response_format["json_schema"]["schema"]
-        variants = schema["properties"]["tools"]["items"]["anyOf"]
-        self.assertEqual([tool["properties"]["name"]["const"] for tool in variants], ["weather"])
+        functions = {tool["function"]["name"]: tool["function"] for tool in messages.tools}
+        self.assertEqual(set(functions["weather_on_day"]["parameters"]["required"]), {"period", "day"})
+        self.assertNotIn("read_calendar_events", functions)
         self.assertEqual(json.loads(messages[1]["content"])["question"], question)
 
     def test_equivalent_calendar_timestamp_and_repeated_call_need_no_model_retry(self):
-        args = {"name": "calendar", "start_date": "2026-11-22 00:00:00-08:00"}
+        def calendar(identifier, value):
+            return {"id": identifier, "function": {"name": "read_calendar_events", "arguments": {"start_date": value}}}
         generate = AsyncMock(side_effect=[
-            '{"capabilities":["calendar"],"language":"en"}', '{"when":"now","delivery_words":null}',
-            tools(args, {"name": "calendar", "start_date": "2026-11-22"}),
+            '{"capabilities":["calendar"],"language":"en"}', json.dumps({"tool_calls": [
+                calendar("first", "2026-11-22 00:00:00-08:00"), calendar("second", "2026-11-22")]}),
         ])
         self.assertEqual(asyncio.run(choose(self.turn, generate)).tools,
                          ({"name": "calendar", "start_date": "2026-11-22"},))
-        self.assertEqual(generate.await_count, 3)
+        self.assertEqual(generate.await_count, 2)
 
     def test_long_pasted_python_has_an_explicit_preview_and_keeps_the_original_source(self):
         program = "# synthetic program\n" * 350 + 'print("done")'
@@ -173,6 +176,18 @@ class ModelConversationTests(unittest.TestCase):
         reviews = [call.args[0] for call in generate.await_args_list if call.args[0][0]["content"] == VERIFY_WEB]
         self.assertEqual(len(reviews), 2)
         self.assertEqual(json.loads(reviews[0][1]["content"])["cited_pages"], [page])
+
+    def test_citations_keep_the_source_verified_after_a_second_search(self):
+        first = {"number": 1, "title": "Welcome", "excerpt": "Consult the schedule."}
+        second = {"number": 1, "title": "Schedule", "excerpt": "The door opens at 9."}
+        combined = merge_pages(Evidence([first], ["welcome"]), Evidence([second], ["schedule"]))
+        self.assertEqual(combined.data[1]["number"], 2)
+        self.assertEqual(merge_pages(combined, Evidence([first], ["welcome"])).sources, ["welcome", "schedule"])
+        claims = [{"sentence": "It opens at 9.", "page": 2, "quotation": "opens at 9"}]
+        response = AsyncMock(return_value=json.dumps({"claims": claims}))
+        self.assertEqual(asyncio.run(cited_answer(self.turn, combined, response)), "It opens at 9. [2]")
+        claims[0]["page"] = 1
+        self.assertIsNone(asyncio.run(cited_answer(self.turn, combined, AsyncMock(return_value=json.dumps({"claims": claims})))))
 
     def test_schedule_review_can_discard_an_unsolicited_goal(self):
         self.turn.text = "My friend is going to be late."

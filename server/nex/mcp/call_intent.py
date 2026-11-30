@@ -32,8 +32,13 @@ Examples:
 Return exactly DENY, READ, or WRITE. If the proposal is unclear, return DENY."""
 
 
-def review_messages(request, server, tool, arguments, access, *, history=(), evidence=None):
-    return model_messages(CHECK_CALL, {
+def review_messages(request, server, tool, arguments, access, *, history=(), evidence=None, due_occurrence=False):
+    instructions = CHECK_CALL
+    if not due_occurrence:
+        instructions += ("\nThis is an interactive call right now. Deny immediate execution of a change the "
+                         "user scheduled for later. A date on an event or task being created is its field, "
+                         "which differs from a future time to perform the external operation.")
+    return model_messages(instructions, {
         "latest_request": request, "history": history[-4:], "server": server,
         "tool": tool.name, "tool_description": tool.description, "arguments": arguments,
         "allow_read": access.allows_read, "evidence": evidence,

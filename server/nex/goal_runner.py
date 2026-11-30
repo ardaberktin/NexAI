@@ -20,7 +20,7 @@ from .conversation.calendar_scope import (
 )
 from .goal_checks import check_watch
 from .goal_definition import plan_state
-from .goal_progress import progress_after_run
+from .goal_progress import compare_observations, progress_after_run
 from .goal_writing import (
     MAIL_GUIDANCE,
     ask,
@@ -202,7 +202,7 @@ def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, taint=Non
                     "detail": "This connected account already had a write attempt for this goal run."}
         args = review_arguments(call)
         context = {name: format_evidence(name, value) for name, value in evidence.items()}
-        message = review_messages(goal["prompt"], server, tool, args, access, evidence=context)
+        message = review_messages(goal["prompt"], server, tool, args, access, evidence=context, due_occurrence=True)
         operation = reviewed_operation(generate(message, 12) if generate else None, access)
         if operation is None:
             raise MCPError("Nex could not authorize this operation for the goal and tool access.")
@@ -282,11 +282,15 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     }
     if goal_state:
         context["goal_state"] = goal_state
+        if evidence.get("web") and (pair := compare_observations(generate, goal["prompt"], goal_state, evidence["web"])):
+            context["observed_values"] = pair
     if active_mem := ActiveMemory(store).context_bundle(goal["prompt"], limit=4):
         context["active_memory"] = active_mem
     instructions = MAIL_EXECUTE if has_mail else EXECUTE
     if goal_state:
-        instructions += "\nUse saved goal_state as the prior observation when comparing with fresh evidence."
+        instructions += ("\nThe saved goal_state and previous_update describe the previous run. For a "
+                         "change alert, compare the relevant value from that run with the value in this "
+                         "run's evidence. When they differ, report both values and which one is current.")
     if pdf_tool:
         instructions += ("\nWrite the content for the requested PDF now. The scheduler has already evaluated "
                          "any trigger. Use the saved task's supplied facts and requested sources.")
@@ -366,6 +370,8 @@ def verify_web_update(generate, context, evidence, update):
     payload = {"question": context["goal"], "reply": update, "cited_pages": evidence["web"], "other_tools": other_tools}
     if context.get("goal_state"):
         payload["prior_observations"] = context["goal_state"]
+    if comparison := context.get("observed_values"):
+        payload["observed_values"] = comparison
     verdict = ask(generate, VERIFY_OCCURRENCE, payload, 12)
     return yes_no(verdict) is True
 

@@ -16,7 +16,8 @@ enum ScreenReader {
     private static func readJPEG(_ data: Data) -> ScreenReading? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        return ScreenReading(text: recognize(image), colors: fingerprint(image))
+        let text = ScreenOCR.installed()?.recognize(data) ?? recognize(image)
+        return ScreenReading(text: text, colors: fingerprint(image))
     }
 
     private static func recognize(_ image: CGImage) -> String {

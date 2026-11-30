@@ -13,6 +13,7 @@ from ..model_context import (
     DEFAULT_CONTEXT,
     INPUT_TOKENS_PATH,
     ContextBudget,
+    completion_text,
     context_size,
     input_tokens,
     log_completion,
@@ -144,10 +145,13 @@ class Dialogue:
         response.raise_for_status()
         payload = response.json()
         log_completion("mac" if client is self.mac else "live", started, payload)
-        return payload["choices"][0]["message"]["content"].strip()
+        return completion_text(messages, payload)
 
     async def stream_complete(self, client, messages, limit, on_delta, *, temperature=None, thinking=None,
                               reasoning_effort=None):
+        if getattr(messages, "tools", None):
+            return await self.complete(client, messages, limit, temperature=temperature, thinking=thinking,
+                                       reasoning_effort=reasoning_effort)
         started = monotonic()
         options = await self.completion_options(client, messages, limit, temperature=temperature, thinking=thinking,
                                                 reasoning_effort=reasoning_effort, stream=True)

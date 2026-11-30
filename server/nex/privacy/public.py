@@ -120,7 +120,8 @@ def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
         turn.device_clock = DeviceClock.read(saved.get("device_clock"))
         turn.recalled_chat = saved.get("recalled_chat")
         turn.thinking = saved.get("thinking", turn.thinking)
-        plan = replace(validated(saved["pending_tools"]), clarify=bool(saved.get("clarify")))
+        plan = replace(validated(saved["pending_tools"]), clarify=bool(saved.get("clarify")),
+                       clarification_tool=saved.get("clarification_tool", ""))
     else:
         turn.history = with_goal_state(store, history)
         if session and not lookup_only and not turn.journal:
@@ -136,6 +137,10 @@ def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
             turn.resolved_language = None
             plan = select(assistant, turn, recall=recall)
             private = needs_unlock(turn, plan, force) or chat_settings.prefers_private(defaults, plan)
+            if private and session and any(tool["name"] == "manage_goal" for tool in plan.tools):
+                # The new plan independently requires an unlock. Give its target resolver the signed-in
+                # device's previous receipts inside that private operation.
+                turn.history = with_goal_state(store, history)
     return plan, private
 
 
@@ -196,6 +201,8 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
             pending["recalled_chat"] = turn.recalled_chat
         if plan.clarify:
             pending["clarify"] = True
+        if plan.clarification_tool:
+            pending["clarification_tool"] = plan.clarification_tool
         save_public(store, turn, pending, pending=True)
     if ask:
         return location_request(turn)

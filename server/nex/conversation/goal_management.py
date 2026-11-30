@@ -13,7 +13,7 @@ from .goal_edit import plan_edit
 from .goal_edit_receipt import changed_settings
 from .goal_lookup import (
     PAGE_SIZE,
-    clarified_edit_target,
+    clarified_target,
     clarify_target,
     describe,
     exact_title_targets,
@@ -145,12 +145,13 @@ async def manage_goal(store, turn, generate, operation=None, *, format_only=Fals
         named = [] if format_only else named_targets(turn.text, descriptions)
         if operation and not format_only and named:
             descriptions = [row for row in descriptions if row["target"] in named]
+        sole_receipt = len(descriptions) == 1 and descriptions[0].get("last_discussed_goal")
         check_matches = bool(operation and not offered and not format_only and len(named) != 1 and
-                             (len(descriptions) > 1 or operation == "delete"))
+                             (len(descriptions) > 1 or (operation == "delete" and not sole_receipt)))
         check_pdf_matches = format_only and not offered and len(descriptions) > 1
         resolved = None
-        if operation == "edit" and not format_only and offered and len(descriptions) > 1:
-            matches = await clarified_edit_target(descriptions, context, generate)
+        if operation in {"edit", "delete"} and not format_only and offered and len(descriptions) > 1:
+            matches = await clarified_target(descriptions, context, generate)
             if len(matches) != 1:
                 return clarify_target(descriptions, goals)
             resolved = matches[0]
@@ -266,6 +267,9 @@ async def authorized_deletion(title, context, generate):
     data = {"goal": title, "user_message": context["question"]}
     if clarification := context.get("clarification"):
         data["preceding_clarification"] = clarification
+    if any(row["title"] == title and row.get("last_discussed_goal") for row in context.get("goals", ())):
+        data["last_discussed_goal"] = title
+        data["recent_conversation"] = context["history"]
     return yes_no(await generate(model_messages(VERIFY_NAMED_DELETE, data), 8)) is True
 
 

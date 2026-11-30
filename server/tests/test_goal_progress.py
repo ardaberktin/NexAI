@@ -7,12 +7,21 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from nex.goal_progress import GOAL_STATE_PROMPT
+from nex.goal_progress import GOAL_STATE_PROMPT, compare_observations
 from nex.goals import Goals
 from nex.store import Store
 
 
 class GoalProgressTests(unittest.TestCase):
+    def test_web_comparison_keeps_values_attested_by_their_own_occurrence(self):
+        saved = {"scratchpad": ["The old reading was amber."]}
+        current = [{"text": "The current reading is blue."}]
+        for old, new, valid in (("amber", "blue", True), ("blue", "amber", False), ("amber", "red", False)):
+            pair = {"previous_value": old, "current_value": new}
+            with self.subTest(pair=pair):
+                self.assertEqual(compare_observations(Mock(return_value=json.dumps(pair)), "Compare readings.",
+                                                      saved, current), pair if valid else None)
+
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         self.store = Store(folder, 0, 2**20)

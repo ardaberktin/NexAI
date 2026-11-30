@@ -9,7 +9,12 @@ from conversation_fixtures import model
 from nex.accounts.credentials import CALENDARS, EVENTS, GMAIL, TICK_TASKS, Credentials
 from nex.accounts.google import calendar_events, gmail_messages
 from nex.accounts.http import AccountError, AccountHTTPError
-from nex.accounts.intent import AccountIntent, account_intent, date_window
+from nex.accounts.intent import (
+    AccountIntent,
+    account_intent,
+    date_window,
+    mail_variants,
+)
 from nex.accounts.read import prepare_account
 from nex.accounts.ticktick import PROJECTS_URL, ticktick_items
 from nex.assistant import Assistant
@@ -17,6 +22,12 @@ from nex.store import Store
 
 
 class AccountIntentTests(unittest.TestCase):
+    def test_exact_query_syntax_requires_the_same_phrase_in_the_user_request(self):
+        for query in ('"violet compass"', "“violet compass”"):
+            tool = {"query": query, "terms": ["compass"]}
+            self.assertEqual(mail_variants(tool, 'Unread mail containing “violet compass”.'), ())
+            self.assertEqual(mail_variants(tool, 'Any mail about the compass?'), ("violet compass", "compass"))
+
     def test_only_recognizes_account_queries_and_blocks_changes(self):
         self.assertIsNone(account_intent("How does Gmail work?"))
         self.assertIsNone(account_intent("What did we discuss earlier?"))

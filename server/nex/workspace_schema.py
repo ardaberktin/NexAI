@@ -182,6 +182,15 @@ CREATE TABLE IF NOT EXISTS memory_vectors (
     model TEXT NOT NULL,
     vector BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS memory_semantic_vectors (
+    fact_id TEXT PRIMARY KEY REFERENCES memory_facts(id) ON DELETE CASCADE,
+    model TEXT NOT NULL,
+    vector BLOB NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS memory_vectors_delete AFTER DELETE ON memory_facts BEGIN
+    DELETE FROM memory_vectors WHERE fact_id=old.id;
+    DELETE FROM memory_semantic_vectors WHERE fact_id=old.id;
+END;
 CREATE TABLE IF NOT EXISTS workspace_skills (
     id TEXT PRIMARY KEY,
     name TEXT UNIQUE NOT NULL,

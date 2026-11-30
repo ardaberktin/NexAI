@@ -23,16 +23,18 @@ class ContextLimit(ValueError):
 class ModelMessages(list):
     """A normal message list with optional decoding constraints for the model transport."""
 
-    def __init__(self, messages, response_format=None, *, direct=False):
+    def __init__(self, messages, response_format=None, *, direct=False, tools=None):
         super().__init__(messages)
         self.response_format = response_format
         self.direct = direct
+        self.tools = tools
 
 
 def direct_generation(generate):
     """Decode fields and describe receipts directly after the model has interpreted the request."""
     async def direct(messages, tokens):
-        marked = ModelMessages(messages, getattr(messages, "response_format", None), direct=True)
+        marked = ModelMessages(messages, getattr(messages, "response_format", None), direct=True,
+                               tools=getattr(messages, "tools", None))
         return await generate(marked, tokens)
     return direct
 
@@ -42,8 +44,19 @@ def constrained_messages(messages, schema):
 
 
 def response_options(messages):
+    if tools := getattr(messages, "tools", None):
+        return {"tools": tools, "parallel_tool_calls": False}
     value = getattr(messages, "response_format", None)
     return {"response_format": value} if value else {}
+
+
+def completion_text(messages, payload):
+    message = payload["choices"][0]["message"]
+    if getattr(messages, "tools", None):
+        # The private archive/live bridge already transports UTF-8 text. Preserve IDs and typed arguments.
+        return json.dumps({key: message[key] for key in ("content", "tool_calls") if key in message},
+                          ensure_ascii=False)
+    return message["content"].strip()
 
 
 def input_tokens(payload):
@@ -75,7 +88,10 @@ def _content_tokens(content):
 
 def estimate_tokens(options):
     # Older relays may lack token counting. Keep an extra margin for their unknown template.
-    return 48 + sum(8 + _content_tokens(item.get("content", "")) for item in options["messages"])
+    extra = [options["tools"]] if options.get("tools") else []
+    extra.extend(item["tool_calls"] for item in options["messages"] if item.get("tool_calls"))
+    return (48 + sum(8 + _content_tokens(item.get("content", "")) for item in options["messages"])
+            + sum(_content_tokens(json.dumps(value, ensure_ascii=False)) for value in extra))
 
 
 def log_completion(backend, started, payload, *, status="ok"):

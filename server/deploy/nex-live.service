@@ -14,6 +14,7 @@ Environment=HF_HOME=%h/.local/share/nex-data/assets/live/hf
 Environment=HF_HUB_OFFLINE=1
 Environment=TRANSFORMERS_OFFLINE=1
 Environment=TOKENIZERS_PARALLELISM=false
+Environment=ORT_DISABLE_TELEMETRY=1
 RuntimeDirectory=nex-live
 RuntimeDirectoryMode=0700
 UMask=0077

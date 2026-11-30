@@ -23,7 +23,7 @@ OPAQUE = re.compile(r"^(?=[\w-]{26,}$)(?=.*[A-Z])(?=.*[0-9])[A-Za-z0-9_-]+$")
 LOCAL_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home", ".ts.net", ".onion", ".arpa", ".test")
 NAT64_RANGES = tuple(ipaddress.ip_network(value) for value in ("64:ff9b::/96", "64:ff9b:1::/48", "2002::/16", "2001::/32"))
 HTML_TYPES = {"text/html", "application/xhtml+xml", "text/plain"}
-FEED_TYPES = {"text/xml", "application/xml", "application/rss+xml"}
+FEED_TYPES = {"text/xml", "application/xml", "application/rss+xml", "application/atom+xml", "application/rdf+xml"}
 MAX_BODY = 780_000
 REDIRECTS = {301, 302, 303, 307, 308}
 TLS = ssl.create_default_context()
@@ -37,8 +37,9 @@ class WebReadError(Exception):
 @dataclass(frozen=True)
 class Document:
     url: str
-    content: str
+    content: str | bytes
     content_type: str
+    charset: str | None = None
 
 
 def public_url(value, *, search=False):
@@ -118,7 +119,7 @@ def open_response(parts, deadline, *, accept="text/html, application/xhtml+xml, 
     raise WebReadError("The public site couldn’t be reached over HTTPS.")
 
 
-def body_text(response, connection, deadline):
+def body_bytes(response, connection, deadline):
     content = bytearray()
     while len(content) < MAX_BODY:
         active_socket = connection.sock or getattr(getattr(response.fp, "raw", None), "_sock", None)
@@ -130,11 +131,16 @@ def body_text(response, connection, deadline):
         if not chunk:
             break
         content.extend(chunk)
+    return bytes(content)
+
+
+def body_text(response, connection, deadline):
+    content = body_bytes(response, connection, deadline)
     encoding = response.headers.get_content_charset() or "utf-8"
     try:
-        return bytes(content).decode(encoding, errors="replace")
+        return content.decode(encoding, errors="replace")
     except LookupError:
-        return bytes(content).decode("utf-8", errors="replace")
+        return content.decode("utf-8", errors="replace")
 
 
 def fetch(url, *, search=False, feed=False, timeout=6):
@@ -165,6 +171,9 @@ def fetch_public(url, search, deadline, *, feed=False):
             if (content_type not in permitted or response.headers.get("Content-Encoding", "identity") != "identity"
                     or response.headers.get("Content-Disposition", "").lower().startswith("attachment")):
                 raise WebReadError("Nex can read public text pages only.")
+            if feed:
+                return Document(url, body_bytes(response, connection, deadline), content_type,
+                                response.headers.get_content_charset())
             return Document(url, body_text(response, connection, deadline), content_type)
         finally:
             response.close()

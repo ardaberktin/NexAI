@@ -19,7 +19,7 @@ from ..goal_writing import mail_context
 from ..news_sources import news_date
 from ..passages import matching_passage
 from ..personal_age import age_reply
-from ..personal_files import PersonalFiles, context_excerpt, safe_line
+from ..personal_files import PersonalFiles, context_excerpt, preference_notes, safe_line
 from ..recall_dates import recall_dates, time_key, time_zone
 from ..store import excerpt, search_prefixes
 from ..tool_dates import date_selection, local_bounds
@@ -81,7 +81,7 @@ def change_weather_city(store, turn, tool):
     if place is None:
         return Evidence(status.text, engine="weather_city_needed")
     weather.remember(turn.device, place)
-    return Evidence({"saved_city": place.label}, engine="weather")
+    return Evidence({"saved_city": place.label, "operation": "set", "status": "saved"}, engine="weather")
 
 
 def web_result(store, turn, tool):
@@ -116,7 +116,8 @@ def account_result(store, turn, tool):
                            date_selection=date_selection(tool),
                            unread=tool.get("unread", False), lists=tool.get("lists", False),
                            priority=tool.get("priority", False), access_check=tool.get("access_check", False), include_body=name == "gmail")
-    _, rows, error = prepare_account(store.root, intent, query, turn.zone, turn.started, describe_empty=name != "gmail")
+    describe_empty = name != "gmail" and not intent.lists
+    _, rows, error = prepare_account(store.root, intent, query, turn.zone, turn.started, describe_empty=describe_empty)
     if name == "gmail":
         data = ({"status": "unavailable", "detail": error} if error else
                 {"status": "ok" if rows else "empty", "messages": [mail_context(row, 480) for row in rows[:6]]})
@@ -125,6 +126,10 @@ def account_result(store, turn, tool):
             if not rows and data["search_scope"]:
                 data["search_result"] = {"matching_messages": 0, "total_messages_in_inbox": "unknown"}
         return Evidence(data, engine="account_read")
+    if name == "ticktick" and intent.lists and not intent.access_check:
+        lists = [row["title"] for row in rows if row.get("title")]
+        return Evidence({"status": "unavailable" if error else "ok", "visible_lists": lists, "detail": error},
+                        engine="account_read")
     return Evidence(error or rows[:12], engine="account_read")
 
 
@@ -152,6 +157,8 @@ def memory_result(store, turn, tool):
         with files.locked():
             item = files.current(datetime.now(UTC)) if key == "now" else files.read(key)
         markdown_excerpt = context_excerpt(key, item["markdown"], query)
+        if key == "soul":
+            return Evidence({"markdown": markdown_excerpt, "owner_preferences": preference_notes(item["markdown"])})
         if key == "memory" and active.count() > 0:
             lookup = " ".join([query or turn.text, *tool.get("terms", [])])
             recalled = active.recall(lookup, limit=8)
@@ -229,7 +236,18 @@ def agenda_result(store, turn, tool):
     return Evidence(data, engine="account_read")
 
 
+def unavailable_account_action(store, turn, tool):
+    from ..accounts.write_tools import ACTIONS, available
+
+    active = available(store, scheduled=False)
+    operation = tool["operation"]
+    usable = any(entry.tool.name == operation and alias in active for alias, entry in ACTIONS.items())
+    return Evidence({"status": "availability_changed" if usable else "unavailable", "operation": operation,
+                     "provider_writes": 0}, engine="account_write")
+
+
 PRIVATE_TOOLS = {
+    "unavailable_account_action": unavailable_account_action,
     "gmail": account_result, "calendar": account_result, "ticktick": account_result, "agenda": agenda_result,
     "goal": goal_result, "age": age_result, "weather_city": change_weather_city, "save_memory": memory_result, "memory": memory_result,
     "past_questions": archive_result, "archive": archive_result, "daybook": archive_result, "activities": archive_result,

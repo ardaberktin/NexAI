@@ -31,7 +31,9 @@ CLARIFY: the requested action itself or an essential detail for a new delivery i
 SKIP: leave current settings alone when the user wants to keep them, declines a proposed PDF, or cancels a change.
 Use ONCE or REPEAT only for a request to set up a new delivery. Do not invent timing for an edit.
 For NOW select only sources needed for missing facts. If the user gives the material, use an empty array.
-Use agenda for the user's schedule and web for current public facts or a public page.
+Use calendar for Google Calendar events and ticktick for TickTick tasks. Use agenda for a combined
+schedule across events and tasks. Respect an explicitly named source. Use web for current public facts
+or a public page.
 "Make a PDF of tomorrow's appointments" -> {"action":"NOW","sources":["agenda"]}
 "Turn this note into a PDF: the office opens Monday" -> {"action":"NOW","sources":[]}
 "Put today's headlines in a PDF" -> {"action":"NOW","sources":["web"]}

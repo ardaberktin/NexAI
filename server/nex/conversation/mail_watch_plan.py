@@ -11,12 +11,13 @@ from .goal_plans import GoalPlanError
 from .routing_prompt import Route
 
 MAIL_WATCH_ROUTES = {"mail_watch", "mail_check_and_watch"}
-MAIL_ACTIONS = MAIL_WATCH_ROUTES | {"gmail", "edit", "advice", "other"}
+MAIL_ACTIONS = MAIL_WATCH_ROUTES | {"gmail", "mail_reminder", "edit", "advice", "other"}
 CHOOSE_MAIL_ACTION = """Which inbox action did the user request? Return only JSON with an action.
 gmail: inspect existing email once. A search question on its own authorizes only this.
 mail_watch: regularly check for future matching email and notify the user. Includes a request for a
 cadence that refers to a previous inbox search, when there is no matching saved watch.
 mail_check_and_watch: inspect existing email now and monitor future matching email as separate actions.
+mail_reminder: inspect existing email now and set one reminder about it at the time the user specified.
 edit: change the cadence of the matching watch shown in saved_watches.
 advice: explain how to set up a watch or how the feature works. No action was authorized.
 other: a statement of circumstances or something unrelated to running an inbox action.
@@ -30,18 +31,40 @@ Do not infer a read or watch from a question about setup."""
 async def review_mail_route(turn, data, route, generate, *, connected):
     # A short scheduling follow-up can refer to an earlier inbox request.
     scheduling_follow_up = route.label in {"schedule", "recurring"} and data["history"] and not connected
-    if turn.journal or not (route.label in MAIL_WATCH_ROUTES or scheduling_follow_up):
+    combined_read = "gmail" in route.tools and len(route.tools) > 1 and not connected
+    if turn.journal or not (route.label in MAIL_WATCH_ROUTES or scheduling_follow_up or combined_read):
         return route
     action = await choose_mail_action(turn, data, generate)
+    if (scheduling_follow_up and action in MAIL_WATCH_ROUTES | {"gmail", "mail_reminder", "edit"}
+            and not await refers_to_inbox(turn, generate)):
+        return route
+    if combined_read:
+        return Route("mail_reminder") if action == "mail_reminder" else route
     if action == "advice":
         return Route("answer")
     if action == "other" and route.label in MAIL_WATCH_ROUTES:
         return Route("clarify")
     if action == "gmail":
         return Route("general", frozenset({"gmail"}))
-    if action == "edit" or action in MAIL_WATCH_ROUTES:
+    if action in {"edit", "mail_reminder"} or action in MAIL_WATCH_ROUTES:
         return Route(action)
     return None if route.label in MAIL_WATCH_ROUTES else route
+
+
+INBOX_REFERENCE = """Does this scheduling follow-up concern the user's email inbox?
+Identify the words in the user's requests that specify email as the source of the task. Return their exact
+quoted phrase in inbox_reference. If the task concerns something else or lacks a mailbox reference, return null.
+Earlier messages can resolve a reference only when the latest request continues the same task."""
+
+
+async def refers_to_inbox(turn, generate):
+    messages = [m["text"] for m in turn.history[-8:] if m["kind"] == "question"]
+    schema = {"type": "object", "additionalProperties": False, "required": ["inbox_reference"],
+              "properties": {"inbox_reference": {"type": ["string", "null"]}}}
+    raw = await generate(model_messages(INBOX_REFERENCE, {"earlier_requests": messages, "latest": turn.text}, schema=schema), 65)
+    words = json_object(raw or "").get("inbox_reference")
+    return isinstance(words, str) and bool(words.strip()) and any(
+        words.casefold() in message.casefold() for message in [*messages, turn.text])
 
 
 async def choose_mail_action(turn, data, generate):

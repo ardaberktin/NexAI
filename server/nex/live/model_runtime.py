@@ -52,14 +52,16 @@ def _configured_int(name, default, minimum, maximum):
 
 
 def _find_projector(assets, model_path):
+    direct = model_path.with_name(f"mmproj-{model_path.name}")
+    if direct.is_file():
+        return direct
     stem = model_path.stem.lower()
     for candidate in sorted(assets.glob("mmproj*.gguf")):
         if candidate.is_file():
             key = candidate.stem.lower().removeprefix("mmproj-").removeprefix("mmproj_")
             if key and any(token in stem for token in key.split("-")[:2] if len(token) >= 3):
                 return candidate
-    direct = model_path.with_name(f"mmproj-{model_path.name}")
-    return direct if direct.is_file() else None
+    return None
 
 
 class ModelRuntime:
@@ -158,7 +160,9 @@ class ModelRuntime:
             if saved in specs and specs[saved].path.is_file():
                 self.selected_id = saved
         except FileNotFoundError:
-            pass
+            # A fresh installation stages Apache-licensed Qwen. Archives with Gemma retain their original default.
+            if not self.weights.is_file() and "qwen-3.5-4b" in specs:
+                self.selected_id = "qwen-3.5-4b"
         self._persist_selection()
 
     def _persist_selection(self):

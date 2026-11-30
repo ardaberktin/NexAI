@@ -43,6 +43,17 @@ class GoalSchedulePatternTests(unittest.IsolatedAsyncioTestCase):
         result = await read_pattern(self.context, AsyncMock(return_value=json.dumps(payload)))
         self.assertEqual((result.minutes, result.first_start), (60, "implicit"))
 
+    async def test_arrival_trigger_can_recover_from_an_invented_weekday_restriction(self):
+        raw = json.dumps({"pattern": "calendar_pattern", "count": None, "unit": None,
+                          "weekdays": ["Monday", "Friday"], "clock": None, "first_start": "implicit"})
+        for extra, quoted, schedule, expected in (("", "when a shift arrives", None, "unspecified"),
+                (" on Monday and Friday", "when a shift arrives", "Monday and Friday", "calendar_pattern"),
+                ("", "a phrase the user never said", None, "calendar_pattern")):
+            question = "Tell me when a shift arrives" + extra
+            generate = AsyncMock(side_effect=[raw, json.dumps({"arrival_words": quoted, "polling_schedule": schedule})])
+            result = await read_pattern({"question": question, "mail_watch": True}, generate)
+            self.assertEqual(result.kind, expected)
+
     async def test_future_action_needs_authorization_grounded_in_the_latest_message(self):
         message = "Please check on the package tomorrow."
         for decision, expected in (({"intent": "context"}, False),

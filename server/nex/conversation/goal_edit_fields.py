@@ -46,7 +46,7 @@ async def edit_schema(data, generate):
             return None
     properties = {field: EDIT_FIELDS[field] for field in fields}
     if "start" in properties:
-        properties["timing"] = EDIT_FIELDS["timing"]
+        properties["timing"] = {"type": "string", "description": "Copy the user's original timing words exactly, including their spelling and spaces."}
         properties["start"] = {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"}
     if not properties:
         properties["question"] = {"type": "string"}

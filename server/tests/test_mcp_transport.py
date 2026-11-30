@@ -3,15 +3,17 @@
 import json
 import tempfile
 import unittest
+from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Thread
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from nex.mcp import MCPError
-from nex.mcp.client import MODERN, connect
+from nex.mcp.client import MODERN, Client, connect
 from nex.mcp.endpoint import Endpoint, headers_for
+from nex.mcp.http import HTTP
 from nex.mcp.tool import Tool
 
 TOOL = {"name": "catalog", "inputSchema": {"type": "object", "properties": {
@@ -85,6 +87,27 @@ class MCPFixture(BaseHTTPRequestHandler):
 
 
 class MCPTransportTests(unittest.TestCase):
+    def stream(self, chunks):
+        headers = Message()
+        headers["Content-Type"] = "text/event-stream"
+        response = Mock(headers=headers, fp=None)
+        response.read1.side_effect = [*chunks, b""]
+        return HTTP(None).events(response)
+
+    def test_fragmented_sse_accepts_bom_crlf_and_multibyte_utf8(self):
+        payload = "\ufeff: comment\r\nevent: message\r\ndata: İlk\r\ndata: iki\r\n\r\n".encode()
+        event, data = next(self.stream([bytes([b]) for b in payload]))
+        self.assertEqual((event, data.decode()), ("message", "İlk\niki"))
+        self.assertEqual(next(self.stream([b"data: ready\r\r"])), ("message", b"ready"))
+
+    def test_incomplete_event_or_interaction_never_confirms_a_tool_write(self):
+        with self.assertRaisesRegex(MCPError, "ended before"):
+            next(self.stream([b'data: {"result":"unconfirmed"}\n']))
+        for result_type in ("inputRequired", "input_required"):
+            client = Client(Mock(), "http")
+            with patch.object(client, "send", return_value=({"result": {"resultType": result_type}}, 200)), self.assertRaises(MCPError):
+                client.call("tools/call", {})
+
     def fixture(self, mode):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         server = ThreadingHTTPServer(("127.0.0.1", 0), MCPFixture)

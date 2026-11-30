@@ -6,7 +6,7 @@ Nex Server is the Linux component for model-backed Chat, the shared audio archiv
 
 - A Linux host, a non-root service account, Python 3.12 with SQLite FTS5, OpenSSL, and Bubblewrap. The production listeners use Linux interface binding and the model and Python sandboxes use Linux namespaces. A Linux VM can run the server on a Mac.
 - Tailscale installed at `/usr/bin/tailscale`, joined to the same tailnet as your Apple devices, using the Linux `tailscale0` interface. If you use tailnet grants or ACLs, allow only users’ trusted devices to access TCP 8765 and, for live voice, 8767.
-- Disk space for the archive and the models you choose. The base API runs with Python’s standard library. Staging local speech and language models requires additional runtimes.
+- Disk space for the archive and the models you choose. Install the pinned assistant dependencies in the archive service's Python environment. Speech and multilingual memory have additional local runtimes.
 
 For example, on Ubuntu 24.04 install `python3 python3-venv bubblewrap openssl ca-certificates curl` with apt, then install and connect [Tailscale](https://tailscale.com/kb/1031/install-linux). Verify that `tailscale ip -4` returns the server’s tailnet address.
 
@@ -17,6 +17,10 @@ Run these commands from the directory containing this README, whether you cloned
 ```bash
 export NEX_DATA="$HOME/.local/share/nex-data"
 export NEX_RUNTIME="${XDG_RUNTIME_DIR:?Run this from a Linux user session}/nex"
+
+python3.12 -m venv --system-site-packages "$HOME/.local/share/nex-server/venv"
+source "$HOME/.local/share/nex-server/venv/bin/activate"
+python -m pip install -r requirements-assistant.txt
 
 python3 -m nex --data "$NEX_DATA" init --audio-quota-gib 48 --min-free-gib 2
 python3 -m nex --data "$NEX_DATA" provision-tailnet
@@ -56,11 +60,22 @@ Use the console’s **Models** panel. Place the runtimes and weights under `$NEX
 
 | Feature | Assets |
 | --- | --- |
-| Chat, model-written notes, and scheduled model work | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` and a compatible instruction-tuned GGUF, such as [Gemma 3 4B GGUF](https://huggingface.co/ggml-org/gemma-3-4b-it-qat-GGUF) |
+| Chat, model-written notes, and scheduled model work | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` and a compatible instruction-tuned GGUF, such as [Qwen 3.5 4B GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) |
 | Archive transcription | Executable [FFmpeg](https://ffmpeg.org/) with AAC support, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `whisper-cli`, and a multilingual Whisper model such as `ggml-small.bin` |
 | Recorded voice synthesis | Optional [Piper](https://github.com/OHF-Voice/piper1-gpl) executable with voice ONNX and matching JSON metadata |
 
 Start with zero GPU layers for CPU inference. Keep the archive and search available while staging models. Chat needs a working model to reply, and transcription needs its own assets even if live speech is running.
+
+## Enable multilingual private memory
+
+Full-text search covers eligible facts across each account's archive immediately. To add English/Turkish semantic matching, install the CPU runtime in the archive environment and stage the model once on the host. Both services read the shared weights. Each account's index stays in its own database.
+
+```bash
+python -m pip install -r requirements-memory.txt
+python -m nex.stage_memory_model "$NEX_DATA/assets"
+```
+
+For an offline installation, supply a local wheelhouse to pip and pass `--source /path/to/files` to the staging command. It accepts `model.onnx` and `tokenizer.json` from the pinned multilingual MiniLM release (about 480 MB in total) and verifies both SHA-256 digests. Runtime inference reads only staged files. Restart the archive service after staging. New and edited facts are indexed when saved. Existing facts are indexed in small batches after startup and during searches. Interrupted indexing resumes from the rows still missing the pinned revision. [MiniLM model and license](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/e8f8c211226b894fcb81acc59f3b34ba3efd5f42)
 
 ## Enable PDF generation
 
@@ -70,10 +85,7 @@ Install the PDF dependencies in the Python environment that runs the archive ser
 python3.12 -m pip install -r requirements-pdf.txt
 ```
 
-If you use a virtual environment, point `ExecStart` in `nex.service` at that environment's Python and restart the
-service after updating the server source. On a distribution that protects its system Python, use a virtual
-environment with `--system-site-packages` if the service already uses system-installed packages. The archive
-adds the PDF storage table on startup.
+The included service uses the virtual environment created above. Install optional PDF and push dependencies in that same environment. If you already run Nex from a different environment, install the assistant requirements there and retain its interpreter in the service override. The archive adds the PDF storage table on startup.
 
 Ask Nex to create a PDF in Chat, or include the PDF format and layout in a goal's instructions. The Mac
 and iPhone apps can open, save, and share the result from **Library → Files**. A PDF produced by or attached to a
@@ -144,6 +156,8 @@ To use read tools in a scheduled goal, turn on **Allow read-only tools in goals*
 To let a goal make changes, grant write access to the relevant tool, then turn on **Allow writes in goals**
 for that tool. Describe the change in the goal. Nex records attempted scheduled writes in the goal’s
 activity and keeps a receipt so it can avoid replaying the same run after an interruption.
+
+Nex runs its model through a local socket and advertises no MCP sampling capability. An external tool controls how it processes its requests. Configure tools that perform inference on an operator-controlled host with staged weights and outbound access disabled, using the local bridge described below. External data services such as mail or weather receive just their authorized tool requests.
 
 The Nex server makes requests to the configured endpoint. Direct connections support public HTTPS and
 operator-configured loopback endpoints. For an MCP server that runs as a local command over stdio, run a

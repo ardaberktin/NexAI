@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
 from ..accounts.intent import validate_scope
+from ..accounts.write_tools import ACTIONS
 from ..activities.recognition import TITLES
 from ..coding.intent import pasted_python
 from ..conversation_history import MAX_EXCHANGES, prompt_history
@@ -40,7 +41,6 @@ from .catalog import (
     schedule_instructions,
 )
 from .clock import DeviceClock
-from .clock_tool import PLAN_CLOCK
 from .document_routing import (
     CHOOSE_DOCUMENT_ACTION,
     DOCUMENT_ACTION_SCHEMA,
@@ -53,7 +53,12 @@ from .document_routing import (
     repair_document_search,
 )
 from .goal_authorization import requested_future_action
-from .goal_context import goal_references, pending_management, pending_pdf_action
+from .goal_context import (
+    continues_deletion,
+    goal_references,
+    pending_management,
+    pending_pdf_action,
+)
 from .goal_management_prompts import CHOOSE_DELETION_SCOPE, OPERATIONS
 from .goal_plans import (
     MCP_GOAL_PLAN,
@@ -138,6 +143,7 @@ class Plan:
     tools: tuple
     error: str = ""
     clarify: bool = False
+    clarification_tool: str = ""
 
     @property
     def private(self):
@@ -167,7 +173,7 @@ def validated(tools):
             validate_call(tool)
             continue
         allowed = {"name"} | OPTIONS.get(name, set())
-        if name != "clock":
+        if name not in {"clock", "mail_reminder", "unavailable_account_action"}:
             allowed.add("query")
         if tool.keys() - allowed:
             raise ValueError(f"{name} only accepts these fields: {', '.join(sorted(allowed))}.")
@@ -240,6 +246,8 @@ def validated(tools):
                 raise ValueError("Select one date or time range for activities.")
             if tool.get("mode") == "current" and (times or dates):
                 raise ValueError("Current activity uses fresh recordings. Use range for a date or time window.")
+        if name == "unavailable_account_action" and not any(tool.get("operation") == entry.tool.name for entry in ACTIONS.values()):
+            raise ValueError("Choose one of the account write operations.")
         if name == "manage_goal" and ("query" in tool or
                 ("operation" in tool and tool["operation"] not in OPERATIONS | {"keep_settings"}) or
                 ("format_only" in tool and tool.get("operation") != "edit")):
@@ -247,7 +255,7 @@ def validated(tools):
     mail_check_and_watch = names == {"gmail", "goal"} and any(
         tool.get("watch_provider") == "gmail" and "target" not in tool for tool in tools
     )
-    exclusive = {"screen", "goal", "manage_goal", "save_memory", "weather_city", "clock"}
+    exclusive = {"screen", "goal", "manage_goal", "save_memory", "weather_city", "clock", "mail_reminder", "unavailable_account_action"}
     if len(names) > 1 and names & exclusive and not mail_check_and_watch:
         raise ValueError("Request a change or a screen inspection on its own.")
     return Plan(tuple(tools))
@@ -286,12 +294,12 @@ async def choose(turn, generate, *, recall=None):
     data = turn.prompt(planning=True) | {"language": turn.preference}
     mcp_route = None
     if turn.mcp_tools:
-        matches, workflow, language = await choose_connected(generate, turn.mcp_tools, data["question"], data["history"])
+        matches, workflow, language, required = await choose_connected(generate, turn.mcp_tools, data["question"], data["history"])
         turn.mcp_tools = matches
-        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document"}:
+        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document", "clarify"}:
             if turn.preference == "auto" and language in ("en", "tr"):
                 turn.resolved_language = language
-            mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset())
+            mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset(), required_reads=required)
     plan = await select_tools(turn, generate, data, recall=recall, mcp_route=mcp_route)
     if turn.preference == "auto" and turn.resolved_language is None and not plan.error:
         language_data = {"history": data["history"][-4:], "latest_message": data["question"]}
@@ -325,6 +333,13 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if route is None:
         return Plan((), "invalid_goal_plan")
     label = route.label
+    if label == "mail_reminder" and not turn.journal:
+        return Plan(({"name": "mail_reminder"},))
+    if label == "general" and not turn.journal and mcp_route is None:
+        from .read_planning import scoped_read
+
+        if (scoped := await scoped_read(turn, route.tools, data, generate)) is not None:
+            return scoped
     if (not turn.journal and label == "general" and route.tools and not mcp_route
             and route.tools <= {"agenda", "calendar", "ticktick", "weather"}):
         label = await read_delivery(turn.text, generate) or label
@@ -334,10 +349,16 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
         return await select_document(turn, generate, data)
     if label == "manage" and (previous := pending_management(turn.history).get("operation")) in OPERATIONS:
         label = previous
+    elif label == "keep" and pending_management(turn.history).get("operation") == "delete":
+        if await continues_deletion(turn, generate):
+            label = "delete"
     elif label == "delete" and not turn.journal:
-        request = {"latest_message": turn.text, "history": data["history"][-4:]}
-        raw = await generate(model_messages(CHOOSE_DELETION_SCOPE, request), 8)
-        scope = raw.strip().upper().rstrip(".") if isinstance(raw, str) else ""
+        request = {"history": data["history"][-4:], "recent_goal_receipts": data.get("goal_references", ()),
+                   "latest_message": turn.text}
+        schema = {"type": "object", "properties": {"item_type": {"enum": ["GOAL", "PDF", "OTHER"]}},
+                  "required": ["item_type"], "additionalProperties": False}
+        raw = await generate(model_messages(CHOOSE_DELETION_SCOPE, request, schema=schema), 25)
+        scope = json_object(raw or "").get("item_type") or (raw.strip().upper().rstrip(".") if isinstance(raw, str) else "")
         if scope == "PDF":
             return Plan(({"name": "manage_goal", "operation": "remove_pdf"},))
         if scope == "OTHER":
@@ -352,7 +373,9 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if not turn.journal and label in MAIL_WATCH_ROUTES:
         return await select_mail_watch(turn, generate, data, route)
     if not turn.journal and label == "clock":
-        return await generate_plan(turn, generate, model_messages(PLAN_CLOCK, data), available={"clock"})
+        from .clock_planning import plan_clock
+
+        return await plan_clock(turn, data, generate)
     if label == "document" and not turn.journal:
         return await select_document(turn, generate, data)
     names = {"daybook", "create_pdf"} if turn.journal else route.tools or PLANNING_TOOLS | turn.mcp_tools.keys()
@@ -366,6 +389,15 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     elif source_for_write:
         names = names | {"gmail", "ticktick", "calendar", "archive", "web"}
     instructions = planning_instructions(names, selected=bool(route.tools) and not source_for_write and label != "mixed")
+    if label == "general" and route.tools and route.tools <= {"calendar", "ticktick"}:
+        unavailable = [entry.tool.name for alias, entry in ACTIONS.items()
+                       if entry.account in names and alias not in turn.mcp_tools]
+        if unavailable:
+            names = names | {"unavailable_account_action"}
+            data = data | {"unavailable_account_writes": unavailable}
+            instructions = planning_instructions(names) + ("\nChoose the read tool for a lookup. If the user requests one of unavailable_account_writes, "
+                             "return unavailable_account_action with that operation alone. A write request alone "
+                             "does not request a search through account data.")
     if direct_mcp:
         instructions += ("\nThe request requires the selected MCP source. The connected server name identifies "
                          "the provider. Use the specific values in the request and history to fill its arguments. "
@@ -375,6 +407,8 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
                          "Use an empty tools array only when an essential argument is missing.")
     if label == "mixed":
         instructions += "\nInclude each requested lookup, including the source of data for a subsequent action. Put the read first."
+        if route.required_reads:
+            data = data | {"required_source_reads": sorted(route.required_reads)}
     if setting_change:
         instructions += ("\nChoose at most one change. Use save_memory with file=soul for reply style, file=memory for personal facts. "
                          "Changing or forgetting the forecast city goes to weather_city. Act only on an explicit request.")
@@ -392,7 +426,7 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
                          maximum=1 if setting_change else None)
     plan = await generate_plan(turn, generate, plan_messages(turn, instructions, data, names, schema),
                                available=names if route.tools else None,
-                               required_mcp=direct_mcp, mixed=direct_mcp and label == "mixed")
+                               required_mcp=direct_mcp, mixed=direct_mcp and label == "mixed", required_reads=route.required_reads)
     if direct_mcp and not plan.tools and not plan.error:
         return Plan((), clarify=True)
     names = {tool["name"] for tool in plan.tools}
@@ -523,6 +557,12 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
         pattern, problem = await requested_schedule(context, generate, check_in=goal_type == "check_in")
         if problem:
             return problem
+        if (goal_type in {"schedule", "check_in"} and pattern.kind == "once"
+                and (pattern.clock or pattern.first_start in {"date", "delay"}) and not context["goal_references"]
+                and proposal is None and not tools):
+            from .one_time_reminder import plan_personal_reminder
+
+            return await plan_personal_reminder(turn, context, generate)
         if goal_type == "check_in":
             # A check-in is conditional on the user's answer. Its requested delivery clock is not a fixed recurrence.
             pattern = None
@@ -571,7 +611,7 @@ def schedule_context(turn, data):
 
 
 async def generate_plan(turn, generate, base, *, goal_review=None, available=None, required=None,
-                        required_mcp=False, mixed=False, pattern=None):
+                        required_mcp=False, mixed=False, required_reads=frozenset(), pattern=None):
     if available is not None and not getattr(base, "response_format", None):
         base = constrained_messages(base, plan_schema(available))
     messages = base
@@ -599,6 +639,8 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
                 raise ValueError("Use one of the tools described in this plan or return an empty tools array.")
             if mixed and len(plan.tools) == 1:
                 raise ValueError("The selected mixed workflow needs the other requested lookup or action as well.")
+            if required_reads and not required_reads.issubset(tool["name"] for tool in plan.tools):
+                raise ValueError("Include the user-requested source reads before proposing an external change.")
             if required_mcp and plan.tools and not any(is_alias(tool["name"]) for tool in plan.tools):
                 raise ValueError("Include a matching MCP tool to use the connected source.")
             if required and plan.tools and all(tool["name"] != required for tool in plan.tools):

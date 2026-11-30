@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import AsyncMock
 
 from nex.conversation.goal_edit_fields import edit_schema
-from nex.conversation.goal_lookup import PAGE_SIZE, clarified_edit_target
+from nex.conversation.goal_lookup import PAGE_SIZE, clarified_target
 from nex.conversation.goal_management_prompts import RESOLVE_PDF_REMOVAL
 from nex.conversation.goal_pdf_removal import decide_page, remove_pdf
 
@@ -15,7 +15,7 @@ class GoalSubjectLookupTests(unittest.IsolatedAsyncioTestCase):
                    "clarification": [{"content": "Move the greenhouse check to noon."}]}
         for quote, expected in (("Humidity", candidates[:1]), ("Watering", [])):
             model = AsyncMock(return_value=json.dumps({"target": 3, "reference": quote}))
-            self.assertEqual(await clarified_edit_target(candidates, context, model), expected)
+            self.assertEqual(await clarified_target(candidates, context, model), expected)
             model.assert_awaited_once()
 
     async def test_edit_field_authorization_can_only_quote_the_current_request_or_its_clarification(self):

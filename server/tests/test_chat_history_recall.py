@@ -6,10 +6,12 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from conversation_fixtures import action_claims, unlock
+from nex.conversation.agent import NEXT_STEP_PROMPT
 from nex.conversation.reply import WRITE, WRITE_MATCHED
 from nex.conversation.routing_prompt import OFFER_RECALL
 from nex.conversation.sync import make_turn
 from nex.conversation.verify_tool_reply import VERIFY_TOOL_REPLY
+from nex.conversation.web_planning import PLAN_WEB
 from nex.conversation_history import time_key
 from nex.privacy import public
 from nex.privacy.chat_history import ChatFollowups
@@ -60,6 +62,11 @@ class ChatHistoryRecallTests(unittest.TestCase):
                 return '{"capabilities":["answer"],"language":"en"}'
             if instructions == VERIFY_TOOL_REPLY:
                 return action_claims()
+            if instructions == PLAN_WEB:
+                return json.dumps({"tool_calls": [{"id": "web", "function": {
+                    "name": "search_public_web", "arguments": json.dumps({"query": tools[0]["query"]})}}]})
+            if instructions.startswith(NEXT_STEP_PROMPT):
+                return '{"action":"done"}'
             if instructions.startswith((WRITE, WRITE_MATCHED)):
                 return compose(data)
             self.assertTrue(tools, instructions)

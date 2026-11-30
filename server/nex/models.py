@@ -17,6 +17,7 @@ from .audio_files import open_audio
 from .model_context import (
     INPUT_TOKENS_PATH,
     ContextBudget,
+    completion_text,
     context_size,
     input_tokens,
     log_completion,
@@ -290,7 +291,7 @@ class Engines:
             body["thinking"] = bool(thinking)
         if reasoning_effort in {"low", "medium", "high"}:
             body["reasoning_effort"] = reasoning_effort
-        if on_text is not None and not decision:
+        if on_text is not None and not decision and not getattr(messages, "tools", None):
             body["stream"] = True
         try:
             with socket.socket(socket.AF_UNIX) as client:
@@ -349,6 +350,9 @@ class Engines:
         route = "live" if self.managed_live() else self.route(config)
         if route is None:
             return None
+        if getattr(messages, "tools", None):
+            # Function arguments are private planning data. Only final answer text belongs in a stream.
+            on_text = None
         options = {"messages": messages, "max_tokens": tokens, "temperature": 0.25 if temperature is None else temperature,
                    "stream": on_text is not None} | response_options(messages)
         if getattr(messages, "direct", False):
@@ -386,7 +390,7 @@ class Engines:
             else:
                 output = self.request("POST", "/v1/chat/completions", options, timeout=5 if decision else 130, **socket_options)
                 log_completion(route, started, output, status="ok" if output else "failed")
-                answer = output["choices"][0]["message"]["content"].strip()
+                answer = completion_text(messages, output)
             if not answer:
                 raise ModelError("The offline language model returned an empty answer.")
             self.last_chat_error = None

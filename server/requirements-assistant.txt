@@ -1,0 +1,4 @@
+feedparser==6.0.14
+mcp-types==2.3.0
+pydantic-ai-slim==1.107.11
+sseclient-py==2.1.0

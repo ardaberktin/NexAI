@@ -82,6 +82,7 @@ class LiveWorkspaces:
     @asynccontextmanager
     async def open_workspace(self, root, *, account=None):
         memory = LiveMemory(root)
+        memory.model_assets = self.root / "assets"
         with memory.connect() as db:
             db.execute("SELECT 1 FROM live_turn_results LIMIT 1")
         dialogue = Dialogue(memory, self.model_socket, None if account else self.mac_socket,

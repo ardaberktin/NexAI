@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from ..conversation_history import MAX_EXCHANGES
-from ..goal_writing import json_value
+from ..goal_writing import json_object, json_value, model_messages
 from ..goals import Goals
 from ..recall_dates import time_zone
 from ..store import excerpt
@@ -28,6 +28,18 @@ def pending_management(history):
     if isinstance(tools, list):
         return next((tool for tool in tools if isinstance(tool, dict) and tool.get("name") == "manage_goal"), {})
     return {}
+
+
+async def continues_deletion(turn, generate):
+    question, answer = clarification_exchange(turn.history)
+    instructions = ("Did the latest user identify which goal to remove in answer to the preceding choice? "
+                    "Choose identify when they select the removal target, including a request to keep the "
+                    "other option. Choose cancel when they withdraw the removal, otherwise choose other.")
+    schema = {"type": "object", "required": ["answer"], "additionalProperties": False,
+              "properties": {"answer": {"enum": ["identify", "cancel", "other"]}}}
+    context = {"original_request": question["text"], "preceding_question": answer["text"], "latest_user": turn.text}
+    raw = await generate(model_messages(instructions, context, schema=schema), 30)
+    return json_object(raw or "").get("answer") == "identify"
 
 
 def pending_pdf_action(history):
