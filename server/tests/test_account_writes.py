@@ -227,6 +227,9 @@ class AccountWriteEntryPoints(HostedAccountFixture):
             if "latest_request" in data:
                 self.assertEqual(data["latest_request"], prompt)
                 return "WRITE"
+            if "proposed_update" in data:
+                claim = "completed" if data["operation"] == "create_task" else "omitted"
+                return json.dumps({"claim": claim})
             if "evidence" in data:
                 self.assertIn("task-1", data["evidence"][self.alias])
                 self.assertIn("skipped", data["evidence"][extra["name"]])

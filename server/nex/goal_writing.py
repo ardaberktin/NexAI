@@ -46,15 +46,14 @@ def write_update(generate, instructions, context, budget, verify):
                          if line.strip().upper().rstrip(".") != "NO_UPDATE").strip()[:5000]
 
     update = draft(context)
-    if not update or verify is None or verify(update):
+    if not update or verify is None or not (issue := verify(update)):
         return update, False
-    feedback = {"draft": update, "issue": "The web claims could not be verified. Revise using the supplied "
-                "page excerpts for current observations and saved goal_state only for prior observations."}
+    feedback = {"draft": update, "issue": issue}
     if context.get("retrieved_source_urls"):
         feedback["available_citations"] = context["retrieved_source_urls"]
         feedback["link_guidance"] = "Cite the page you read for each claim. Omit secondary links unless the user asked for them."
     revised = draft(context | {"verification": feedback})
-    return (revised, False) if revised and verify(revised) else (None, True)
+    return (revised, False) if revised and not verify(revised) else (None, True)
 
 
 def yes_no(result):

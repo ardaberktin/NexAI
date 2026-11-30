@@ -28,6 +28,8 @@ class MCPGoalWriteTests(MCPFixture):
         self.interrupt = False
         self.latest_evidence = None
         self.source_plans = 0
+        self.drafts = []
+        self.claims = []
 
     def generate(self, messages, _tokens):
         data = json.loads(messages[1]["content"])
@@ -38,11 +40,14 @@ class MCPGoalWriteTests(MCPFixture):
             self.assertFalse(data["allow_read"])
             self.assertEqual(data["scheduled_occurrence"]["goal_id"], self.id)
             return self.verdict
+        if "proposed_update" in data:
+            claim = self.claims.pop(0) if self.claims else "completed"
+            return json.dumps({"claim": claim})
         if "evidence" in data:
             self.latest_evidence = data["evidence"]
             if self.interrupt:
                 raise RuntimeError("Interrupted after external completion")
-            return "Warehouse returned the order receipt."
+            return self.drafts.pop(0) if self.drafts else "Warehouse returned the order receipt."
         self.assertEqual(data["goal"], self.prompt)
         if "mcp_tools" not in data or self.alias not in data["mcp_tools"]:
             return '{"sources":["none"]}'
@@ -104,6 +109,8 @@ class MCPGoalWriteTests(MCPFixture):
 
     def test_unconfirmed_dispatch_waits_for_next_scheduled_occurrence(self):
         self.enable()
+        self.drafts = ["Warehouse hasn't confirmed the order."]
+        self.claims = ["unconfirmed"]
         self.client.call.side_effect = MCPError("The transport closed before reporting a result.")
         self.goals.run(NOW)
         detail = self.goals.detail(self.id)
@@ -113,3 +120,25 @@ class MCPGoalWriteTests(MCPFixture):
         self.goals.run(NOW + timedelta(minutes=5))
         self.client.call.assert_called_once()
         self.assertEqual(self.source_plans, 1)
+
+    def test_retrying_an_update_with_stale_approval_status_never_repeats_the_write(self):
+        self.enable()
+        self.client.call.return_value = {"content": [{"type": "text", "text": "Order 45 created"}]}
+        self.drafts = ["Order 45 was created and still needs your approval.", "Warehouse created order 45."]
+        self.claims = ["conflicting", "completed"]
+        self.goals.run(NOW)
+        detail = self.goals.detail(self.id)
+        self.assertEqual(detail["latest"], "Warehouse created order 45.")
+        self.assertIsNone(detail["error"])
+        self.client.call.assert_called_once()
+
+    def test_two_inaccurate_updates_surface_error_and_preserve_receipt(self):
+        self.enable()
+        self.client.call.return_value = {"content": [{"type": "text", "text": "Order 45 created"}]}
+        self.drafts = ["The order still needs your approval."] * 2
+        self.claims = ["awaiting_owner"] * 2
+        self.goals.run(NOW)
+        detail = self.goals.detail(self.id)
+        self.assertIn("verify", detail["error"])
+        self.assertIsNone(detail["latest"])
+        self.client.call.assert_called_once()

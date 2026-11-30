@@ -18,6 +18,8 @@ from .conversation.calendar_scope import (
     weekday_selector,
     with_weekday,
 )
+from .goal_action_receipts import GUIDANCE as ACTION_GUIDANCE
+from .goal_action_receipts import action_issue, current_action_receipts
 from .goal_checks import check_watch
 from .goal_definition import plan_state
 from .goal_progress import compare_observations, progress_after_run
@@ -280,18 +282,19 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         return PromptResult(error=" ".join(unavailable.values()))
     has_mail = bool(evidence.keys() & {"gmail", "new_mail"})
     goal_state = plan_state(goal)
-    context = data | {
-        "evidence": {key: format_evidence(key, value) for key, value in evidence.items()},
-        "unavailable": unavailable,
-        "previous_update": excerpt(goal["latest"] or "", 550),
-    }
+    context = data.copy()
+    instructions = MAIL_EXECUTE if has_mail else EXECUTE
+    if receipts := current_action_receipts(evidence, changes):
+        context["current_action_receipts"] = receipts
+        instructions += "\n" + ACTION_GUIDANCE
+    context.update(evidence={key: format_evidence(key, value) for key, value in evidence.items()},
+                   unavailable=unavailable, previous_update=excerpt(goal["latest"] or "", 550))
     if goal_state:
         context["goal_state"] = goal_state
         if evidence.get("web") and (pair := compare_observations(generate, goal["prompt"], goal_state, evidence["web"])):
             context["observed_values"] = pair
     if active_mem := ActiveMemory(store).context_bundle(goal["prompt"], limit=4):
         context["active_memory"] = active_mem
-    instructions = MAIL_EXECUTE if has_mail else EXECUTE
     if evidence.get("web"):
         context["retrieved_source_urls"] = [page["url"] for page in evidence["web"]]
         instructions += ("\nCite web facts using the URL of the page actually retrieved. Links mentioned "
@@ -305,12 +308,18 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         instructions += ("\nWrite the content for the requested PDF now. The scheduler has already evaluated "
                          "any trigger. Use the saved task's supplied facts and requested sources.")
     def verify(draft):
-        return verify_web_update(generate, context, evidence, draft)
+        if issue := action_issue(generate, receipts, draft):
+            return issue
+        if evidence.get("web") and not verify_web_update(generate, context, evidence, draft):
+            return ("Revise web claims using the supplied page excerpts for current observations "
+                    "and saved goal_state only for prior observations.")
+        return None
 
     budget = 900 if has_mail or "agenda" in evidence or pdf_tool else 425
-    update, unverified = write_update(generate, instructions, context, budget, verify if evidence.get("web") else None)
+    update, unverified = write_update(generate, instructions, context, budget, verify if receipts or evidence.get("web") else None)
     if unverified:
-        return PromptResult(error="Nex couldn’t verify the web findings for this goal.")
+        return PromptResult(error="Nex couldn’t verify the update against this occurrence's receipts."
+                            if receipts else "Nex couldn’t verify the web findings for this goal.")
     if update is None:
         return PromptResult(error=MODEL_ERROR)
     result.text = update
