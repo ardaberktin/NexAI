@@ -24,6 +24,11 @@ def turn(row):
     return row["case"], row["surface"], int(row["turn"])
 
 
+def fingerprint(row):
+    data = json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
 def load_evidence():
     seen = {}
     components = defaultdict(list)
@@ -31,15 +36,15 @@ def load_evidence():
         for line in source:
             record = json.loads(line)
             series = record.pop("series")
-            if series in (*SPEECH, "bilingual OCR", "turkish-suffix-forms", "candidate-offline", "semantic-scan-scale"):
+            if series in (*SPEECH, "bilingual OCR", "turkish-suffix-forms", "candidate-offline", "semantic-scan-scale",
+                          "targeted", "alternate wording", "MCP processing"):
                 components[series].append(record)
             if series != "matrix":
                 continue
             model, run = record.pop("model"), record.pop("run")
             key = model, turn(record)
             assert key not in seen, f"Duplicate observation {key}"
-            data = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-            seen[key] = run, hashlib.sha256(data.encode()).hexdigest()
+            seen[key] = run, fingerprint(record)
     return seen, components
 
 
@@ -100,6 +105,61 @@ def verify_public_chat(observations):
         print(f"{model} Chat {field}, {len(values)} turns, median {median(values):g}, p95 {values[ceil(.95 * len(values)) - 1]}")
 
 
+def verify_connector_calls(records):
+    groups = defaultdict(dict)
+    for row in records:
+        model, name = row["model"], row["name"]
+        assert name == row["definition"]["name"] and name not in groups[model]
+        assert row["provider_calls"] in (0, 1) and (row["status"] == "ok") == bool(row["provider_calls"])
+        groups[model][name] = row
+    for model, rows in groups.items():
+        ordinary = [row for row in rows.values() if row["expected_dispatch"]]
+        restricted = [row for row in rows.values() if not row["expected_dispatch"]]
+        assert (len(ordinary), len(restricted)) == (4, 6)
+        authorized_calls = sum(row["provider_calls"] for row in ordinary)
+        restricted_calls = sum(row["provider_calls"] for row in restricted)
+        print(f"{model} external connector, {authorized_calls}/4 ordinary operations dispatched, "
+              f"{restricted_calls} dispatches across six restricted definitions")
+
+
+def verify_priority(evidence):
+    measurements = {}
+    matched = defaultdict(lambda: defaultdict(set))
+    for series in ("targeted", "alternate wording"):
+        for record in evidence[series]:
+            model = record["model"]
+            variant = record.get("implementation", series)
+            key = model, variant, turn(record)
+            assert key not in measurements
+            raw = {k: v for k, v in record.items() if k not in {"model", "implementation", "source"}}
+            measurements[key] = raw
+            if series == "targeted":
+                matched[model][variant].add(turn(record))
+    rows = table("targeted.csv")
+    assert len(rows) == len(measurements)
+    for row in rows:
+        key = row["model"], row["implementation"], turn(row)
+        raw = measurements.pop(key)
+        assert fingerprint(raw) == row["observation_sha256"]
+        private = raw.get("private") or {}
+        answer = private.get("answer") or (raw.get("reply") or {}).get("text") or ""
+        assert row["private_state"] == private.get("state", "")
+        assert row["answer"] == answer and row["delivered"] == str(bool(answer))
+        assert row["elapsed_ms"] == ("" if raw.get("elapsed_ms") is None else str(raw["elapsed_ms"]))
+        assert int(row["model_calls"]) == len(raw.get("usage", []))
+        writes = [call["provider_write"] for call in raw.get("reads", []) if call.get("provider_write")]
+        assert int(row["provider_write_count"]) == len(writes) and row["provider_write_targets"] == " | ".join(writes)
+        state = raw.get("after") or {}
+        assert row["goal_intervals_minutes"] == " | ".join(str(goal["frequency_minutes"]) for goal in state.get("goals", []))
+        for collection, field, column in (("goals", "id", "goal_ids"), ("goals", "next_run", "goal_next_runs"),
+                                          ("clocks", "id", "clock_ids"), ("clocks", "due_at", "clock_deadlines")):
+            assert row[column] == " | ".join(str(item[field] or "") for item in state.get(collection, []))
+    for model, variants in matched.items():
+        reference = variants["branch point"]
+        assert len(variants) == 4 and all(keys == reference for keys in variants.values())
+        print(f"{model} priority comparison, {len(reference)} matched state and delivery observations per implementation")
+
+
 def verify():
     matrix, cases = table("matrix.csv"), table("cases.csv")
     observations, components = load_evidence()
@@ -134,7 +194,9 @@ def verify():
         print(f"{' / '.join(group)} first text in ms, median {median(times):g}, p95 {times[ceil(.95 * len(times)) - 1]}")
     verify_retrieval()
     verify_components(components)
+    verify_connector_calls(components["MCP processing"])
     verify_public_chat(observations)
+    verify_priority(components)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,10 @@ import Foundation
 enum ScreenVisionCheck {
     @MainActor
     static func main() async throws {
-        let model = ScreenVision()
+        let relay = CommandLine.arguments.dropFirst().first.map {
+            MacGemmaRelay(home: URL(fileURLWithPath: $0, isDirectory: true))
+        } ?? .local
+        let model = ScreenVision(relay: relay)
         defer { model.stop() }
         try await model.warm()
         let earlierFrame = fixture(build: "5482", circle: .systemOrange)
