@@ -20,10 +20,11 @@ class Plan:
     error: str = ""
     clarify: bool = False
     clarification_tool: str = ""
+    requested_interval_minutes: int | None = None
 
     @property
     def private(self):
-        return self.clarification_tool in {"connected_source", "connected_public_source", "recurring_task"} or any(
+        return self.clarification_tool in {"connected_source", "connected_public_source", "recurring_task", "recurring_start"} or any(
             tool["name"] not in PUBLIC for tool in self.tools)
 
     @property

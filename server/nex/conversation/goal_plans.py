@@ -8,7 +8,6 @@ from ..goal_writing import model_messages, yes_no
 from ..recall_dates import time_zone
 from ..reminder_schedule import SCHEDULE, resolve_time
 from .catalog import CHOOSE_GOAL_TARGET, VERIFY_GOAL_PLAN
-from .goal_authorization import recurring_task_matches
 from .goal_context import goal_references
 from .local_deadline import matches_deadline
 
@@ -16,11 +15,6 @@ LOCAL_START = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?:Z|[+-]
 
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-PLAN_RECURRING = """Plan the requested repeating task in one goal. Write a self-contained instruction
-for the future worker in query. Include the action, subject and source constraints. When the latest
-message chooses a cadence for a task under discussion, recover the task from the earlier user requests.
-If the activity is unclear return no tools. Supply the first future occurrence in local time as start
-using the calendar dates. Return only JSON."""
 MCP_GOAL_PLAN = """Save the requested connected-tool goal in one goal tool. Preserve the requested action,
 details, and the exact connection names from mcp_sources in query. Use the separately determined
 mcp_frequency for frequency. For a recurring goal include the first future local start and omit timing.
@@ -140,11 +134,6 @@ def preserve_standalone_instruction(turn, tool, review):
 
 async def review_goal_plan(turn, tool, generate, data):
     target, start = resolve_goal(turn, tool, max(turn.started, datetime.now(UTC)))
-    if "earlier_user_requests" in data and target:
-        raise GoalPlanError("This request selected a new recurring task. Omit target.")
-    if data.get("earlier_user_requests") and not await recurring_task_matches(data, tool["query"], generate):
-        raise GoalPlanError("Use the latest agreed schedule for start and frequency. Put the activity the owner "
-                            "asked for in query, including its subject. If it is unclear return no tools.")
     if tool.get("watch_provider") and not data.get("mail_watch"):
         raise GoalPlanError("Leave the watch provider to the email-watch planner.")
     if data.get("edit_target") is not None and tool.get("target") != data["edit_target"]:

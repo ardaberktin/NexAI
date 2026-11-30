@@ -27,6 +27,7 @@ from nex.conversation.mail_watch_plan import (
     PLAN_MAIL_CHECK_AND_WATCH,
     PLAN_MAIL_WATCH,
 )
+from nex.conversation.public_dialogue import CHOOSE_REVISION, PUBLIC
 from nex.conversation.question_quotes import SELECT_PAGE, SELECT_QUOTES
 from nex.conversation.reply import (
     VERIFY_GOAL,
@@ -74,6 +75,8 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             return '{"claims":[]}'
         if prompt.startswith(ROUTE_HEADER):
             return goal_intent
+        if prompt == CHOOSE_REVISION:
+            return '{"mode":"follow_up"}'
         if prompt == REVIEW_READ_TIME:
             return '{"when":"now","delivery_words":null}'
         if prompt == CHECK_REQUEST:
@@ -158,19 +161,19 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
                 payload["plan_feedback"] = messages[-1]["content"]
             calls = plan(payload) if callable(plan) else plan
             return tools(*calls)
-        if prompt.startswith((WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WRITE)):
+        if prompt.startswith((WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WRITE, PUBLIC)):
             payload = json.loads(messages[1]["content"])
-            current_tools = payload["tools"]
+            current_tools = payload.get("tools", {})
             if compose:
                 text = compose(payload) if callable(compose) else compose
-                schedule = payload["tools"].get("goal", {}).get("schedule_text")
+                schedule = current_tools.get("goal", {}).get("schedule_text")
                 return f"{text} Next run is {schedule}." if schedule and schedule not in text else text
-            if python := payload["tools"].get("python"):
+            if python := current_tools.get("python"):
                 if python["status"] == "ok":
                     return python["output"]
                 status = python["exit_code"] if python["exit_code"] is not None else python["status"]
                 return f"Python status {status}.\n\n{python['output']}".strip()
-            return " ".join(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in payload["tools"].values()) or "Ready."
+            return " ".join(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in current_tools.values()) or "Ready."
         if code:
             return code(messages) if callable(code) else code
         raise AssertionError("Unexpected generation prompt")

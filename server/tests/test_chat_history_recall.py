@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from conversation_fixtures import action_claims, unlock
 from nex.conversation.agent import NEXT_STEP_PROMPT
+from nex.conversation.public_dialogue import CHOOSE_REVISION, PUBLIC
 from nex.conversation.reply import WRITE, WRITE_MATCHED
 from nex.conversation.routing_prompt import OFFER_RECALL
 from nex.conversation.sync import make_turn
@@ -67,7 +68,9 @@ class ChatHistoryRecallTests(unittest.TestCase):
                     "name": "search_public_web", "arguments": json.dumps({"query": tools[0]["query"]})}}]})
             if instructions.startswith(NEXT_STEP_PROMPT):
                 return '{"action":"done"}'
-            if instructions.startswith((WRITE, WRITE_MATCHED)):
+            if instructions == CHOOSE_REVISION:
+                return '{"mode":"follow_up"}'
+            if instructions.startswith((WRITE, WRITE_MATCHED, PUBLIC)):
                 return compose(data)
             self.assertTrue(tools, instructions)
             observed.append(data)

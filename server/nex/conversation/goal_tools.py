@@ -2,11 +2,13 @@
 
 from datetime import UTC, datetime
 
+from ..conversation_history import prompt_history
 from ..goal_follow_ups import assessment, for_goal
 from ..goal_schedule import display_time
 from ..goals import Goals
 from ..recall_dates import time_zone
 from ..workspace_schema import WorkspaceConflict, WorkspaceMissing
+from .goal_authorization import public_exchange
 from .goal_plans import GoalPlanError, resolve_goal
 
 
@@ -26,11 +28,28 @@ def save_goal(store, turn, tool):
             raise ValueError("Should this repeat on a fixed schedule or only while the outcome is still pending?")
         goal = goals.save(
             target or turn.id, data, anchor=now, create_once=not target,
-            request=turn.text, language=turn.language, check_in=tool.get("check_in"), chat_request_id=turn.id,
+            request=original_goal_request(turn, tool), language=turn.language,
+            check_in=tool.get("check_in"), chat_request_id=turn.id,
         )
     except (WorkspaceMissing, WorkspaceConflict) as error:
         raise ValueError(str(error)) from error
     return goal_receipt(store, goal, updated=bool(target)), goal["id"]
+
+
+def original_goal_request(turn, tool):
+    """Keep source and conditions when the owner changes the timing of an earlier request."""
+    activity = tool.get("query", "").strip().casefold()
+    if (not activity or not tool.get("frequency") or "target" in tool or tool.get("watch_provider")
+            or activity in turn.text.casefold()):
+        return turn.text
+    history = prompt_history(turn.history, include_tools=False, include_goal_receipts=False)[-4:]
+    for item in reversed(history):
+        if item["role"] == "user" and activity in item["content"].casefold():
+            return item["content"] + "\n\n" + turn.text
+    if (exchange := public_exchange(turn.history)) and activity in exchange[1].casefold():
+        # Keep owner constraints and consent as the authority. The activity itself is in the goal.
+        return exchange[0] + "\n\n" + turn.text
+    return turn.text
 
 
 def goal_data(tool, zone, start, existing):

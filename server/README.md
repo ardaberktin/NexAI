@@ -29,6 +29,8 @@ python3 -m nex --data "$NEX_DATA" serve --runtime "$NEX_RUNTIME"
 
 Initialization generates the loopback console key. Running it again preserves the existing access file and storage limits. The archive service creates its SQLite schemas and working directories when it starts.
 
+For locale-aware alphabetical comparisons in conversation, install your distribution's PyICU binding in the same Python environment. Ubuntu 24.04 provides `python3-icu` for the system Python used above. On compatible Python 3.12 hosts, `python -m pip install icukit-pyicu==78.3.1` is a self-contained alternative. Install one binding. The optional wheel includes about 65 MB of ICU libraries and data and can be installed from an offline wheelhouse. Nex uses ICU locally for English and Turkish ordering. A server without the binding can still verify English A–Z labels and uses its local model for other alphabets. [ICU collation](https://unicode-org.github.io/icu/userguide/collation/) · [Wheel platforms and licenses](https://pypi.org/project/icukit-pyicu/78.3.1/)
+
 ## Create the first owner account
 
 The Nex service logs the path to its private `setup.sock` when it starts. On your Mac, use SSH to open the setup page. Replace the socket path with the one from the service output and connect as the user running Nex. The example uses a systemd user service with UID 1000.

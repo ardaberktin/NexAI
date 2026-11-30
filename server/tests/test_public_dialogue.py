@@ -1,0 +1,81 @@
+import json
+import sys
+import unittest
+from unittest.mock import AsyncMock, patch
+
+from nex.conversation.plan import Turn
+from nex.conversation.public_dialogue import CHOOSE_REVISION, PUBLIC, REWRITE
+from nex.conversation.reply import compose
+from nex.conversation.word_order import ANSWER, CRITERION, checked_order, order_labels
+
+
+class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.turn = Turn("test", "mac", "Could you explain it to a beginner?", "en", "UTC",
+                         history=({"kind": "question", "text": "Explain the greenhouse effect."},
+                                  {"kind": "answer", "text": "Some gases absorb infrared radiation."}))
+
+    async def test_revision_receives_the_actual_previous_exchange_and_latest_message(self):
+        generate = AsyncMock(side_effect=['{"mode":"rewrite_answer"}', '{"operation":"none"}', "A revised explanation."])
+        self.assertEqual(await compose(self.turn, {}, generate), "A revised explanation.")
+        select, criterion, write = (call.args[0] for call in generate.await_args_list)
+        self.assertEqual([item[0]["content"] for item in (select, criterion, write)], [CHOOSE_REVISION, CRITERION, REWRITE])
+        source = json.loads(write[1]["content"])
+        self.assertEqual((source["previous_question"], source["previous_answer"], source["latest_message"]),
+                         (self.turn.history[0]["text"], self.turn.history[1]["text"], self.turn.text))
+
+    async def test_unresolved_revision_uses_the_full_conversation_and_new_topic(self):
+        self.turn.text = "How do I set a reminder?"
+        for selection in ('{"mode":"follow_up"}', None):
+            generate = AsyncMock(side_effect=[selection, "The model's answer."])
+            self.assertEqual(await compose(self.turn, {}, generate), "The model's answer.")
+            context = json.loads(generate.await_args.args[0][1]["content"])
+            self.assertEqual((context["question"], context["history"][0]["content"]),
+                             (self.turn.text, self.turn.history[0]["text"]))
+
+    async def test_public_reply_is_separate_from_private_preferences_and_clarifications(self):
+        self.turn.history = ()
+        for options in ({}, {"preferences": "Use short sentences."}, {"clarify": True}):
+            generate = AsyncMock(return_value="A response.")
+            await compose(self.turn, {}, generate, **options)
+            prompt = generate.await_args.args[0]
+            self.assertEqual(prompt[0]["content"].startswith(PUBLIC), not options)
+            if not options:
+                context = json.loads(prompt[1]["content"])
+                self.assertEqual(context["question"], self.turn.text)
+                self.assertEqual(context["local_time_zone"], self.turn.zone)
+
+    async def test_model_selects_current_labels_and_receives_the_checked_order(self):
+        self.turn.history = ({"kind": "question", "text": "Between melon and pear, which comes last alphabetically?"},
+                             {"kind": "answer", "text": "Pear comes last."})
+        self.turn.text = "Rename pear to apple. Which comes last now?"
+        choice = {"alphabet": "en", "position": "last", "items": [{"label": "apple"}, {"label": "melon"}]}
+        generate = AsyncMock(side_effect=['{"mode":"rewrite_answer"}', '{"operation":"alphabetical"}',
+                                          json.dumps(choice), "Melon comes last."])
+        self.assertEqual(await compose(self.turn, {}, generate), "Melon comes last.")
+        message = generate.await_args.args[0]
+        self.assertEqual(message[0]["content"], ANSWER)
+        result = json.loads(message[1]["content"])["comparison"]
+        self.assertEqual(result, {"ordered_labels": ["apple", "melon"], "requested_position": "last",
+                                  "selected_label": "melon"})
+
+    def test_only_distinct_complete_grounded_current_labels_are_comparable(self):
+        def compare(labels, alphabet="en"):
+            return checked_order({"items": [{"label": label} for label in labels], "position": "first", "alphabet": alphabet},
+                                 "An apple and two pears.", "Replace apple with melon.")
+
+        self.assertIsNotNone(compare(["pears", "melon"]))
+        for labels in (["pear", "melon"], ["pears", "lime"], ["melon", "MELON"], ["pears", None], ["pears"]):
+            self.assertIsNone(compare(labels))
+        self.assertIsNone(compare(["pears", "melon"], "other"))
+
+    def test_optional_icu_and_plain_english_order(self):
+        with patch.dict(sys.modules, {"icu": None}):
+            self.assertEqual(order_labels(["Quartz", "Larch"], "en"), ["Larch", "Quartz"])
+            self.assertIsNone(order_labels(["Irmak", "İpek"], "tr"))
+            self.assertIsNone(order_labels(["Érable", "Kiwi"], "en"))
+        try:
+            import icu  # noqa: F401 -- exercise the installed optional collation library
+        except ImportError:
+            self.skipTest("The optional ICU binding is not installed.")
+        self.assertEqual(order_labels(["İpek", "Işık", "Irmak", "İzmir"], "tr"), ["Irmak", "Işık", "İpek", "İzmir"])

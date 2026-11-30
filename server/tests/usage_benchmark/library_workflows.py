@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from .fixtures import restrict_io
 from .rig.interactive import Rig
 from .rig.run import record
-from .rig.seed import seed
+from .rig.seed import seed, uid
 
 CASES = (
     ("countdown", "clock-fire", "Set a timer for 30 seconds."),
@@ -28,6 +28,24 @@ CASES = (
     ("recurring-new-task", "goals-unsupported",
      "İki haftada bir pazartesi sabah saat onda TONER-9 kartuşlarını saymamı hatırlat.",
      "Bunun yerine her pazartesi sabah saat onda NEM-12 nem sensörlerini kontrol etmemi hatırlat."),
+    ("recurring-missing-task", "goals-unsupported", "The potting soil in the shed got wet.",
+     "Every Wednesday at nine, please."),
+    ("recurring-source-condition", "goals-unsupported",
+     ("Using only my local notebook, every other Friday at noon, check its pressure entry and remind me "
+      "to call maintenance only when it is below 40."), "Let's do it every Friday at noon."),
+    ("recurring-public-offer", "offered-reminder", "Yes, please do that every Thursday at eight in the morning."),
+    ("recurring-unaccepted-offer", "offered-reminder", "No thanks. I just wanted to talk about my garden."),
+    ("revised-index", "dialogue-correction",
+     "The archive has a label XENON and one called LILAC. Which comes last in an alphabetical index?",
+     "Rename XENON to ACORN. Which comes last now?"),
+    ("turkish-index", "dialogue-correction",
+     "The labels are Çam and Dut. In Turkish alphabetical order, which comes first? Answer in English.",
+     "Change Dut to Ceviz. Which comes first in the Turkish alphabet now? Answer in English."),
+    ("revised-distance", "dialogue-correction",
+     "The river route takes 30 minutes and the park route takes 20. Which route is shorter?",
+     "The river route now takes only 15 minutes. Which is shorter?"),
+    ("workshop-count", "dialogue-correction", "Fourteen students are coming to our workshop.",
+     "Another three signed up. How many are coming now?"),
 )
 
 
@@ -40,10 +58,17 @@ async def run(args):
                 rig = Rig(Path(directory), args.socket, fixture)
                 try:
                     seed(rig, fixture)
+                    if fixture == "offered-reminder":
+                        rig.history.remember("mac", "open", uid(), "My seedlings wilt in the heat. Keep this to my home garden.",
+                                             {"engine": "local_model", "text": "Would you like a reminder to check the seedlings?"})
                     with rig.sources.installed():
                         for index, prompt in enumerate(prompts, 1):
                             row = {"case": label, "surface": "chat", "turn": str(index), "prompt": prompt}
                             result = await rig.measure_full(row)
+                            if label == "recurring-source-condition":
+                                with rig.store.connect() as db:
+                                    result["worker_requests"] = [item[0] for item in db.execute(
+                                        "SELECT original_request FROM goals ORDER BY id")]
                             record(out, row, prompt=prompt, **result)
                 finally:
                     await rig.dialogue.close()

@@ -20,6 +20,7 @@ from nex.conversation.goal_management_prompts import (
     SELECT_PDF_GOAL,
     VERIFY_PDF_CHANGE,
 )
+from nex.conversation.public_dialogue import PUBLIC
 from nex.conversation.reply import (
     VERIFY_GOAL,
     VERIFY_GOAL_FORMAT,
@@ -88,7 +89,7 @@ class PDFRoutingTests(unittest.TestCase):
                         return "NO"
                     if prompt == WRITE_GOAL_CLARIFICATION:
                         return '{"question":"Is there another change you want for the Garden check?"}'
-                    self.assertEqual(prompt, WRITE)
+                    self.assertIn(prompt, (PUBLIC, WRITE))
                     return "The Garden check will continue as text."
 
                 result = self.ask(question, generate)

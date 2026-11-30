@@ -15,6 +15,7 @@ from nex.conversation.catalog import CLARITY, INSTRUCTIONS, REVIEW_SCHEDULE
 from nex.conversation.goal_management_prompts import SELECT_GOAL
 from nex.conversation.pdf_tool import save
 from nex.conversation.plan import choose, validated
+from nex.conversation.public_dialogue import PUBLIC
 from nex.conversation.reply import WRITE, run
 from nex.conversation.routing_prompt import ROUTE_HEADER
 from nex.conversation.sync import make_turn
@@ -105,8 +106,8 @@ class PDFWorkflowTests(unittest.TestCase):
                 self.assertEqual(payload["question"], question)
                 self.assertIn("agenda", payload["evidence"])
                 return json.dumps(EDITION)
-            if prompt.startswith(WRITE):
-                outcome = payload["tools"].get("create_pdf")
+            if prompt.startswith((WRITE, PUBLIC)):
+                outcome = payload.get("tools", {}).get("create_pdf")
                 if outcome:
                     self.assertEqual(outcome["status"], "saved")
                     return "The Morning Edition is in Files."

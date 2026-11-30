@@ -30,6 +30,7 @@ from nex.conversation.weather import hourly
 from nex.conversation.web_citations import cited_answer, merge_pages
 from nex.live.public_reply import public_reply
 from nex.privacy import public, requests
+from nex.privacy.planned import approved_reply
 from nex.store import Store
 from nex.weather import Place
 from nex.web_grounding import VERIFY_WEB
@@ -70,6 +71,30 @@ class ModelConversationTests(unittest.TestCase):
         self.assertEqual(asyncio.run(choose(self.turn, generate)), Plan(()))
         self.assertEqual(self.turn.language, "en")
         self.assertEqual(generate.await_count, 2)
+
+    def test_unsupported_schedule_preserves_the_resolved_reply_language(self):
+        self.turn.preference = "auto"
+        self.turn.text = "İki haftada bir pazartesi beni uyar."
+        pattern = {"pattern": "interval", "count": 2, "unit": "week", "first_start": "implicit",
+                   "weekdays": ["Monday"], "clock": None}
+        generate = AsyncMock(side_effect=['{"capabilities":["recurring"],"language":"tr"}', json.dumps(pattern), "tr"])
+        plan = asyncio.run(choose(self.turn, generate))
+        self.assertEqual((plan.error, plan.requested_interval_minutes, self.turn.language),
+                         ("unsupported_goal_schedule", 20160, "tr"))
+
+    def test_private_replay_preserves_requested_interval_and_accepts_old_payloads(self):
+        plan = Plan((), "unsupported_goal_schedule", requested_interval_minutes=20160)
+        state = self.store.privacy
+        requests.queue(state, self.id, "mac", "İki haftada bir hatırlat.", "tr", ZONE, plan=plan)
+        with state.transaction() as db:
+            payload = json.loads(db.execute("SELECT payload FROM requests WHERE id=?", (self.id,)).fetchone()[0])
+        self.assertEqual(payload["requested_interval_minutes"], 20160)
+        for expected in (20160, None):
+            with patch("nex.privacy.planned.execute") as execute:
+                approved_reply(self.assistant, self.id, "mac", payload, ANCHOR, None)
+            restored = execute.call_args.args[2]
+            self.assertEqual((restored.error, restored.requested_interval_minutes), (plan.error, expected))
+            payload.pop("requested_interval_minutes", None)
 
     def test_selected_capability_gets_its_schema_and_normalizes_a_relative_date_in_one_pass(self):
         question = "Is it likely to rain tomorrow?"
@@ -265,7 +290,7 @@ class ModelConversationTests(unittest.TestCase):
                                    ("Can you repeat the weather recap?", weather)):
             with self.subTest(question=question):
                 self.turn.text = question
-                generate = AsyncMock(side_effect=[weather, expected])
+                generate = AsyncMock(side_effect=['{"mode":"follow_up"}', weather, expected])
                 self.assertEqual(asyncio.run(compose(self.turn, {}, generate)), expected)
                 self.assertIn(REVIEW_REPLY, generate.await_args.args[0][0]["content"])
 

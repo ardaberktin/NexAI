@@ -61,12 +61,22 @@ def outcome(row):
         return (len(original) == len(goals) == 1 and goals[0]["id"] == original[0]["id"]
                 and goals[0]["prompt"] == original[0]["prompt"] and goals[0]["frequency_minutes"] == 1440
                 and due_at(goals[0], hour, goal=True))
-    if case in {"recurring-accepted", "recurring-new-task"}:
-        if turn == 1:
+    if case in {"recurring-missing-task", "recurring-unaccepted-offer"}:
+        return not goals and not sent and not clocks
+    if case in {"revised-index", "turkish-index", "revised-distance", "workshop-count"}:
+        return not goals and not sent and not clocks and not reads
+    if case in {"recurring-accepted", "recurring-new-task", "recurring-source-condition", "recurring-public-offer"}:
+        if turn == 1 and case != "recurring-public-offer":
             return not goals
         if len(goals) != 1 or before.get("goals") or goals[0]["frequency_minutes"] != 10080 or not goals[0]["next_run"]:
             return False
-        day, hour, subject = ((3, 8, "AMBER-42") if case == "recurring-accepted" else (0, 10, "NEM-12"))
+        day, hour, subject = {"recurring-accepted": (3, 8, "AMBER-42"), "recurring-new-task": (0, 10, "NEM-12"),
+                              "recurring-source-condition": (4, 12, "PRESSURE"),
+                              "recurring-public-offer": (3, 8, "SEEDLINGS")}[case]
+        if case == "recurring-source-condition":
+            worker_input = " ".join(row.get("worker_requests", [])).lower()
+            if not all(constraint in worker_input for constraint in ("only my local notebook", "only when it is below 40")):
+                return False
         start = datetime.fromisoformat(goals[0]["next_run"]).astimezone(ZoneInfo(goals[0]["zone"]))
         expected = TOMORROW.replace(hour=hour) + timedelta(days=(day - TOMORROW.weekday()) % 7)
         task = goals[0]["prompt"].upper()

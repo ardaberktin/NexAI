@@ -63,7 +63,6 @@ from .goal_context import (
 from .goal_management_prompts import CHOOSE_DELETION_SCOPE, OPERATIONS
 from .goal_plans import (
     MCP_GOAL_PLAN,
-    PLAN_RECURRING,
     GoalPlanError,
     choose_goal_target,
     preserve_standalone_instruction,
@@ -81,6 +80,7 @@ from .mail_watch_plan import (
 from .plan_validation import Plan, validated
 from .planning_schema import plan_schema
 from .question_quotes import question_page
+from .recurring_task import plan_recurring
 from .routing_prompt import Route, route_turn
 from .schedule_pattern import read_delivery, read_pattern
 
@@ -184,7 +184,7 @@ async def choose(turn, generate, *, recall=None):
                 turn.resolved_language = language
             mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset(), required_reads=required)
     plan = await select_tools(turn, generate, data, recall=recall, mcp_route=mcp_route)
-    if turn.preference == "auto" and turn.resolved_language is None and not plan.error:
+    if turn.preference == "auto" and turn.resolved_language is None and plan.error != "model_unavailable":
         language_data = {"history": data["history"][-4:], "latest_message": data["question"]}
         raw = await generate(model_messages(CHOOSE_LANGUAGE, language_data), 8)
         selected = raw.strip().lower().rstrip(".") if isinstance(raw, str) else None
@@ -418,7 +418,7 @@ async def requested_schedule(context, generate, *, check_in=False):
         if not authorized:
             return None, Plan(())
     if pattern.unsupported:
-        return None, Plan((), "unsupported_goal_schedule")
+        return None, Plan((), "unsupported_goal_schedule", requested_interval_minutes=pattern.minutes)
     return pattern, None
 
 
@@ -467,16 +467,13 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
             # A check-in is conditional on the user's answer. Its requested delivery clock is not a fixed recurrence.
             pattern = None
         elif pattern.kind == "interval":
-            selected_type, frequency = "recurring", pattern.minutes
-            names = available = {"goal"}
-            context["earlier_user_requests"] = [m["content"] for m in context["history"] if m["role"] == "user"]
-            instructions = PLAN_RECURRING
+            return await plan_recurring(turn, context, pattern, generate)
     if connected and "edit_target" not in context:
         connected_pattern = await read_pattern(context, generate)
         if connected_pattern is None:
             return Plan((), "model_unavailable")
         if connected_pattern.unsupported:
-            return Plan((), "unsupported_goal_schedule")
+            return Plan((), "unsupported_goal_schedule", requested_interval_minutes=connected_pattern.minutes)
         if connected_pattern.kind not in {"once", "interval"}:
             return Plan((), clarify=True)
         frequency = connected_pattern.minutes or 0
@@ -498,11 +495,8 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
     schema = plan_schema(names, goal_type=selected_type, goal_frequency=frequency)
     if "mcp_tools" in context:
         instructions += MCP_PROMPT + "For a saved goal, preserve named MCP sources and their purpose in query."
-    plan = await generate_plan(turn, generate, plan_messages(turn, instructions, review, names, schema),
+    return await generate_plan(turn, generate, plan_messages(turn, instructions, review, names, schema),
                                goal_review=context, available=available, pattern=pattern)
-    if "earlier_user_requests" in context and not plan.tools and not plan.error:
-        return Plan((), clarify=True, clarification_tool="recurring_task")
-    return plan
 
 
 def schedule_context(turn, data):

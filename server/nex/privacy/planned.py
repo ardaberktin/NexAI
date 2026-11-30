@@ -35,7 +35,7 @@ def approved_reply(assistant, identifier, device, data, asked_at, coordinates):
     turn.private_chat = data.get("private_chat") is True
     if "tools" in data:
         plan = Plan(validated(data["tools"]).tools, data.get("plan_error", ""), data.get("clarify", False),
-                    data.get("clarification_tool", ""))
+                    data.get("clarification_tool", ""), data.get("requested_interval_minutes"))
         plan = review_goal_scope(assistant, turn, plan)
     else:
         # Older requests could carry the resolved Gmail filter for a pronominal follow-up.

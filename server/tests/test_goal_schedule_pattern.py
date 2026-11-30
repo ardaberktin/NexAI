@@ -1,18 +1,27 @@
 import json
 import unittest
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from nex.conversation.goal_authorization import requested_future_action
+from nex.conversation.goal_authorization import (
+    accepted_offer,
+    owner_recurring_activity,
+    public_exchange,
+    requested_future_action,
+)
+from nex.conversation.goal_clarifications import compose_recurring_clarification
 from nex.conversation.goal_edit_fields import edit_schema
+from nex.conversation.goal_tools import original_goal_request
 from nex.conversation.plan import Turn, requested_schedule, select_schedule, validated
 from nex.conversation.planning_schema import plan_schema
+from nex.conversation.recurring_task import contains_action, plan_recurring
 from nex.conversation.schedule_pattern import (
     Pattern,
     interval_minutes,
     read_delivery,
     read_pattern,
+    unsupported_schedule,
 )
 from nex.conversation.verify_tool_reply import mail_claim_matches
 
@@ -57,23 +66,112 @@ class GoalSchedulePatternTests(unittest.IsolatedAsyncioTestCase):
         first = Pattern("interval", 10080, ("Wednesday",), time(9), "clock").next_clock_occurrence(turn)
         tool = {"name": "goal", "frequency": 10080, "start": first.isoformat(timespec="minutes")}
         task = "Compare the two calibration readings in my local notebook."
-        def with_query(query):
-            return json.dumps({"tools": [tool | {"query": query}]})
-
-        for proposal, verdict in ((with_query(task), "YES"), ('{"tools":[]}', None)):
-            answers = [json.dumps(cadence), with_query(latest), "NO", proposal]
-            if verdict:
-                answers.append(verdict)
+        for kind in ("activity", "timing", "agreement"):
+            answers = [json.dumps(cadence), json.dumps({"activity": task}),
+                       json.dumps({"content": kind})]
             generate = AsyncMock(side_effect=answers)
             plan = await select_schedule(turn, generate, turn.prompt(), goal_type="recurring")
-            review = json.loads(generate.await_args_list[2].args[0][-1]["content"])
-            self.assertEqual((review["proposed_task"], review["latest_request"]), (latest, latest))
-            self.assertIn({"role": "user", "content": previous}, review["conversation"])
-            if verdict:
+            request = json.loads(generate.await_args_list[1].args[0][-1]["content"])
+            self.assertEqual(request, {"latest_owner_message": latest, "previous_owner_messages": [previous]})
+            if kind == "activity":
                 self.assertEqual(plan.tools, (tool | {"query": task},))
+                self.assertEqual(original_goal_request(turn, plan.tools[0]), previous + "\n\n" + latest)
             else:
                 self.assertTrue(plan.clarify and plan.private)
                 self.assertEqual((plan.tools, plan.clarification_tool), ((), "recurring_task"))
+
+    async def test_recurring_activity_is_grounded_in_owner_words_and_can_be_replaced(self):
+        history = [{"role": "user", "content": "Geçen hafta kartuşları saymamı hatırlat demiştim."},
+                   {"role": "assistant", "content": "Would you like to place an order?"}]
+        context = {"history": history, "question": "Her cuma nem sensörlerini kontrol etmemi hatırlat."}
+        for words, expected in (("nem sensörlerini kontrol etmemi hatırlat", "nem sensörlerini kontrol etmemi hatırlat"),
+                                ("place an order", ""), (None, "")):
+            model = AsyncMock(return_value=json.dumps({"activity": words}))
+            self.assertEqual(await owner_recurring_activity(context, model), expected)
+        self.assertIsNone(await owner_recurring_activity(context, AsyncMock(return_value=None)))
+
+    async def test_unclear_earlier_activity_requires_owner_authority_and_grounded_action(self):
+        task = "compare the calibration cards"
+        context = {"question": "Thursday works.", "history": [
+            {"role": "user", "content": "Remind me to compare the calibration cards."}]}
+        unclear = '{"content":"unclear"}'
+        authorized = '{"intent":"request","words":"Remind me"}'
+        for replies, expected in ((['{"intent":"context"}'], False), ([None], None),
+                                  ([authorized, None], None),
+                                  ([authorized, '{"action_words":"send","subject_words":"cards"}'], False),
+                                  ([authorized, '{"action_words":"compare","subject_words":"calibration cards"}'], True)):
+            self.assertIs(await contains_action(task, context, AsyncMock(side_effect=[unclear, *replies])), expected)
+        for kind in ("unclear", "timing", "agreement"):
+            generate = AsyncMock(return_value=json.dumps({"content": kind}))
+            self.assertIs(await contains_action(context["question"], context, generate), False)
+            generate.assert_awaited_once()
+
+    async def test_missing_recurring_detail_uses_a_model_question_checked_against_unsaved_state(self):
+        turn = Turn("test", "watch", "Every Thursday, please.", "en", "UTC")
+        for field, missing in (("recurring_task", "activity"), ("recurring_start", "first start")):
+            generate = AsyncMock(side_effect=['{"question":"Saved. Anything else?"}', "NO",
+                                              '{"question":"What should the reminder be for?"}', "YES"])
+            result = await compose_recurring_clarification(turn, field, generate, "Use brief questions.")
+            self.assertEqual(result, "What should the reminder be for?")
+            data = json.loads(generate.await_args.args[0][1]["content"])
+            self.assertEqual(data["outcome"], {"status": "clarification_needed", "saved": False, "missing": missing})
+            self.assertEqual(data["owner_preferences"], "Use brief questions.")
+        self.assertFalse(await compose_recurring_clarification(turn, "recurring_task", AsyncMock(return_value=None), ""))
+
+    async def test_accepting_a_public_offer_needs_verbatim_proposal_and_new_owner_approval(self):
+        prior = "My seedlings wilt in the heat. Keep this to my home garden."
+        offer = "Would you like a reminder to check the seedlings?"
+        latest = "Yes, please do that every Thursday at eight."
+        turn = Turn("test", "mac", latest, "en", "UTC", history=(
+            {"kind": "question", "text": prior}, {"kind": "answer", "text": offer, "engine": "local_model"}))
+        pattern = Pattern("interval", 10080, ("Thursday",), time(8), "clock")
+        extracted = '{"activity":"check the seedlings","acceptance":"Yes, please do that"}'
+        generate = AsyncMock(side_effect=['{"activity":null}', extracted, '{"content":"activity"}'])
+        plan = await plan_recurring(turn, turn.prompt() | {"goal_references": []}, pattern, generate)
+        goal, = plan.tools
+        self.assertEqual(goal["query"], "check the seedlings")
+        self.assertEqual(original_goal_request(turn, goal), prior + "\n\n" + latest)
+        exchange = public_exchange(turn.history)
+        for response in ({"activity": "send someone money", "acceptance": "Yes"},
+                         {"activity": "check the seedlings", "acceptance": "I approve that transfer"},
+                         {"activity": None, "acceptance": None}):
+            self.assertEqual(await accepted_offer(exchange, latest, AsyncMock(return_value=json.dumps(response))), "")
+        for metadata in ({"private": True}, {"sources": ["mail"]}, {"engine": "web"}, {"selected_tools": ["gmail"]}):
+            self.assertIsNone(public_exchange((turn.history[0], turn.history[1] | metadata)))
+
+    def test_unsaved_interval_preserves_valid_quantities_and_legacy_outcomes(self):
+        for minutes, amount in ((20160, {"count": 2, "unit": "week"}), (30, {"count": 30, "unit": "minute"}),
+                                (180, {"count": 3, "unit": "hour"})):
+            self.assertEqual(unsupported_schedule(minutes)["unavailable_interval"], amount)
+        for minutes in (None, True, -1, "20160", 10080):
+            self.assertNotIn("unavailable_interval", unsupported_schedule(minutes))
+
+    async def test_replacement_week_must_be_explicit_in_the_latest_request(self):
+        cadence = {"pattern": "calendar_pattern", "count": 1, "unit": "week", "weekdays": ["Monday"],
+                   "clock": "10:00", "first_start": "implicit"}
+        history = [{"role": "user", "content": "İki haftada bir pazartesi kartuşları saymamı hatırlat."}]
+        for latest, words, expected in (("Her pazartesi onda yapalım.", "Her pazartesi", "interval"),
+                                        ("Saat onda olsun.", None, "calendar_pattern"),
+                                        ("Aynı saatte olsun.", "Her pazartesi", "calendar_pattern")):
+            generate = AsyncMock(side_effect=[json.dumps(cadence), '{"weekly":false}', json.dumps({"weekly_words": words})])
+            pattern = await read_pattern({"history": history, "question": latest}, generate)
+            self.assertEqual(pattern.kind, expected)
+
+    async def test_noncalendar_first_start_can_be_repaired_without_rewriting_the_task(self):
+        turn = Turn("test", "mac", "Check the basement sensor every hour, starting after lunch.", "en", "UTC")
+        context = {"question": turn.text, "history": [], "goal_references": [], "local_time": turn.started.isoformat()}
+        pattern = Pattern("interval", 60, (), None, "date")
+        checked = ['{"activity":"Check the basement sensor"}', '{"content":"activity"}']
+        start = (turn.started + timedelta(hours=2)).isoformat(timespec="minutes").split("+")[0]
+        generate = AsyncMock(side_effect=[*checked, '{"start":"bad"}', json.dumps({"start": start})])
+        plan = await plan_recurring(turn, context, pattern, generate)
+        self.assertEqual(plan.tools, ({"name": "goal", "frequency": 60, "query": turn.text, "start": start},))
+        self.assertEqual(json.loads(generate.await_args.args[0][-1]["content"])["rejected_start"], "bad")
+        for response, error, detail in (('{"start":null}', "", "recurring_start"), (None, "model_unavailable", "")):
+            plan = await plan_recurring(turn, context, pattern, AsyncMock(side_effect=[*checked, response]))
+            self.assertEqual((plan.tools, plan.error, plan.clarification_tool), ((), error, detail))
+            if detail:
+                self.assertTrue(plan.private)
 
     async def test_cadence_without_a_clock_does_not_invent_a_first_time(self):
         payload = {"pattern": "interval", "count": 1, "unit": "hour", "weekdays": [], "clock": None, "first_start": "clock"}
