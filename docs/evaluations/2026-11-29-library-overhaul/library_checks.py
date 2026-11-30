@@ -101,7 +101,29 @@ def verify_client_routes(records):
     assert len(old) == 19 and new == old | {("POST", "/v2/speech")}
 
 
-def verify_libraries(evidence, memory):
+def verify_licenses(rows):
+    packages = {row["package"]: row for row in rows}
+    assert len(packages) == len(rows) == 40
+    roots = {name for name, row in packages.items() if row["requirement"] in {"assistant", "memory"}}
+    assert len(roots) == 9
+    reached = roots.copy()
+    for _ in range(len(packages)):
+        additions = {name for name, row in packages.items() if reached.intersection(row["required_by"].split(", "))}
+        if additions <= reached:
+            break
+        reached.update(additions)
+    assert reached == packages.keys()
+    for name, row in packages.items():
+        assert row["tested_version"] and row["license"] and row["source"].startswith("https://")
+        if row["bundled_license"]:
+            assert all(len(bytes.fromhex(row[field])) == 32 for field in ("mac_sha256", "ubuntu_sha256"))
+        else:
+            assert name in {"flatbuffers", "tokenizers"} and not row["mac_sha256"] and not row["ubuntu_sha256"]
+    assert packages["turkic-suffix-library"]["license"] == "GPL-3.0-or-later"
+
+
+def verify_libraries(evidence, memory, licenses):
+    verify_licenses(licenses)
     verify_retrieval(memory)
     verify_offline_models(evidence)
     verify_client_routes(evidence["client routes"])

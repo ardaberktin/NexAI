@@ -145,7 +145,7 @@ def verify():
         assert {int(r["index"]) for r in rows} == set(range(10)) and len(rows) == 10
         times = sorted(int(r["first_text_ms"]) for r in rows)
         print(f"{' / '.join(group)} first text in ms, median {median(times):g}, p95 {times[ceil(.95 * len(times)) - 1]}")
-    verify_libraries(components, table("memory.csv"))
+    verify_libraries(components, table("memory.csv"), table("licenses.csv"))
     verify_public_chat(observations)
     verify_priority(components)
 
