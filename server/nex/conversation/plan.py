@@ -410,13 +410,13 @@ async def requested_schedule(context, generate, *, check_in=False):
     if pattern is None:
         return None, Plan((), "model_unavailable")
     if pattern.kind == "no_request":
-        return None, Plan((), clarify=True)
+        return None, Plan(())
     if check_in or pattern.kind in {"once", "unspecified"}:
         authorized = await requested_future_action(context, generate)
         if authorized is None:
             return None, Plan((), "model_unavailable")
         if not authorized:
-            return None, Plan((), clarify=True)
+            return None, Plan(())
     if pattern.unsupported:
         return None, Plan((), "unsupported_goal_schedule")
     return pattern, None

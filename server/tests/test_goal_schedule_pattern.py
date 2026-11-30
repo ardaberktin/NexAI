@@ -33,10 +33,18 @@ class GoalSchedulePatternTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_permission_and_unavailable_classification_are_distinct(self):
         for payload, expected in (({"pattern": "no_request", "count": None, "unit": None, "weekdays": [],
-                                   "clock": None, "first_start": "implicit"}, ("", True)),
+                                   "clock": None, "first_start": "implicit"}, ("", False)),
                                   ({"pattern": "interval", "weekdays": "Friday"}, ("model_unavailable", False))):
             _, plan = await requested_schedule(self.context, AsyncMock(return_value=json.dumps(payload)))
             self.assertEqual((plan.error, plan.clarify, plan.tools), (*expected, ()))
+
+    async def test_sharing_personal_context_does_not_force_a_clarification(self):
+        context = {"question": "I was able to finish the photo album. I wanted to share the news."}
+        pattern = {"pattern": "unspecified", "count": None, "unit": None, "weekdays": [],
+                   "clock": None, "first_start": "implicit"}
+        generate = AsyncMock(side_effect=[json.dumps(pattern), '{"intent":"context"}'])
+        _, plan = await requested_schedule(context, generate, check_in=True)
+        self.assertEqual((plan.error, plan.clarify, plan.tools), ("", False, ()))
 
     async def test_accepted_recurring_schedule_preserves_the_owners_task_and_source(self):
         previous = "Every other Wednesday, compare the two calibration readings in my local notebook."
