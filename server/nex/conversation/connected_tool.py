@@ -2,6 +2,7 @@
 
 import asyncio
 
+from ..accounts import task_source
 from ..goal_writing import model_messages, yes_no
 from ..mcp import MCPError
 from ..mcp.call_intent import review_messages, reviewed_operation
@@ -24,6 +25,9 @@ async def connected_evidence(store, turn, call, generate, previous, evidence, *,
             if account_write_already_attempted(call["name"], previous):
                 return Evidence({"status": "skipped", "tool": tool.name, "server": server,
                                  "detail": "This connected account already had a write attempt for the request."})
+            if data := task_source.source_request(call, turn.text, {k: item.data for k, item in evidence.items()}):
+                raw = await generate(task_source.messages(data), 420)
+                call = task_source.grounded_task(call, data, raw)
             args = review_arguments(call)
             context = {name: bounded(item.data, 900) for name, item in evidence.items()} | previous
             messages = review_messages(turn.text, server, tool, args, access, history=turn.prompt()["history"],
@@ -50,6 +54,9 @@ async def connected_evidence(store, turn, call, generate, previous, evidence, *,
                     return Evidence({"status": "denied", "tool": tool.name,
                                      "detail": "Sentinel denied this write from tainted external context."})
         value = await asyncio.to_thread(execute_mcp, store, call, approval=approval)
+        if value.get("operation") == "write":
+            previous[call["name"]] = {"tool": value.get("tool"), "service": value.get("server"),
+                                      "arguments": bounded(review_arguments(call), 1200), "status": value.get("status")}
         if taint and tool.read_only:
             taint.mark(call["name"], read_only_mcp=True)
         return Evidence(value)

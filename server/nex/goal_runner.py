@@ -1,6 +1,5 @@
 """Use the local model to select read-only tools and carry out a saved prompt."""
 
-import json
 from dataclasses import dataclass, field
 
 from .accounts.agenda import agenda_evidence
@@ -27,22 +26,15 @@ from .goal_web_verification import verify_web_update
 from .goal_writing import (
     MAIL_GUIDANCE,
     ask,
-    mail_context,
+    format_evidence,
     prioritize_mail,
     write_update,
     yes_no,
 )
 from .mcp import MCPError
-from .mcp.call_intent import review_messages, reviewed_operation
 from .mcp.connections import catalog
-from .mcp.execution import (
-    account_write_already_attempted,
-    call_profile,
-    review_arguments,
-)
-from .mcp.execution import execute as execute_mcp
 from .mcp.goal_writes import GoalWrites
-from .mcp.permissions import Access, CallApproval
+from .mcp.scheduled_execution import scheduled_mcp
 from .mcp.tool import is_alias
 from .news_sources import news_date
 from .pdf.document import PDFError
@@ -50,12 +42,7 @@ from .pdf.render import ValidatedPDF
 from .pdf.scheduled import VERIFY_SKIP_PDF, prepare_pdf
 from .recall_dates import recall_dates, time_key, time_zone
 from .scheduled_plan import plan_for
-from .sentinel import (
-    PendingActions,
-    TurnTaint,
-    parse_sentinel_verdict,
-    sentinel_review_messages,
-)
+from .sentinel import TurnTaint
 from .store import excerpt
 from .tool_dates import date_selection, local_bounds
 from .weather import Weather
@@ -164,15 +151,6 @@ def evidence_for(store, goal, anchor, tool):
     return web_evidence(goal, anchor, tool)
 
 
-def format_evidence(name, value):
-    if name in {"agenda", "new_calendar"}:
-        return value
-    if name in {"gmail", "new_mail"} and isinstance(value, list):
-        limit = 1_250 if name == "new_mail" else 750
-        return [mail_context(email, limit) for email in value]
-    return excerpt(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), 1_450)
-
-
 def scoped_tool(tool, goal, anchor, generate):
     if tool["name"] in CALENDAR_READS:
         if weekday := weekday_selector(tool):
@@ -183,52 +161,6 @@ def scoped_tool(tool, goal, anchor, generate):
             data = scope_prompt(goal["prompt"], goal["zone"], anchor, tool.get("query", ""))
             return resolved_scope(tool, ask(generate, RESOLVE_SCOPE, data, 80), goal["zone"], anchor)
     return tool
-
-
-def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, local_time, taint=None):
-    alias = call["name"]
-    server, tool, access = call_profile(store, alias, scheduled=True)
-    approval = None
-    if not tool.read_only:
-        if write_run is None:
-            raise MCPError("A saved run is required for this MCP write.")
-        receipts = write_run.receipts()
-        if (saved := receipts.get(alias)) is not None:
-            return saved
-        if account_write_already_attempted(alias, receipts):
-            return {"status": "skipped", "tool": tool.name, "server": server,
-                    "detail": "This connected account already had a write attempt for this goal run."}
-        args = review_arguments(call)
-        context = {name: value if is_alias(name) and len(json.dumps(value)) <= 1_450 else format_evidence(name, value)
-                   for name, value in evidence.items()}
-        occurrence = {"goal_id": write_run.goal_id, "due_at": write_run.due, "current_local_time": local_time}
-        message = review_messages(goal["prompt"], server, tool, args, access, evidence=context, occurrence=occurrence)
-        operation = reviewed_operation(generate(message, 12) if generate else None, access)
-        if operation is None:
-            raise MCPError("Nex could not authorize this operation for the goal and tool access.")
-        approval = CallApproval(tool, operation)
-        pending_mgr = PendingActions(store)
-        if taint and taint.tainted and not pending_mgr.has_goal_grant(goal["id"], alias):
-            message = sentinel_review_messages(goal["prompt"], server, tool, args, access, tainted=True)
-            verdict = parse_sentinel_verdict(generate(message, 12) if generate else None, access, tainted=True)
-            if verdict == "APPROVE" and operation == Access.WRITE:
-                pending = pending_mgr.create(
-                    source_type="goal", source_id=goal["id"], goal_id=goal["id"],
-                    tool_alias=alias, server_name=server, tool_name=tool.name, operation="write",
-                    arguments=args, summary=f"{server}: {tool.name}",
-                    tainted=True, reason="Scheduled goal read external untrusted content before writing.", write_run=write_run,
-                )
-                return {"status": "approval_required", "tool": tool.name, "server": server, "pending_action": pending}
-            if verdict != "READ" or operation != Access.READ:
-                raise MCPError("Sentinel blocked this scheduled write after reading untrusted external content.")
-    result = execute_mcp(store, call, scheduled=True, approval=approval, write_run=write_run)
-    if taint and tool.read_only:
-        taint.mark(alias, read_only_mcp=True)
-    if tool.read_only and result["status"] != "ok":
-        raise MCPError(f'The MCP tool {tool.name} could not supply data for this goal.')
-    if tool.read_only:
-        result = result | {"read_arguments": call["arguments"]}
-    return result
 
 
 def run_prompt(store, row, anchor, generate, classify, *, epoch=None):

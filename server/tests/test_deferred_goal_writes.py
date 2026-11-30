@@ -76,6 +76,23 @@ class DeferredGoalWriteTests(MCPFixture):
         self.assertEqual(self.actions.decide(card["id"], "approve_goal")["status"], "denied")
         self.client.call.assert_not_called()
 
+    def test_bound_arguments_are_durable_and_a_stale_competing_binding_cannot_replace_them(self):
+        run = self.run_for(self.goal)
+        resolved = self.call | {"arguments": {"quantity": 2}}
+        other = self.call | {"arguments": {"quantity": 5}}
+        self.assertEqual(run.bind_arguments(self.call, resolved), resolved)
+        self.assertEqual(run.bind_arguments(self.call, other), resolved)
+        self.assertEqual(run.plan(), [resolved])
+        self.client.call.assert_not_called()
+
+    def test_resolving_new_source_values_after_an_approval_card_preserves_its_original_call(self):
+        run = self.run_for(self.goal)
+        pending = self.propose(run, self.goal)["pending_action"]
+        replacement = self.call | {"arguments": {"quantity": 5}}
+        self.assertEqual(run.bind_arguments(self.call, replacement), self.call)
+        self.assertEqual(self.actions.get(pending["id"])["arguments"], self.call["arguments"])
+        self.assertEqual(run.plan(), [self.call])
+
     def test_edited_goal_revoked_tool_and_toggled_feature_each_prevent_approval(self):
         for change in ("edit", "revoke", "disable"):
             with self.subTest(change=change):

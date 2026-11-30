@@ -87,6 +87,15 @@ def mail_context(email, limit):
             "excerpt": excerpt(mail_excerpt(email), limit)}
 
 
+def format_evidence(name, value):
+    if name in {"agenda", "new_calendar"}:
+        return value
+    if name in {"gmail", "new_mail"} and isinstance(value, list):
+        limit = 1_250 if name == "new_mail" else 750
+        return [mail_context(email, limit) for email in value]
+    return excerpt(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), 1_450)
+
+
 def prioritize_mail(rows, request, generate):
     candidates = [{"number": index, **mail_context(email, 450)} for index, email in enumerate(rows, start=1)]
     label = ask(generate, MAIL_TRIAGE, request | {"emails": candidates}, 32).rstrip(".")

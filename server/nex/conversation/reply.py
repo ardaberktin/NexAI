@@ -11,7 +11,6 @@ from ..conversation_recall import QuestionCandidates
 from ..goal_schedule import FREQUENCIES
 from ..goal_writing import json_object, model_messages, yes_no
 from ..mcp.connections import catalog
-from ..mcp.execution import review_arguments
 from ..mcp.tool import is_alias
 from ..model_context import direct_generation
 from ..personal_files import owner_preferences
@@ -149,11 +148,7 @@ async def _run_tool(store, turn, plan, tool, generate, private, coordinates, wri
     if name == "skill" and private:
         return Evidence(await call_skill(store, turn, tool, generate), engine="skill")
     if is_alias(name) and private:
-        result = await connected_evidence(store, turn, tool, generate, writes, evidence, taint=taint)
-        if result.data.get("operation") == "write":
-            writes[name] = {"tool": result.data.get("tool"), "service": result.data.get("server"),
-                            "arguments": bounded(review_arguments(tool), 1200), "status": result.data.get("status")}
-        return result
+        return await connected_evidence(store, turn, tool, generate, writes, evidence, taint=taint)
     if name == "clock" and private:
         return Evidence(await clock_call(store, turn, tool, generate), engine="clock")
     result = await asyncio.to_thread(fetch, store, turn, tool, private=private, coordinates=coordinates)
