@@ -19,7 +19,7 @@ from ..privacy.voice import voice_reply_text
 from ..sentinel import TurnTaint, may_egress_query
 from ..store import excerpt, normalized
 from ..web_grounding import CITATION
-from ..web_intent import literal_web_topic, request_text
+from ..web_intent import literal_web_topic, permitted_private_query
 from ..workspace_features import is_enabled, off_message
 from .access import needs_unlock
 from .agent import (
@@ -85,8 +85,7 @@ def may_search(turn, plan, tool):
         return literal_web_topic(turn.text, query) if query else "date" in tool
     # Only user-supplied public terms can leave a turn with private context.
     query = tool.get("query", "").strip()
-    explicit = request_text(turn.text)
-    if explicit and query and query.casefold() in explicit.casefold():
+    if permitted_private_query(turn.text, query):
         return True
     if all(item["name"] != "create_pdf" for item in plan.tools):
         return False
@@ -421,6 +420,9 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         if clarification_tool == "connected_source":
             data["missing_detail"] = "The owner has named an item to read before a change. Its source is unresolved."
             instructions += "\nAsk where the owner wants that item read. No lookup or external change has taken place."
+        elif clarification_tool == "connected_public_source":
+            data["missing_detail"] = "The public source needs a permitted address or explicit public search terms."
+            instructions += "\nAsk for the public page's HTTPS address or an explicit public search. The external change is waiting."
     if turn.recalled_chat is not None and not watch_with_search:
         instructions += "\n" + WRITE_RECALL
         question, recalled = data.pop("question"), data.pop("recalled_chat")

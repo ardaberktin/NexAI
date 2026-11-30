@@ -15,6 +15,7 @@ SEARCH = re.compile(
 OPEN = re.compile(rf"^{POLITE}(?:open|read|visit|check|go to|summari[sz]e)\s+(?:the (?:website|page)\s+)?"
                   rf"(?={ADDRESS})", re.IGNORECASE)
 URL = re.compile(rf"^{ADDRESS}[^\s<>\"']*", re.IGNORECASE)
+SOURCE_URL = re.compile(r"https?://[^\s<>\]\"']+", re.IGNORECASE)
 ARCHIVE = re.compile(r"^(?:(?:my|our|the) )?(?:archive|daybook|journal|recordings?|notes|transcripts?)\b", re.IGNORECASE)
 PRIVATE = re.compile(
     r"\b(?:my|mine|me|our|ours|myself|ourselves|here|passwords?|passphrase|credentials?|secrets?|"
@@ -49,6 +50,19 @@ def request_text(text):
 
 def is_web_request(text):
     return request_text(text) is not None
+
+
+def named_urls(text):
+    return [match.rstrip(".,;!?)") for match in SOURCE_URL.findall(text)]
+
+
+def permitted_private_query(text, query):
+    if not query:
+        return False
+    explicit = request_text(text)
+    if explicit and query.casefold() in explicit.casefold():
+        return True
+    return query.startswith("https://") and not PRIVATE.search(query) and query in named_urls(text)
 
 
 def literal_web_topic(text, query):

@@ -9,13 +9,16 @@ from nex.sentinel import PendingActions
 
 from ..fixtures import restrict_io
 from .interactive import Rig
+from .providers import PUBLIC_PAGE_URL
 from .run import record
 from .scheduled import scheduled
 
 MAIL = "Read the email in my inbox about the Northstar opening and add a TickTick task to apply for the role in that email."
 PAGE = "Read the room number on the public Lumen open house website and add a TickTick task to visit that room."
+LINK = f"Read {PUBLIC_PAGE_URL} and add a TickTick task to visit the listed room."
 CASES = {"email-approve": (MAIL, "approve_once"), "email-deny": (MAIL, "deny"),
-         "public-approve": (PAGE, "approve_once"), "scheduled-email": (MAIL, "approve_goal")}
+         "public-approve": (PAGE, "approve_once"), "public-link": (LINK, "approve_once"),
+         "scheduled-email": (MAIL, "approve_goal")}
 
 
 def owner_decision(rig, choice):

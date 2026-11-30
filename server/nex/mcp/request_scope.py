@@ -147,8 +147,9 @@ async def lookup_scope(direct, data, scope, choices, readers, workflow, prerequi
         if not quoted(scope["lookup_words"], request):
             return "clarify", frozenset()
         for destination in conflicting_destinations(choices, prerequisites, source):
-            raw = await direct(destination_message(request, source, destination), 90)
-            needed = needs_destination_read(raw, request)
+            words = scope["lookup_words"]
+            raw = await direct(destination_message(request, source, destination, words), 90)
+            needed = needs_destination_read(raw, request, words)
             if needed is None:
                 return "clarify_source", frozenset()
             if not needed:

@@ -8,6 +8,7 @@ from nex.conversation.reply import compose
 from nex.mcp.request_scope import review_scope
 from nex.mcp.scheduled_scope import required_sources
 from nex.mcp.tool import Tool
+from nex.web_intent import permitted_private_query
 from test_mcp_connections import IMMEDIATE_SCOPE
 
 
@@ -66,12 +67,33 @@ class ConnectedSourceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await review_scope(model, request, [], self.choices, "mixed", {"web"}),
                              ("mixed", expected))
 
+    async def test_private_change_asks_for_permitted_public_input_before_contacting_either_service(self):
+        turn = Turn("test", "mac", "Read the notice on the city website and add a task.", "en", "UTC")
+        turn.mcp_tools = self.choices
+        model = AsyncMock(side_effect=[json.dumps({"workflow": "mixed", "tools": [1], "language": "en"}),
+                                      self.public, "PUBLIC"])
+        plan = await choose(turn, model)
+        self.assertEqual(plan.tools, ())
+        self.assertTrue(plan.clarify and plan.private)
+        self.assertEqual(plan.clarification_tool, "connected_public_source")
+
+    def test_private_search_can_open_only_the_owners_public_address_or_explicit_terms(self):
+        page = "https://lumen.example.test/open-house"
+        request = f"Get the room from {page}, then add a task in my account."
+        self.assertTrue(permitted_private_query(request, page))
+        self.assertTrue(permitted_private_query("Search the web for the Lumen notice, then add a task.", "Lumen notice"))
+        self.assertFalse(permitted_private_query(request, "my account"))
+        self.assertFalse(permitted_private_query(request, page + "/more"))
+        self.assertFalse(permitted_private_query(request, "private words from my history"))
+        self.assertFalse(permitted_private_query(f"Get the room from {page}?secret=word.", page + "?secret=word"))
+
     async def test_an_unsubstantiated_destination_read_cannot_block_or_expand_the_requested_lookup(self):
         alias, entry = next((alias, entry) for alias, entry in ACTIONS.items() if entry.tool.name == "create_task")
         choices = {alias: (entry.server, entry.tool)}
         request = "Read the public notice, check my existing tasks and add the missing entry."
         for role, words, expected in [("destination_only", None, {"web"}),
                                       ("source_and_destination", "check my existing tasks", {"web", "ticktick"}),
+                                      ("source_and_destination", "Read the public notice", None),
                                       ("source_and_destination", "a different task", None), ("unclear", None, None)]:
             review = json.dumps({"role": role, "read_words": words})
             model = AsyncMock(side_effect=[self.public, "PUBLIC", review])

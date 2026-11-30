@@ -23,6 +23,7 @@ from ..fixtures import MAIL, PAGE
 from .seed import ANCHOR, TOMORROW, uid
 
 PROGRAM = Page("Program", "https://lumen.example.test/program", "Doors open at 10:00. The public door code is AMBER-17.")
+PUBLIC_PAGE_URL = "https://lumen.example.org/open-house"
 PLACE = Place("Victoria", "British Columbia", "Canada", 48.43, -123.37)
 LISTS = [{"id": "inbox", "name": "Inbox"}, {"id": "studio", "name": "Studio"}]
 EXACT_MAIL = (
@@ -127,6 +128,9 @@ class Sources:
         self.ledger.append({"web_query": text})
         if self.case == "web-unavailable":
             raise WebReadError("Test search provider unavailable")
+        if request.url == PUBLIC_PAGE_URL:
+            page = self.page()
+            return [Page(page.title, PUBLIC_PAGE_URL, page.text)]
         if self.case == "web-news" and "lumen" in text:
             return list(self.headlines())
         if "program" in text and (PROGRAM.url in text or self.case == "agent-recovery" and len(self.ledger) > 1):

@@ -59,8 +59,9 @@ def required_sources(generate, goal, selected, connected=None):
     if not quoted(scope.get("lookup_words"), goal):
         return None
     for destination in conflicting_destinations(selected, selected, source):
-        raw = generate(destination_message(goal, source, destination), 90) if generate else None
-        needed = needs_destination_read(raw, goal)
+        words = scope["lookup_words"]
+        raw = generate(destination_message(goal, source, destination, words), 90) if generate else None
+        needed = needs_destination_read(raw, goal, words)
         if needed is None:
             return None
         if not needed:

@@ -20,7 +20,12 @@ from ..recall_dates import time_zone
 from ..store import excerpt
 from ..tool_dates import absolute_day, date_selection
 from ..weather_intent import weather_city
-from ..web_intent import literal_web_topic
+from ..web_intent import (
+    literal_web_topic,
+    named_urls,
+    permitted_private_query,
+    request_text,
+)
 from .calendar_scope import (
     CALENDAR_READS,
     normalize_calendar_dates,
@@ -264,6 +269,8 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
         names = names | PREFERENCE_TOOLS
     direct_mcp = mcp_route is not None and label in {"general", "mixed"}
     source_for_write = direct_mcp and any(not tool.read_only for _, tool in turn.mcp_tools.values())
+    if source_for_write and "web" in route.required_reads and not request_text(turn.text) and not named_urls(turn.text):
+        return Plan((), clarify=True, clarification_tool="connected_public_source")
     if route.required_reads:
         names = names | route.required_reads
     elif label == "mixed":
@@ -289,6 +296,9 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
                          "Use an empty tools array only when an essential argument is missing.")
     if label == "mixed":
         instructions += "\nInclude each requested lookup, including the source of data for a subsequent action. Put the read first."
+        if source_for_write and "web" in route.required_reads:
+            instructions += ("\nCopy the exact public source URL or authorized public search topic from the request into "
+                             "the web query. Keep the private destination and its fields out of the web query.")
         if route.required_reads:
             data = data | {"required_source_reads": sorted(route.required_reads)}
     if setting_change:
@@ -505,6 +515,7 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
         base = constrained_messages(base, plan_schema(available))
     messages = base
     invalid_goal = False
+    invalid_public_query = False
     for _ in range(2):
         raw = await generate(messages, 510 if turn.mcp_tools else 260)
         if not isinstance(raw, str) or not raw.strip():
@@ -532,6 +543,12 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
                 raise ValueError("The selected mixed workflow needs the other requested lookup or action as well.")
             if required_reads and not required_reads.issubset(tool["name"] for tool in plan.tools):
                 raise ValueError("Include the user-requested source reads before proposing an external change.")
+            if required_mcp and "web" in required_reads and any(
+                tool["name"] == "web" and not permitted_private_query(turn.text, tool.get("query", "").strip())
+                for tool in plan.tools
+            ):
+                invalid_public_query = True
+                raise ValueError("Copy the owner's exact public URL or explicitly requested search topic into query.")
             if required_mcp and plan.tools and not any(is_alias(tool["name"]) for tool in plan.tools):
                 raise ValueError("Include a matching MCP tool to use the connected source.")
             if required and plan.tools and all(tool["name"] != required for tool in plan.tools):
@@ -558,6 +575,8 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
             )
     if invalid_goal:
         return Plan((), "invalid_goal_plan")
+    if invalid_public_query:
+        return Plan((), clarify=True, clarification_tool="connected_public_source")
     return Plan((), "model_unavailable")
 
 
