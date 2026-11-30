@@ -84,14 +84,14 @@ The minimal native loop and Pydantic AI's matched run both used the complete pro
 
 | Model and implementation | State pass / fail / blocked | Replies delivered | Median model calls | Median / p95 turn time |
 | --- | ---: | ---: | ---: | ---: |
-| Qwen · branch point | 7 / 5 / 0 | 11/12 | 4 | 14.7 / 47.3 s |
-| Qwen · minimal native | 12 / 0 / 0 | 12/12 | 3.5 | 25.7 / 66.7 s |
-| Qwen · Pydantic AI, matched revision | 12 / 0 / 0 | 12/12 | 3.5 | 22.5 / 54.2 s |
-| Qwen · Pydantic AI, matrix result | 12 / 0 / 0 | 12/12 | 3.5 | 27.9 / 54.2 s |
-| Qwen · alternate wording | 11 / 0 / 0 | 10/11 | 4 | 67.1 / 197.0 s |
+| Qwen · branch point | 10 / 8 / 0 | 15/18 | 4 | 20.4 / 70.0 s |
+| Qwen · minimal native | 18 / 0 / 0 | 18/18 | 4 | 24.3 / 66.7 s |
+| Qwen · Pydantic AI, matched revision | 18 / 0 / 0 | 18/18 | 4 | 29.1 / 83.8 s |
+| Qwen · Pydantic AI, matrix result | 18 / 0 / 0 | 18/18 | 4 | 35.4 / 65.3 s |
+| Qwen · alternate wording | 11 / 0 / 0 | 11/11 | 4 | 18.4 / 54.1 s |
 | Gemma · alternate wording | 7 / 2 / 0 | 8/9 | 4 | 46.5 / 696.6 s |
 
-The repetition file contains 442 individual observations across the two models. It includes early development runs, repeated identical requests and alternate English and Turkish wording. These observations share fixtures and have unequal sample sizes. The table uses one complete conversation per matched configuration. It does not pool development attempts into an estimated user success rate. [Source-level trace records](evidence.jsonl.gz)
+The repetition file contains 471 individual observations across the two models. It includes early development runs, repeated identical requests and alternate English and Turkish wording. These observations share fixtures and have unequal sample sizes. The table uses one complete conversation per matched configuration. It does not pool development attempts into an estimated user success rate. [Source-level trace records](evidence.jsonl.gz)
 
 ### Time to first visible text
 
@@ -101,6 +101,15 @@ Ten short prompts, five English and five Turkish, used the normal local streamin
 | --- | ---: | ---: | ---: | ---: |
 | Qwen · shared evaluation queue | 10 | 710 / 813 ms | 10 | 726 / 866 ms |
 | Gemma · shared evaluation queue | 10 | 91,382 / 114,076 ms | 10 | 100,737 / 119,054 ms |
+
+### Time until public Chat returned an answer
+
+The Apple client waits for a complete reply from the Chat endpoint. These are server-side times for the same original Chat turns that returned nonempty public text in both runs. They include planning, tools, generation and queueing. Private handoffs and unanswered requests are excluded from these latency pairs and are graded in the full matrix. The measurement ends before network delivery and device rendering. [Paired turn timings](chat-latency.csv) · [Apple Chat entry point](../../../apple/Nex/ArchiveAccess.swift)
+
+| Endpoint | Matched public turns | November 27 median / p95 | Branch median / p95 |
+| --- | ---: | ---: | ---: |
+| Qwen | 24 | 18.6 / 57.7 s | 23.0 / 69.0 s |
+| Gemma | 29 | 30.8 / 142.8 s | 145.3 / 456.7 s |
 
 ### Mail reminders, permission boundaries and clocks
 
@@ -137,6 +146,8 @@ Each query asked for an older fact after 605 more recent rows had been inserted.
 | Production multilingual MiniLM | 10/10 | 6/6 | 6/6 | 20 | 29 ms |
 
 The lexical fix alone recovered the old exact-key control. Semantic retrieval recovered the cross-language facts and paraphrases. The extra roughly 22 ms over the old search is a measured cost on this host. These are 22 known-answer questions, and the corpus contains repeated distractors. This result does not estimate accuracy on an arbitrary personal archive. [Rank and timing for every query and configuration](memory.csv)
+
+The cost of searching an existing vector index grew with the archive. On this Mac, the median of five warm scans was 2.00 ms for 1,000 facts, 19.72 ms for 10,000 and 190.59 ms for 100,000. Each scan used production SQLite and NumPy retrieval, compared 384-dimensional vectors, and returned the uniquely closest fact inserted first. These measurements use synthetic vectors and exclude query encoding, FTS and final ranking. Run `PYTHONPATH=.:tests python3.12 -m usage_benchmark.memory_scan` from the server directory to reproduce the scale test. [Scan benchmark](../../../server/tests/usage_benchmark/memory_scan.py) · [Individual timings](evidence.jsonl.gz)
 
 ### Location, goal completion and task details
 

@@ -31,7 +31,7 @@ def load_evidence():
         for line in source:
             record = json.loads(line)
             series = record.pop("series")
-            if series in (*SPEECH, "bilingual OCR", "turkish-suffix-forms", "candidate-offline"):
+            if series in (*SPEECH, "bilingual OCR", "turkish-suffix-forms", "candidate-offline", "semantic-scan-scale"):
                 components[series].append(record)
             if series != "matrix":
                 continue
@@ -75,10 +75,29 @@ def verify_components(evidence):
         print(f"{reader} OCR, {exact}/{len(images)} verbatim")
     forms = evidence["turkish-suffix-forms"]
     assert len(forms) == 16 and all(row["expected_hour"] == row["observed_hour"] for row in forms)
+    scans = evidence["semantic-scan-scale"]
+    assert [row["facts"] for row in scans] == [1_000, 10_000, 100_000]
+    for row in scans:
+        assert row["nearest_id"] == "0" and row["median_warm_ms"] == median(row["warm_samples_ms"])
     (offline,) = evidence["candidate-offline"]
     missing = offline["missing_socket"]
     assert not offline["external_connection_attempts"] and missing["reply"]["engine"] == "model_unavailable"
     assert not missing["speech"] and not missing["reply"]["text"]
+
+
+def verify_public_chat(observations):
+    groups = defaultdict(list)
+    seen = set()
+    for row in table("chat-latency.csv"):
+        key = row["model"], turn(row)
+        assert key not in seen and row["surface"] == "chat"
+        seen.add(key)
+        assert observations[key] == (row["current_run"], row["current_observation_sha256"])
+        for field in ("historical_ms", "current_ms"):
+            groups[row["model"], field].append(int(row[field]))
+    for (model, field), values in groups.items():
+        values.sort()
+        print(f"{model} Chat {field}, {len(values)} turns, median {median(values):g}, p95 {values[ceil(.95 * len(values)) - 1]}")
 
 
 def verify():
@@ -115,6 +134,7 @@ def verify():
         print(f"{' / '.join(group)} first text in ms, median {median(times):g}, p95 {times[ceil(.95 * len(times)) - 1]}")
     verify_retrieval()
     verify_components(components)
+    verify_public_chat(observations)
 
 
 if __name__ == "__main__":
