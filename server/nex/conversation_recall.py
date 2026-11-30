@@ -143,7 +143,8 @@ def selected_questions(store, count, bounds, history, anchor, exclude, *, before
         key = words(text)[:260]
         if not key or key == excluded_quote:
             continue
-        anchor_cursor = {"before": position[0], "turn": position[1], "since": start, "quoted": key}
+        anchor_cursor = {"before": position[0], "turn": position[1], "since": start, "quoted": key,
+                         "text": excerpt(text, 180)}
         found.append((excerpt(text, 300), identifier, anchor_cursor))
         if len(found) == min(16, count + 8):
             break

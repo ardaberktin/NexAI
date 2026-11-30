@@ -108,12 +108,13 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
                 return "{}"
             return json.dumps(recorded(json.loads(messages[1]["content"])))
         if prompt == SELECT_PAGE:
-            data = json.loads(messages[-1]["content"])
-            calls = plan({"question": data["latest_request"]}) if callable(plan) else plan
+            latest = messages[-1]["content"]
+            if len(messages) == 2:
+                latest = json.loads(latest)["latest_request"]
+            calls = plan({"question": latest}) if callable(plan) else plan
             tool = next(tool for tool in calls if tool["name"] == "past_questions")
-            origin = "before_previous_page" if tool.get("before") == "last_result" else "latest"
-            previous = "previous_answer" in data or any(message["role"] == "assistant" for message in messages)
-            return json.dumps({"count": tool.get("count", 1), "origin": origin if previous else "latest",
+            options = messages.response_format["json_schema"]["schema"]["properties"]["skip_through"]["enum"]
+            return json.dumps({"count": tool.get("count", 1), "skip_through": options[0] if tool.get("before") else None,
                                "topic": tool.get("query")})
         if prompt == SELECT_QUOTES:
             payload = json.loads(messages[1]["content"])

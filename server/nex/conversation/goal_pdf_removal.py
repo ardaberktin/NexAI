@@ -17,10 +17,10 @@ def removal_schema(goals):
     checklist = {"type": "object", "required": list(goals), "additionalProperties": False,
                  "properties": {label: {"type": "boolean"} for label in goals}}
     return {"anyOf": [
-        {"type": "object", "required": ["action", "reason"], "additionalProperties": False,
-         "properties": {"action": {"const": "keep_settings"}, "reason": {"type": "string"}}},
         {"type": "object", "required": ["action", "subject", "goals"], "additionalProperties": False,
          "properties": {"action": {"const": "disable_future_pdfs"}, "subject": {"type": "string"}, "goals": checklist}},
+        {"type": "object", "required": ["action", "reason"], "additionalProperties": False,
+         "properties": {"action": {"const": "keep_settings"}, "reason": {"type": "string"}}},
     ]}
 
 
@@ -50,12 +50,14 @@ async def decide_page(page, context, generate):
     if exchange:
         data = {"request": exchange[0]["content"], "goals": goals}
     else:
-        data = {"goals": goals, "latest_message": context["question"]}
+        data = {"goals": goals}
         if history := context.get("history"):
             data["history"] = history
     data["current_settings"] = {numbered_title(row): {"pdf_enabled": bool(row.get("pdf_instruction")),
                                                        "last_discussed": bool(row.get("last_discussed_goal"))}
                                 for row in page}
+    if not exchange:
+        data["latest_message"] = context["question"]
     schema = removal_schema(goals)
     tokens = 180 + sum(len(label.encode()) for label in goals)
     for _ in range(2):

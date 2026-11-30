@@ -12,7 +12,7 @@ from nex.conversation.plan import Plan
 from nex.conversation.question_quotes import question_page, select_quotes
 from nex.conversation.verify_tool_reply import verified_tool_reply
 from nex.conversation_recall import QuestionCandidates
-from nex.mcp.request_scope import review_scope
+from nex.mcp.request_scope import SCHEMA, review_scope
 from nex.mcp.scheduled_scope import required_sources
 from nex.mcp.tool import Tool
 from nex.privacy.planned import review_goal_scope
@@ -21,6 +21,19 @@ from test_mcp_connections import IMMEDIATE_SCOPE
 
 
 class ScopeTests(unittest.IsolatedAsyncioTestCase):
+    def test_decoder_cannot_schedule_or_require_a_provider_from_a_missing_quote(self):
+        combinations = set()
+        for shape in SCHEMA["anyOf"]:
+            fields = shape["properties"]
+            has_time = fields["time_expression"]["type"] == "string"
+            has_source = fields["lookup_words"]["type"] == "string"
+            if not has_time:
+                self.assertEqual(fields["applies_to"], {"const": "no_scheduled_invocation"})
+            if not has_source:
+                self.assertEqual(fields["lookup_source"], {"const": "none"})
+            combinations.add((has_time, has_source))
+        self.assertEqual(combinations, {(False, False), (False, True), (True, False), (True, True)})
+
     async def scope(self, question, fields, *reviews):
         model = AsyncMock(side_effect=[json.dumps(IMMEDIATE_SCOPE | fields), *reviews])
         tools = {"create": ("Fixture", Tool("create", "Create the requested item",
@@ -117,16 +130,16 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
             {"kind": "question", "text": "Quote my last question."},
             {"kind": "answer", "text": "A prior question", "recall_cursor": {"turn": "2"}}])
         calls = [{"name": "past_questions", "before": "last_result", "count": 1}]
-        for origin in ("before_previous_page", "latest"):
-            model = AsyncMock(return_value=json.dumps({"origin": origin, "count": 2}))
+        for anchor in ("A prior question", None):
+            model = AsyncMock(return_value=json.dumps({"skip_through": anchor, "count": 2, "topic": None}))
             tool, = await question_page(turn, calls, model)
             self.assertEqual(tool["count"], 2)
-            self.assertEqual(tool.get("before"), "last_result" if origin == "before_previous_page" else None)
+            self.assertEqual(tool.get("before"), "last_result" if anchor else None)
             messages = model.await_args.args[0]
             self.assertEqual([m["role"] for m in messages], ["system", "user", "assistant", "user"])
             self.assertEqual(messages[1]["content"], turn.history[0]["text"])
             self.assertEqual(messages[2]["content"], turn.history[1]["text"])
-            self.assertEqual(json.loads(messages[-1]["content"]), {"latest_request": turn.text})
+            self.assertEqual(messages[-1]["content"], turn.text)
 
     async def test_deadline_is_resolved_independently_in_the_devices_zone(self):
         turn = SimpleNamespace(text="Yarın saat üçte bana hatırlat.", zone="Europe/Istanbul")

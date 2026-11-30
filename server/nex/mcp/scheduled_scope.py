@@ -2,7 +2,7 @@
 
 from ..goal_writing import ask, json_object
 from .lookup_requirement import lookup_message, resolve_lookup
-from .request_scope import SCHEMA, SCOPE, SOURCES, quoted
+from .request_scope import LOOKUP_SOURCES, SCHEMA, SCOPE, SOURCES, quoted
 
 PUBLIC_LOOKUP = """The saved task needs private information and will also change an external account.
 Does it separately request information from a public website? Copy the words authorizing that public
@@ -20,7 +20,7 @@ def required_sources(generate, goal, selected, connected=None):
         data["registered_read_services"] = services
     scope = json_object(ask(generate, SCOPE, data, 140, schema=SCHEMA))
     category = scope.get("lookup_source")
-    if not isinstance(category, str) or category not in SCHEMA["properties"]["lookup_source"]["enum"]:
+    if category not in (*LOOKUP_SOURCES, "none"):
         return None
     if ((category == "connected_service" and not services)
             or (category in SOURCES and scope.get("lookup_words") is None)):
