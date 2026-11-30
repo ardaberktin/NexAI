@@ -48,12 +48,19 @@ public enum WhisperTranscriber {
             guard buffer.frameLength > 0, let channels = buffer.floatChannelData,
                   let stream = SherpaOnnxCreateOfflineStream(recognizer) else { return nil }
             defer { SherpaOnnxDestroyOfflineStream(stream) }
-            let count = Int(buffer.frameLength)
+            var count = Int(buffer.frameLength)
             if format.channelCount > 1 {
                 for index in 0..<count {
                     var sum: Float = 0
                     for channel in 0..<Int(format.channelCount) { sum += channels[channel][index] }
                     channels[0][index] = sum / Float(format.channelCount)
+                }
+            }
+            if file.framePosition < file.length {
+                let end = pauseBoundary(in: channels[0], count: count, sampleRate: format.sampleRate)
+                if end < count {
+                    file.framePosition -= AVAudioFramePosition(count - end)
+                    count = end
                 }
             }
             SherpaOnnxAcceptWaveformOffline(stream, Int32(format.sampleRate.rounded()), channels[0], Int32(count))
@@ -66,5 +73,23 @@ public enum WhisperTranscriber {
             }
         }
         return phrases.isEmpty ? nil : phrases.joined(separator: " ")
+    }
+
+    /// Use the last 120 ms pause near a window boundary and read its remaining samples in the next window.
+    private static func pauseBoundary(in samples: UnsafePointer<Float>, count: Int, sampleRate: Double) -> Int {
+        let block = max(1, Int(sampleRate * 0.02))
+        let earliest = max(block, count - Int(sampleRate * 5))
+        var quietBlocks = 0
+        for end in stride(from: count, through: earliest, by: -block) {
+            var energy: Float = 0
+            for index in (end - block)..<end { energy += samples[index] * samples[index] }
+            if energy < Float(block) * 0.0001 {
+                quietBlocks += 1
+                if quietBlocks == 6 { return end + 2 * block }
+            } else {
+                quietBlocks = 0
+            }
+        }
+        return count
     }
 }
