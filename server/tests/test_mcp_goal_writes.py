@@ -43,6 +43,8 @@ class MCPGoalWriteTests(MCPFixture):
         if "proposed_update" in data:
             claim = self.claims.pop(0) if self.claims else "completed"
             return json.dumps({"claim": claim})
+        if "sentences" in data:
+            return '{"sentence":null}'
         if "evidence" in data:
             self.latest_evidence = data["evidence"]
             if self.interrupt:
