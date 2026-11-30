@@ -419,6 +419,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         elif clarification_tool == "connected_public_source":
             data["missing_detail"] = "The public source needs a permitted address or explicit public search terms."
             instructions += "\nAsk for the public page's HTTPS address or an explicit public search. The external change is waiting."
+        elif clarification_tool == "recurring_task":
+            data["missing_detail"] = "The requested recurrence is known. The task to perform each time is unclear. No goal was saved."
     if turn.recalled_chat is not None and not watch_with_search:
         instructions += "\n" + WRITE_RECALL
         question, recalled = data.pop("question"), data.pop("recalled_chat")

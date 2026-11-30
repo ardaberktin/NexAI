@@ -1,12 +1,12 @@
 import json
 import unittest
-from datetime import datetime, time
+from datetime import UTC, datetime, time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from nex.conversation.goal_authorization import requested_future_action
 from nex.conversation.goal_edit_fields import edit_schema
-from nex.conversation.plan import requested_schedule, validated
+from nex.conversation.plan import Turn, requested_schedule, select_schedule, validated
 from nex.conversation.planning_schema import plan_schema
 from nex.conversation.schedule_pattern import (
     Pattern,
@@ -37,6 +37,35 @@ class GoalSchedulePatternTests(unittest.IsolatedAsyncioTestCase):
                                   ({"pattern": "interval", "weekdays": "Friday"}, ("model_unavailable", False))):
             _, plan = await requested_schedule(self.context, AsyncMock(return_value=json.dumps(payload)))
             self.assertEqual((plan.error, plan.clarify, plan.tools), (*expected, ()))
+
+    async def test_accepted_recurring_schedule_preserves_the_owners_task_and_source(self):
+        previous = "Every other Wednesday, compare the two calibration readings in my local notebook."
+        latest = "Wednesday at nine each week works for me."
+        turn = Turn("test", "mac", latest, "en", "UTC", datetime.now(UTC), history=(
+            {"kind": "question", "text": previous}, {"kind": "answer", "text": "Would a weekly check work?", "private": True},
+        ))
+        cadence = {"pattern": "interval", "count": 1, "unit": "week", "weekdays": ["Wednesday"],
+                   "clock": "09:00", "first_start": "clock"}
+        first = Pattern("interval", 10080, ("Wednesday",), time(9), "clock").next_clock_occurrence(turn)
+        tool = {"name": "goal", "frequency": 10080, "start": first.isoformat(timespec="minutes")}
+        task = "Compare the two calibration readings in my local notebook."
+        def with_query(query):
+            return json.dumps({"tools": [tool | {"query": query}]})
+
+        for proposal, verdict in ((with_query(task), "YES"), ('{"tools":[]}', None)):
+            answers = [json.dumps(cadence), with_query(latest), "NO", proposal]
+            if verdict:
+                answers.append(verdict)
+            generate = AsyncMock(side_effect=answers)
+            plan = await select_schedule(turn, generate, turn.prompt(), goal_type="recurring")
+            review = json.loads(generate.await_args_list[2].args[0][-1]["content"])
+            self.assertEqual((review["proposed_task"], review["latest_request"]), (latest, latest))
+            self.assertIn({"role": "user", "content": previous}, review["conversation"])
+            if verdict:
+                self.assertEqual(plan.tools, (tool | {"query": task},))
+            else:
+                self.assertTrue(plan.clarify and plan.private)
+                self.assertEqual((plan.tools, plan.clarification_tool), ((), "recurring_task"))
 
     async def test_cadence_without_a_clock_does_not_invent_a_first_time(self):
         payload = {"pattern": "interval", "count": 1, "unit": "hour", "weekdays": [], "clock": None, "first_start": "clock"}

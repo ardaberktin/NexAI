@@ -22,22 +22,29 @@ CASES = (
     ("turkish-evening-edit", "goals-pause", "Orchid report hatırlatmasının saatini aynı gün akşam yediye kaydır."),
     ("no-reminder", "jobs-now", "Find the Northstar vacancy in my inbox. Please skip setting a reminder."),
     ("conditional-empty", "jobs-empty", "Look for a lifeguard vacancy in my email. Only if you find one, remind me to apply tomorrow at 9."),
+    ("recurring-accepted", "goals-unsupported",
+     "Every other Thursday at eight in the morning, remind me to compare the AMBER-42 calibration cards.",
+     "Then do it every Thursday at eight in the morning."),
+    ("recurring-new-task", "goals-unsupported",
+     "İki haftada bir pazartesi sabah saat onda TONER-9 kartuşlarını saymamı hatırlat.",
+     "Bunun yerine her pazartesi sabah saat onda NEM-12 nem sensörlerini kontrol etmemi hatırlat."),
 )
 
 
 async def run(args):
     with args.output.open("x") as out:
-        for label, fixture, prompt in CASES:
+        for label, fixture, *prompts in CASES:
             if args.case and label not in args.case:
                 continue
             with TemporaryDirectory() as directory:
                 rig = Rig(Path(directory), args.socket, fixture)
                 try:
                     seed(rig, fixture)
-                    row = {"case": label, "surface": "chat", "turn": "1", "prompt": prompt}
                     with rig.sources.installed():
-                        result = await rig.measure_full(row)
-                    record(out, row, prompt=prompt, **result)
+                        for index, prompt in enumerate(prompts, 1):
+                            row = {"case": label, "surface": "chat", "turn": str(index), "prompt": prompt}
+                            result = await rig.measure_full(row)
+                            record(out, row, prompt=prompt, **result)
                 finally:
                     await rig.dialogue.close()
 

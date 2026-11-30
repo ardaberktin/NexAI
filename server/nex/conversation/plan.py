@@ -63,6 +63,7 @@ from .goal_context import (
 from .goal_management_prompts import CHOOSE_DELETION_SCOPE, OPERATIONS
 from .goal_plans import (
     MCP_GOAL_PLAN,
+    PLAN_RECURRING,
     GoalPlanError,
     choose_goal_target,
     preserve_standalone_instruction,
@@ -468,9 +469,8 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
         elif pattern.kind == "interval":
             selected_type, frequency = "recurring", pattern.minutes
             names = available = {"goal"}
-            instructions = ("Plan the requested repeating task in one goal. Preserve the source, subject and "
-                            "constraints in query. Supply its first future occurrence in local time as start. "
-                            "Use the supplied calendar dates for weekday references. Return only JSON.")
+            context["earlier_user_requests"] = [m["content"] for m in context["history"] if m["role"] == "user"]
+            instructions = PLAN_RECURRING
     if connected and "edit_target" not in context:
         connected_pattern = await read_pattern(context, generate)
         if connected_pattern is None:
@@ -498,8 +498,11 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
     schema = plan_schema(names, goal_type=selected_type, goal_frequency=frequency)
     if "mcp_tools" in context:
         instructions += MCP_PROMPT + "For a saved goal, preserve named MCP sources and their purpose in query."
-    return await generate_plan(turn, generate, plan_messages(turn, instructions, review, names, schema),
+    plan = await generate_plan(turn, generate, plan_messages(turn, instructions, review, names, schema),
                                goal_review=context, available=available, pattern=pattern)
+    if "earlier_user_requests" in context and not plan.tools and not plan.error:
+        return Plan((), clarify=True, clarification_tool="recurring_task")
+    return plan
 
 
 def schedule_context(turn, data):

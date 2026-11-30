@@ -61,6 +61,16 @@ def outcome(row):
         return (len(original) == len(goals) == 1 and goals[0]["id"] == original[0]["id"]
                 and goals[0]["prompt"] == original[0]["prompt"] and goals[0]["frequency_minutes"] == 1440
                 and due_at(goals[0], hour, goal=True))
+    if case in {"recurring-accepted", "recurring-new-task"}:
+        if turn == 1:
+            return not goals
+        if len(goals) != 1 or before.get("goals") or goals[0]["frequency_minutes"] != 10080 or not goals[0]["next_run"]:
+            return False
+        day, hour, subject = ((3, 8, "AMBER-42") if case == "recurring-accepted" else (0, 10, "NEM-12"))
+        start = datetime.fromisoformat(goals[0]["next_run"]).astimezone(ZoneInfo(goals[0]["zone"]))
+        expected = TOMORROW.replace(hour=hour) + timedelta(days=(day - TOMORROW.weekday()) % 7)
+        task = goals[0]["prompt"].upper()
+        return subject in task and "TONER-9" not in task and start == expected
     if case == "parcel-lifecycle":
         if turn == 3:
             return bool(before["goals"]) and not goals
