@@ -101,9 +101,24 @@ class PendingActions:
             row = db.execute("SELECT * FROM pending_actions WHERE id=?", (action_id,)).fetchone()
         return _row_dict(row) if row else None
 
-    def decide(self, action_id, decision):
+    def review_processing(self, action_id, generate):
+        action = self.get(action_id)
+        if not action or action["status"] not in {"pending", "approved_once", "approved_goal"} or action["receipt"]:
+            return
+        try:
+            *_, review = call_profile(self.store, action["tool_alias"], scheduled=action["source_type"] == "goal")
+        except MCPError:
+            # Dispatch records revoked permissions and missing tools using the existing approval receipt.
+            return
+        if review:
+            # Older approval cards may predate the check. An unavailable model leaves the decision retryable.
+            review.record(self.store, generate(review.messages(), 32) if generate else None)
+
+    def decide(self, action_id, decision, *, generate=None):
         if decision not in {"approve_once", "approve_goal", "deny"}:
             raise ValueError("Choose approve_once, approve_goal, or deny.")
+        if decision != "deny":
+            self.review_processing(action_id, generate)
         stamp = _stamp()
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -148,7 +163,7 @@ class PendingActions:
         scheduled = action["source_type"] == "goal"
         call = {"name": action["tool_alias"], "arguments": action["arguments"]}
         try:
-            _, tool, access = call_profile(self.store, action["tool_alias"], scheduled=scheduled)
+            _, tool, access, _ = call_profile(self.store, action["tool_alias"], scheduled=scheduled)
             operation = Access.WRITE if action["operation"] == "write" else Access.READ
             if operation == Access.WRITE and not access.allows_write:
                 raise MCPError("Write access is currently disabled for this tool.")

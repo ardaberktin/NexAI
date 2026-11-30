@@ -49,15 +49,29 @@ def origin(parts):
     return parts.scheme, parts.hostname, parts.port or (443 if parts.scheme == "https" else 80)
 
 
+def allowed_loopback(root, url, *, local_inference=False):
+    if urlsplit(url).hostname not in {"127.0.0.1", "::1"}:
+        return False
+    try:
+        endpoints = json.loads((root / "mcp-loopback.json").read_text())
+    except (OSError, ValueError):
+        return False
+    if not isinstance(endpoints, list):
+        return False
+    for entry in endpoints:
+        if not local_inference and entry == url:
+            return True
+        if (isinstance(entry, dict) and entry.get("url") == url
+                and (not local_inference or entry.get("local_inference") is True)):
+            return True
+    return False
+
+
 def targets(root, url, parts):
     _, host, port = origin(parts)
     # Operators can share a loopback bridge with an individual account. The app cannot write this file.
     if host in {"127.0.0.1", "::1"}:
-        try:
-            allowed = json.loads((root / "mcp-loopback.json").read_text())
-        except (OSError, ValueError):
-            allowed = []
-        if isinstance(allowed, list) and url in allowed:
+        if allowed_loopback(root, url):
             return [host]
         raise MCPError("Ask your Nex host operator to make this local MCP endpoint available to your account.")
     try:

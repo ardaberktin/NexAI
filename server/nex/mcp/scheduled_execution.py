@@ -15,14 +15,18 @@ from .tool import is_alias
 
 def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, local_time, taint=None):
     alias = call["name"]
-    server, tool, access = call_profile(store, alias, scheduled=True)
-    approval = None
+    server, tool, access, review = call_profile(store, alias, scheduled=True)
+    receipts = {}
     if not tool.read_only:
         if write_run is None:
             raise MCPError("A saved run is required for this MCP write.")
         receipts = write_run.receipts()
         if (saved := receipts.get(alias)) is not None:
             return saved
+    if review:
+        review.record(store, generate(review.messages(), 32) if generate else None)
+    approval = None
+    if not tool.read_only:
         if account_write_already_attempted(alias, receipts):
             return {"status": "skipped", "tool": tool.name, "server": server,
                     "detail": "This connected account already had a write attempt for this goal run."}

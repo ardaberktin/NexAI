@@ -19,7 +19,10 @@ from .tools import Evidence, bounded
 
 async def connected_evidence(store, turn, call, generate, previous, evidence, *, taint=None):
     try:
-        server, tool, access = await asyncio.to_thread(call_profile, store, call["name"])
+        server, tool, access, review = await asyncio.to_thread(call_profile, store, call["name"])
+        if review:
+            decision = await generate(review.messages(), 32)
+            await asyncio.to_thread(review.record, store, decision)
         approval = None
         if not tool.read_only:
             if account_write_already_attempted(call["name"], previous):

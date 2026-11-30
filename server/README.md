@@ -157,7 +157,12 @@ To let a goal make changes, grant write access to the relevant tool, then turn o
 for that tool. Describe the change in the goal. Nex records attempted scheduled writes in the goal’s
 activity and keeps a receipt so it can avoid replaying the same run after an interruption.
 
-Nex runs its model through a local socket and advertises no MCP sampling capability. An external tool controls how it processes its requests. Configure tools that perform inference on an operator-controlled host with staged weights and outbound access disabled, using the local bridge described below. External data services such as mail or weather receive just their authorized tool requests.
+Nex runs its model through a local socket and advertises no MCP sampling capability. Before using a custom
+MCP tool, the local model reviews its declared operation and input schema. Nex permits a specific data
+lookup or service action, caches the decision for that account and definition, and checks the live catalog
+again at dispatch. A tool offering model processing, an unrestricted proxy, or an unclear operation needs
+an operator-isolated local endpoint. This also applies to scheduled use and saved approval cards.
+External providers control their own implementations. Use a trusted provider for permitted data operations.
 
 The Nex server makes requests to the configured endpoint. Direct connections support public HTTPS and
 operator-configured loopback endpoints. For an MCP server that runs as a local command over stdio, run a
@@ -167,6 +172,12 @@ private archive directory. Its contents are a JSON array of URLs, for example
 `["http://127.0.0.1:8123/mcp"]`. Add that same URL in Settings. The owner archive lives at the data root.
 Member archives live under `users/<account-id>/`. Use provider-issued credentials or an authenticated bridge
 for services that require OAuth sign-in.
+
+For an MCP tool that performs inference, stage its weights on a host you control and disable the
+tool process's outbound network access. Register its bridge in the same file using an explicit local
+inference entry, for example `[{"url":"http://127.0.0.1:8123/mcp","local_inference":true}]`.
+This setting applies only to that exact loopback endpoint and account. The original URL-string format
+continues to support ordinary tools. Per-tool read, write, and scheduled permissions apply to both formats.
 
 ## Maintain and verify
 
