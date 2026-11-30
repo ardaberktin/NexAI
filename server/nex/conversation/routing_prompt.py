@@ -205,7 +205,10 @@ async def saved_action(turn, generate, data):
 
 
 async def route_turn(turn, generate, data, *, allow_recall=False):
-    if turn.goal_titles and (goal := await saved_action(turn, generate, data)):
+    # A directory entry alone does not establish what the user wants to read. Let the full source
+    # menu distinguish a fresh lookup from a goal inspection when there is no previous goal receipt.
+    if (turn.goal_titles and (goal := await saved_action(turn, generate, data))
+            and (goal.label != "inspect" or data.get("goal_references"))):
         return goal
     request = {key: data[key] for key in ("local_time", "local_time_display", "local_time_zone", "language")}
     request.update(history=data["history"][-4:], latest_message=data["question"])

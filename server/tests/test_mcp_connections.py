@@ -22,6 +22,8 @@ from test_hosted_accounts import HostedAccountFixture, public_key
 
 ROOT = "/v2/workspace/mcp"
 NOW = datetime(2026, 11, 25, 17, tzinfo=UTC)
+IMMEDIATE_SCOPE = {"time_expression": None, "applies_to": "no_scheduled_invocation", "lookup_words": None,
+                   "lookup_source": "none"}
 SECRET = "fixture-mcp-token"
 READ = {"name": "inventory", "description": "Read available stock for a warehouse",
         "inputSchema": {"type": "object", "properties": {"warehouse": {"type": "string"}}, "required": ["warehouse"]},

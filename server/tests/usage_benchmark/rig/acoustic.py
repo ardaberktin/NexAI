@@ -29,6 +29,26 @@ def render(folder):
                         "--data-format=LEI16@16000", "-o", str(folder / (name + ".wav")), row["prompt"]], check=True)
 
 
+def render_local(folder, assets):
+    """Write short, reproducible-input WAVs with the same English and Turkish voices used by Live."""
+    import numpy as np
+
+    from nex.live.speech import INPUT_RATE, OUTPUT_RATE, Speech
+
+    folder.mkdir(parents=True, exist_ok=True)
+    speech = Speech(assets / "live")
+    for row in prompts():
+        name = row["case"] + "-" + row["turn"]
+        language = "tr" if name == "dialogue-language-1" else "en"
+        pcm = b"".join(speech.speak(row["prompt"], language))
+        samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32)
+        positions = np.arange(0, len(samples) - 1, OUTPUT_RATE / INPUT_RATE)
+        resampled = np.interp(positions, np.arange(len(samples)), samples)
+        with wave.open(str(folder / (name + ".wav")), "wb") as output:
+            output.setparams((1, 2, INPUT_RATE, 0, "NONE", "not compressed"))
+            output.writeframes(np.clip(np.rint(resampled), -32768, 32767).astype("<i2").tobytes())
+
+
 def tokens(s):
     return re.findall(r"[^\W_]+", s.casefold())
 
@@ -69,13 +89,17 @@ async def recognize(folder, assets, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("render", "recognize"))
+    parser.add_argument("operation", choices=("render", "render-local", "recognize"))
     parser.add_argument("folder", type=Path)
     parser.add_argument("--assets", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.operation == "render":
         render(args.folder)
+    elif args.operation == "render-local":
+        if not args.assets:
+            parser.error("Local synthesis needs staged Live speech assets")
+        render_local(args.folder, args.assets)
     else:
         if not args.assets or not args.output:
             parser.error("Recognition needs installed speech assets and a new evidence path")

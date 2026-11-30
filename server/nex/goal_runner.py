@@ -8,6 +8,7 @@ from .accounts.agenda import agenda_evidence
 from .accounts.http import AccountError
 from .accounts.intent import AccountIntent, mail_variants, search_topic, validate_scope
 from .accounts.read import prepare_account
+from .accounts.task_fields import bind_scheduled_fields
 from .active_memory import ActiveMemory
 from .browser_tool import inspect_page
 from .conversation.calendar_scope import (
@@ -251,6 +252,11 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     tools = write_run.plan() if write_run is not None else None
     if tools is None:
         tools = plan_for(generate, data, available)
+        if tools:
+            try:
+                tools = bind_scheduled_fields(tools, data, generate)
+            except ValueError:
+                return PromptResult(error=MODEL_ERROR)
     changes = {alias for alias, (_, tool) in available.items() if not tool.read_only}
     if write_run is not None and any(tool["name"] in changes for tool in tools or ()):
         tools = write_run.prepare(sorted(tools, key=lambda tool: tool["name"] in changes))

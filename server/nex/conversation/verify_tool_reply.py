@@ -1,7 +1,7 @@
 """Check model-extracted action claims against the current turn's tool outcomes."""
 
 from ..goal_schedule import FREQUENCIES
-from ..goal_writing import json_object, model_messages
+from ..goal_writing import json_object, model_messages, yes_no
 from ..store import excerpt
 
 VERIFY_TOOL_REPLY = """Extract what the draft actually claims. Return JSON with these fields.
@@ -58,8 +58,20 @@ async def verified_tool_reply(question, draft, tools, local_time, generate):
                                       and isinstance(v, str)} for row in gmail.get("messages", [])[:6]]
     raw = await generate(model_messages(VERIFY_TOOL_REPLY, data, schema=CLAIMS_SCHEMA), 100)
     claims = json_object(raw if isinstance(raw, str) else "")
-    if claims.keys() != CLAIMS_SCHEMA["properties"].keys() or not mail_claim_matches(claims["mail_search"], tools.get("gmail")):
+    if claims.keys() != CLAIMS_SCHEMA["properties"].keys():
         return False
+    if not mail_claim_matches(claims["mail_search"], gmail):
+        if claims["mail_search"] != "none" or not data.get("returned_messages"):
+            return False
+        # A direct summary may never mention searching. Verify the actual excerpt and attribution
+        # independently before accepting it as a completed read.
+        instructions = ("Does this answer accurately communicate specific information from the returned email "
+                        "in response to the request? Check the actual email content and attribution. Quoted "
+                        "dialogue is part of the message. Answer NO for a denial, unsupported claim, an offer "
+                        "to search, or an answer that omits the result. Answer only YES or NO.")
+        evidence = {key: data[key] for key in ("question", "draft", "returned_messages")}
+        if yes_no(await generate(model_messages(instructions, evidence), 8)) is not True:
+            return False
     saved = "schedule_text" in goal
     return (claims["saved_watch"] is saved
             and claims["cadence"] == goal.get("frequency_minutes")

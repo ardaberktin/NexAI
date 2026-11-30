@@ -66,6 +66,11 @@ def tool_object(name, scheduled, goal_type, goal_frequency, goal_start_mode, sou
             del properties["source_lines"]
     if name == "goal" and goal_type:
         properties["start"] = {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"}
+    if name == "goal" and goal_type == "once":
+        properties.pop("frequency", None)
+        properties.pop("check_in", None)
+        properties.pop("target", None)
+        required.extend(("query", "start", "timing"))
     if name == "goal" and goal_type == "recurring":
         properties.pop("timing", None)
         properties.pop("check_in", None)

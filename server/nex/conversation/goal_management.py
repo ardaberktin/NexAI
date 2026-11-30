@@ -23,6 +23,7 @@ from .goal_lookup import (
     pdf_clarification_targets,
     pdf_target_schema,
     saved_goals,
+    shared_title_candidates,
     shortlist,
 )
 from .goal_management_prompts import (
@@ -166,6 +167,10 @@ async def manage_goal(store, turn, generate, operation=None, *, format_only=Fals
                 context["suggested_targets"] = [row["target"] for row in matches]
             matches = descriptions
         if not matches:
+            if operation == "delete" and 1 < len(descriptions) <= PAGE_SIZE and not offered:
+                shared = await shared_title_candidates(descriptions, context, direct_generation(generate))
+                if shared:
+                    return clarify_target(shared, goals)
             return outcome("clarification_needed" if format_only else "no_matching_goal")
         if len(matches) > PAGE_SIZE:
             if format_only:

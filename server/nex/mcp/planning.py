@@ -3,6 +3,7 @@
 import json
 
 from ..goal_writing import ask, json_object, model_messages
+from .request_scope import review_scope
 from .tool import PROMPT, catalog_menu
 
 MENU_BYTES = 4_000
@@ -118,7 +119,11 @@ async def choose_connected(generate, catalog, question, history):
                 workflows.add(workflow)
             language = outcome.get("language")
     workflow = next(iter(workflows)) if len(workflows) == 1 else "other"
-    return choices, workflow, language, frozenset(prerequisites)
+    prerequisites = frozenset(prerequisites)
+    if workflow in {"general", "mixed", "clarify", "schedule", "recurring"} and any(
+            not tool.read_only for _, tool in choices.values()):
+        workflow, prerequisites = await review_scope(generate, question, history, choices, workflow, prerequisites)
+    return choices, workflow, language, prerequisites
 
 
 def shortlist_goal(generate, catalog, goal):

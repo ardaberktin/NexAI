@@ -25,6 +25,16 @@ If the managed model cannot start, Nex reports a model failure while the archive
 
 The voice service shares the archive’s account registry and certificate on TCP 8767. It uses Nemotron with Sherpa-ONNX for streaming recognition, Silero and Smart Turn for turn detection, Kokoro for English speech, and EMA for Turkish speech. The model supervisor serves language requests on a private Unix socket. The archive still needs FFmpeg and Whisper for background transcription.
 
+Live can ask the local Whisper decoder to check a possible service-name transcription. This uses the
+same captured audio and accepts a second transcript only when its context agrees and it contains the
+service name. To enable the check, place the CPU `whisper-cli` at
+`$NEX_DATA/assets/whisper-cpp-1.9.5-fast/bin/whisper-cli` and `ggml-small-q5_1.bin` at
+`$NEX_DATA/assets/whisper-cpp-1.9.5/models/ggml-small-q5_1.bin`. Set `NEX_WHISPER_ASSETS` in
+the Live service environment if these directories are staged under a different root. A missing model
+or a decoder timeout leaves the streaming service-name transcript available.
+The model's SHA-256 is `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb`.
+[whisper.cpp v1.9.5](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.5) · [Pinned model file](https://huggingface.co/ggerganov/whisper.cpp/blob/0b364b566045a405be7225ee1e415a073e04da77/ggml-small-q5_1.bin)
+
 For private semantic memory in Live, stage the weights once using the [archive setup](../README.md#enable-multilingual-private-memory). Install the same memory requirements in the separate Live environment, then restart both services. The staging script provides uv for that environment.
 
 ```bash

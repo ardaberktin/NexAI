@@ -27,7 +27,7 @@ from nex.mcp.permissions import Access, CallApproval
 from nex.privacy.public import answer
 from nex.store import Store
 from test_hosted_accounts import PASSWORD, HostedAccountFixture
-from test_mcp_connections import NOW
+from test_mcp_connections import IMMEDIATE_SCOPE, NOW
 
 
 def write_grant(vault, provider, settings):
@@ -126,6 +126,8 @@ class AccountWriteEntryPoints(HostedAccountFixture):
         data = json.loads(messages[1]["content"])
         if "draft_to_classify" in data:
             return "NO"
+        if data.keys() == {"request", "history"}:
+            return json.dumps(IMMEDIATE_SCOPE)
         if candidates := data.get("mcp_candidates"):
             self.questions.append(data["latest_message"])
             names = {ACTIONS[call["name"]].tool.name for call in self.proposals}
