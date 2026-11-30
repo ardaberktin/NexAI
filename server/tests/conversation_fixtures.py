@@ -27,7 +27,7 @@ from nex.conversation.mail_watch_plan import (
     PLAN_MAIL_CHECK_AND_WATCH,
     PLAN_MAIL_WATCH,
 )
-from nex.conversation.public_dialogue import CHOOSE_REVISION, PUBLIC
+from nex.conversation.public_dialogue import CHOOSE_REVISION, FOLLOW_UP, PUBLIC
 from nex.conversation.question_quotes import SELECT_PAGE, SELECT_QUOTES
 from nex.conversation.reply import (
     VERIFY_GOAL,
@@ -164,7 +164,8 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
                 payload["plan_feedback"] = messages[-1]["content"]
             calls = plan(payload) if callable(plan) else plan
             return tools(*calls)
-        if prompt.startswith((WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WRITE, PUBLIC)):
+        if prompt in {PUBLIC, FOLLOW_UP} or prompt.startswith((
+                WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WRITE)):
             payload = json.loads(messages[1]["content"])
             current_tools = payload.get("tools", {})
             if compose:

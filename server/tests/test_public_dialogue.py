@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from nex.conversation.plan import Turn
-from nex.conversation.public_dialogue import CHOOSE_REVISION, PUBLIC, REWRITE
+from nex.conversation.public_dialogue import CHOOSE_REVISION, FOLLOW_UP, PUBLIC, REWRITE
 from nex.conversation.reply import compose
 from nex.conversation.word_order import (
     ANSWER,
@@ -39,6 +39,19 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
             context = json.loads(generate.await_args.args[0][1]["content"])
             self.assertEqual((context["question"], context["history"][0]["content"]),
                              (self.turn.text, self.turn.history[0]["text"]))
+
+    async def test_follow_up_can_compare_the_options_nex_just_suggested(self):
+        self.turn.history = ({"kind": "question", "text": "Where could we hold the club meeting?"},
+                             {"kind": "answer", "text": "The garden or the study room."})
+        self.turn.text = "Which one would be easier if it rains?"
+        self.turn.spoken = True
+        generate = AsyncMock(side_effect=['{"mode":"follow_up"}', "The study room would keep everyone dry."])
+        self.assertEqual(await compose(self.turn, {}, generate), "The study room would keep everyone dry.")
+        message = generate.await_args.args[0]
+        self.assertEqual(message[0]["content"], FOLLOW_UP)
+        context = json.loads(message[1]["content"])
+        self.assertEqual([item["content"] for item in context["history"]], [item["text"] for item in self.turn.history])
+        self.assertEqual((context["question"], context["spoken"]), (self.turn.text, True))
 
     async def test_public_reply_is_separate_from_private_preferences_and_clarifications(self):
         self.turn.history = ()
