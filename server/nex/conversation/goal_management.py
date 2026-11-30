@@ -8,6 +8,7 @@ from ..goals import Goals
 from ..model_context import direct_generation
 from ..workspace_features import FeatureDisabled
 from ..workspace_schema import WorkspaceConflict, WorkspaceMissing
+from .goal_completion import completed_subject
 from .goal_context import clarification_exchange, pdf_removal_history
 from .goal_edit import plan_edit
 from .goal_edit_receipt import changed_settings
@@ -177,7 +178,11 @@ async def manage_goal(store, turn, generate, operation=None, *, format_only=Fals
                 return clarify_target(matches, goals)
             return outcome("ambiguous_goal")
         if check_matches and len(matches) > 1:
-            return clarify_target(matches, goals)
+            subject = (await completed_subject(matches, turn.text, direct_generation(generate))
+                       if operation == "complete" else None)
+            if subject is None:
+                return clarify_target(matches, goals)
+            matches = [subject]
         pdf_candidates = descriptions if format_only and len(descriptions) <= PAGE_SIZE else matches
         return await decide_change(store, turn, direct_generation(generate), goals, context | {"goals": matches},
                                    named, pdf_candidates, exact_titles=exact_titles, resolved=resolved)

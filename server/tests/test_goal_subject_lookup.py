@@ -2,6 +2,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock
 
+from nex.conversation.goal_completion import completed_subject
 from nex.conversation.goal_edit_fields import edit_schema
 from nex.conversation.goal_lookup import PAGE_SIZE, clarified_target
 from nex.conversation.goal_management_prompts import RESOLVE_PDF_REMOVAL
@@ -9,6 +10,15 @@ from nex.conversation.goal_pdf_removal import decide_page, remove_pdf
 
 
 class GoalSubjectLookupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_reported_outcome_needs_an_exact_reference_to_only_one_title(self):
+        titles = [{"target": 2, "title": "Collect the library card"}, {"target": 5, "title": "Collect the transit pass"}]
+        question = "The transit pass arrived. Mark that goal done."
+        for target, words, expected in ((5, "transit pass", titles[1]), (2, "transit pass", None),
+                                        (5, "transit passport", None), (2, "the", None), (None, None, None)):
+            with self.subTest(target=target, words=words):
+                generate = AsyncMock(return_value=json.dumps({"target": target, "subject": words}))
+                self.assertEqual(await completed_subject(titles, question, generate), expected)
+
     async def test_clarification_separates_requested_and_protected_targets(self):
         candidates = [{"target": 3, "title": "Greenhouse humidity"}, {"target": 7, "title": "Greenhouse temperature"}]
         context = {"question": "Humidity, please. Leave temperature alone.",

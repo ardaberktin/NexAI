@@ -56,6 +56,7 @@ from .reply_instructions import (
     WRITE_PREFERENCES,
     WRITE_PYTHON,
     WRITE_RECALL,
+    WRITE_UNEXECUTED_PYTHON,
     WRITE_UNSAVED_GOAL,
     WRITE_WEATHER,
     WRITE_WEB,
@@ -431,7 +432,10 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions += ("\nThe web result records the initial lookup in unavailable and separate retry outcomes "
                          "in followup_failures. Explain why the original lookup could not supply the answer.")
     if "python" in evidence:
-        instructions += "\n" + WRITE_PYTHON
+        if evidence.keys() == {"python"} and current_tools["python"].get("status") in {"unavailable", "no_program"}:
+            instructions = WRITE_UNEXECUTED_PYTHON
+        else:
+            instructions += "\n" + WRITE_PYTHON
     if "skill" in evidence:
         instructions += ("\nReport the workspace skill's status and actual output. Use its returned value "
                          "to answer a calculation. Inputs describe the arguments; they are not configuration changes.")

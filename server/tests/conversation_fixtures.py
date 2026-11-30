@@ -34,6 +34,7 @@ from nex.conversation.reply import (
     WRITE_GOAL,
     WRITE_MAIL_WATCH,
 )
+from nex.conversation.reply_instructions import WRITE_UNEXECUTED_PYTHON
 from nex.conversation.routing_prompt import ROUTE_HEADER
 from nex.conversation.schedule_pattern import READ_PATTERN, REVIEW_READ_TIME
 from nex.conversation.verify_tool_reply import VERIFY_TOOL_REPLY
@@ -157,7 +158,7 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
                 payload["plan_feedback"] = messages[-1]["content"]
             calls = plan(payload) if callable(plan) else plan
             return tools(*calls)
-        if prompt.startswith((WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE)):
+        if prompt.startswith((WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WRITE)):
             payload = json.loads(messages[1]["content"])
             current_tools = payload["tools"]
             if compose:

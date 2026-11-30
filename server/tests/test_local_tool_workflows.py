@@ -17,10 +17,10 @@ from nex.conversation.local_agent import local_agent, native_response
 from nex.conversation.mail_planning import plan_mail
 from nex.conversation.mail_reminder import collect_mail_reminder
 from nex.conversation.one_time_reminder import plan_personal_reminder
-from nex.conversation.plan import Plan, validated
-from nex.conversation.reply import run
+from nex.conversation.plan import Plan, choose, validated
+from nex.conversation.reply import compose, run
 from nex.conversation.sync import make_turn
-from nex.conversation.tools import fetch
+from nex.conversation.tools import Evidence, fetch
 from nex.conversation.weather_planning import plan_weather
 from nex.conversation.web_planning import plan_web
 from nex.goals import Goals
@@ -124,6 +124,33 @@ class PrivateWorkflowTests(unittest.IsolatedAsyncioTestCase):
         plan = await plan_weather(self.turn, self.turn.prompt(), generate)
         self.assertEqual(plan.tools, ({"name": "weather", "period": "current", "query": "Victoria"},))
         self.assertEqual(generate.await_args.args[0][-1]["tool_call_id"], "first")
+
+    async def test_one_time_weather_location_survives_overlapping_capability_choices(self):
+        self.turn.text = "Use Victoria just for this forecast."
+        proposed_save = {"name": "weather_city", "operation": "set", "query": "Victoria"}
+        args = {"city": "Victoria", "authorization": self.turn.text}
+        for capabilities, proposals in ((["weather_city", "weather"], []),
+                                        (["weather_city", "save_memory"], [json.dumps({"tools": [proposed_save]})])):
+            with self.subTest(capabilities=capabilities):
+                generate = AsyncMock(side_effect=[
+                    json.dumps({"capabilities": capabilities, "language": "en"}), *proposals,
+                    json.dumps(call("remember_weather_city", args, "proposed")), '{"use":"use_once"}',
+                    json.dumps(call("current_conditions", {"city": "Victoria"}, "read")),
+                ])
+                plan = await choose(self.turn, generate)
+                self.assertEqual(plan.tools, ({"name": "weather", "period": "current", "query": "Victoria"},))
+                self.assertFalse(plan.private)
+
+    async def test_task_list_response_receives_the_due_time_on_each_matching_row(self):
+        self.turn.text = "Which tasks are due tomorrow?"
+        rows = [{"title": "Order clips", "due": "2030-08-10T12:00:00-07:00"},
+                {"title": "File proofs", "due": "2030-08-10T14:00:00-07:00"}]
+        generate = AsyncMock(return_value="Order clips and file proofs.")
+        answer = await compose(self.turn, {"ticktick": Evidence(rows)}, generate)
+        self.assertEqual(answer, "Order clips and file proofs.")
+        payload = json.loads(generate.await_args.args[0][-1]["content"])
+        self.assertEqual(payload["matching_tasks"], rows)
+        self.assertEqual(payload["question"], self.turn.text)
 
     async def test_receipts_link_native_calls_and_mail_cannot_change_the_authorized_goal(self):
         responses = [call("authorize_once", self.authorize, "auth"),

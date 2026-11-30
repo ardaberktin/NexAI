@@ -14,7 +14,7 @@ async def scoped_read(turn, names, data, generate):
         return await plan_mail(turn, data, generate)
     if names == {"web"}:
         return await plan_web(data, generate)
-    if names in ({"weather"}, {"weather_city"}):
+    if names and names <= {"weather", "weather_city"}:
         return await plan_weather(turn, data, generate)
     if names and names <= {"agenda", "calendar", "ticktick"}:
         return await plan_agenda(turn, data, generate)

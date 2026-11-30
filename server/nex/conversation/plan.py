@@ -332,6 +332,13 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
             fallback = PLANNING_TOOLS | turn.mcp_tools.keys()
             messages = plan_messages(turn, planning_instructions(fallback), data, fallback, plan_schema(fallback))
             plan = await generate_plan(turn, generate, messages)
+            names = {tool["name"] for tool in plan.tools}
+    if names == {"weather_city"}:
+        from .weather_planning import plan_weather
+
+        # A broader capability selection or a replan can also propose saving a
+        # location. Apply the same owner check as the dedicated weather workflow.
+        return await plan_weather(turn, data, generate)
     proposal = next((tool for tool in plan.tools if tool["name"] in {"agenda", "goal"}), None)
     if (proposal and (proposal["name"] == "goal" or not label)
             and "create_pdf" not in names and not turn.journal):
