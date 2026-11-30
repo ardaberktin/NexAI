@@ -4,6 +4,7 @@ import csv
 import gzip
 import hashlib
 import json
+from base64 import b64decode
 from collections import Counter, defaultdict
 from math import ceil
 from pathlib import Path
@@ -37,7 +38,7 @@ def load_evidence():
             record = json.loads(line)
             series = record.pop("series")
             if series in (*SPEECH, "read-aloud-voices", "bilingual OCR", "turkish-suffix-forms", "candidate-offline", "semantic-scan-scale",
-                          "targeted", "alternate wording", "MCP processing"):
+                          "targeted", "alternate wording", "MCP processing", "publisher formats", "MCP event framing"):
                 components[series].append(record)
             if series != "matrix":
                 continue
@@ -130,6 +131,19 @@ def verify_connector_calls(records):
               f"{restricted_calls} dispatches across six restricted definitions")
 
 
+def verify_protocol_fixtures(label, records, payload, result):
+    observed = defaultdict(dict)
+    for row in records:
+        digest = hashlib.sha256(payload(row)).hexdigest()
+        assert digest == row["sha256"] and row["exact"] == (row[result] == row["expected"])
+        if "warm_ms" in row:
+            assert len(row["warm_ms"]) == 9 and median(row["warm_ms"]) == row["median_warm_ms"]
+        observed[row["revision"]][digest] = row["exact"]
+    before, current = observed["9d98c04"], observed["8684a0e"]
+    assert len(records) == 10 and len(before) == 5 and before.keys() == current.keys()
+    print(f"{label}, {sum(before.values())}/5 exact at the branch point and {sum(current.values())}/5 on this branch")
+
+
 def verify_priority(evidence):
     measurements = {}
     matched = defaultdict(lambda: defaultdict(set))
@@ -168,6 +182,17 @@ def verify_priority(evidence):
         print(f"{model} priority comparison, {len(reference)} matched state and delivery observations per implementation")
 
 
+def verify_scorecard(model, matrix):
+    cards = table(f"{model}-scorecard.csv")
+    assert len(cards) == len(matrix)
+    for card, row in zip(cards, matrix):
+        assert turn(card) == turn(row)
+        for field in ("prompt", "harness_check", "model_check"):
+            assert card[field] == row[field], (model, turn(row), field)
+        assert card["harness"] == row[f"{model}_harness"] and card["model_result"] == row[f"{model}_model"]
+        assert card["evidence"] == row[f"{model}_run"] + " · " + row[f"{model}_observation"]
+
+
 def verify():
     matrix, cases = table("matrix.csv"), table("cases.csv")
     observations, components = load_evidence()
@@ -178,6 +203,7 @@ def verify():
     assert len(observations) == len(MODELS) * len(matrix)
     runs = table("runs.csv")
     for model in MODELS:
+        verify_scorecard(model, matrix)
         chosen = Counter()
         for row in matrix:
             evidence = observations[model, turn(row)]
@@ -202,6 +228,10 @@ def verify():
         print(f"{' / '.join(group)} first text in ms, median {median(times):g}, p95 {times[ceil(.95 * len(times)) - 1]}")
     verify_retrieval()
     verify_components(components)
+    verify_protocol_fixtures("publisher feeds", components["publisher formats"],
+                             lambda r: r["xml"].encode(r["encoding"]), "returned")
+    verify_protocol_fixtures("MCP event framing", components["MCP event framing"],
+                             lambda r: b64decode(r["wire"], validate=True), "observed")
     verify_connector_calls(components["MCP processing"])
     verify_public_chat(observations)
     verify_priority(components)
