@@ -2,6 +2,11 @@
 
 from ..goal_writing import json_object, model_messages, yes_no
 from ..model_context import direct_generation
+from .destination_reads import (
+    conflicting_destinations,
+    destination_message,
+    needs_destination_read,
+)
 from .lookup_requirement import (
     lookup_message,
     origin_kind,
@@ -104,10 +109,10 @@ async def review_scope(generate, request, history, choices, workflow, prerequisi
         # The initial route can mistake an event's start for the time to call Calendar, or return
         # a tool identifier as timing. Only a grounded independent decision releases that hold.
         workflow, prerequisites = "general", frozenset()
-    return await lookup_scope(direct, data, scope, readers, workflow, prerequisites, immediate)
+    return await lookup_scope(direct, data, scope, choices, readers, workflow, prerequisites, immediate)
 
 
-async def lookup_scope(direct, data, scope, readers, workflow, prerequisites, immediate):
+async def lookup_scope(direct, data, scope, choices, readers, workflow, prerequisites, immediate):
     request = data["request"]
     category = scope["lookup_source"]
     menu = list(readers.values())
@@ -133,24 +138,36 @@ async def lookup_scope(direct, data, scope, readers, workflow, prerequisites, im
         if not quoted(json_object(raw or "").get("words"), request):
             prerequisites = prerequisites - {"web"}
     if category == "connected_service":
-        if not quoted(scope["lookup_words"], request) or not readers:
+        source = await registered_reader(direct, request, scope["lookup_words"], readers)
+        if not source:
             return "clarify", frozenset()
-        if len(readers) == 1:
-            alias, = readers
-        else:
-            schema = {"type": "object", "properties": {"reader": {"enum": [*readers, None]}},
-                      "required": ["reader"], "additionalProperties": False}
-            task = "Choose the registered reader needed for the quoted lookup. Use null if the source is unclear."
-            menu = {"request": request, "lookup_words": scope["lookup_words"], "readers": readers}
-            raw = await direct(model_messages(task, menu, schema=schema), 70)
-            alias = json_object(raw or "").get("reader")
-            if not isinstance(alias, str) or alias not in readers:
-                return "clarify", frozenset()
-        return "mixed", prerequisites | {alias}
-    if source := SOURCES.get(category):
-        if quoted(scope["lookup_words"], request):
-            return "mixed", prerequisites | {source}
-        return "clarify", frozenset()
+    else:
+        source = SOURCES.get(category)
+    if source:
+        if not quoted(scope["lookup_words"], request):
+            return "clarify", frozenset()
+        for destination in conflicting_destinations(choices, prerequisites, source):
+            raw = await direct(destination_message(request, source, destination), 90)
+            needed = needs_destination_read(raw, request)
+            if needed is None:
+                return "clarify_source", frozenset()
+            if not needed:
+                prerequisites = prerequisites - {destination}
+        return "mixed", prerequisites | {source}
     if category == "unclear" and scope["lookup_words"]:
         return "clarify", frozenset()
     return workflow, prerequisites
+
+
+async def registered_reader(direct, request, words, readers):
+    if not quoted(words, request) or not readers:
+        return None
+    if len(readers) == 1:
+        return next(iter(readers))
+    schema = {"type": "object", "properties": {"reader": {"enum": [*readers, None]}},
+              "required": ["reader"], "additionalProperties": False}
+    task = "Choose the registered reader needed for the quoted lookup. Use null if the source is unclear."
+    menu = {"request": request, "lookup_words": words, "readers": readers}
+    raw = await direct(model_messages(task, menu, schema=schema), 70)
+    alias = json_object(raw or "").get("reader")
+    return alias if isinstance(alias, str) and alias in readers else None

@@ -1,6 +1,11 @@
 """Verify the sources a due goal needs before it can prepare an external write."""
 
 from ..goal_writing import ask, json_object
+from .destination_reads import (
+    conflicting_destinations,
+    destination_message,
+    needs_destination_read,
+)
 from .lookup_requirement import (
     lookup_message,
     origin_kind,
@@ -53,4 +58,11 @@ def required_sources(generate, goal, selected, connected=None):
         return None if category == "unclear" and scope.get("lookup_words") else selected
     if not quoted(scope.get("lookup_words"), goal):
         return None
+    for destination in conflicting_destinations(selected, selected, source):
+        raw = generate(destination_message(goal, source, destination), 90) if generate else None
+        needed = needs_destination_read(raw, goal)
+        if needed is None:
+            return None
+        if not needed:
+            selected = selected - {destination}
     return selected | {source}

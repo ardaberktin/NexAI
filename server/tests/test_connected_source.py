@@ -2,6 +2,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock, Mock
 
+from nex.accounts.write_tools import ACTIONS
 from nex.conversation.plan import Turn, choose
 from nex.conversation.reply import compose
 from nex.mcp.request_scope import review_scope
@@ -64,3 +65,18 @@ class ConnectedSourceTests(unittest.IsolatedAsyncioTestCase):
             model = AsyncMock(side_effect=[mail, json.dumps({"words": words})])
             self.assertEqual(await review_scope(model, request, [], self.choices, "mixed", {"web"}),
                              ("mixed", expected))
+
+    async def test_an_unsubstantiated_destination_read_cannot_block_or_expand_the_requested_lookup(self):
+        alias, entry = next((alias, entry) for alias, entry in ACTIONS.items() if entry.tool.name == "create_task")
+        choices = {alias: (entry.server, entry.tool)}
+        request = "Read the public notice, check my existing tasks and add the missing entry."
+        for role, words, expected in [("destination_only", None, {"web"}),
+                                      ("source_and_destination", "check my existing tasks", {"web", "ticktick"}),
+                                      ("source_and_destination", "a different task", None), ("unclear", None, None)]:
+            review = json.dumps({"role": role, "read_words": words})
+            model = AsyncMock(side_effect=[self.public, "PUBLIC", review])
+            result = await review_scope(model, request, [], choices, "mixed", {"ticktick"})
+            self.assertEqual(result, ("clarify_source", set()) if expected is None else ("mixed", expected))
+            worker = Mock(side_effect=[self.public, "PUBLIC", review])
+            self.assertEqual(required_sources(worker, request, {alias, "ticktick", "web"}, choices),
+                             None if expected is None else expected | {alias})
