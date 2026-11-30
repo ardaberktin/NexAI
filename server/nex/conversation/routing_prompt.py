@@ -226,6 +226,11 @@ async def route_turn(turn, generate, data, *, allow_recall=False):
         instructions = RECALLED_CHAT_ROUTE
         request["recalled_chat"] = data["recalled_chat"]
         schema = RECALLED_ROUTE_SCHEMA
+        if data["recalled_chat"].get("status") == "no_match":
+            instructions += ("\nThe chat history search found no matching exchange. Saved owner facts and preferences "
+                             "are available through memory. Select memory for a question about the owner's saved "
+                             "preferences, including how they like replies formatted. An exchange visible in history "
+                             "can still resolve a revision. Clarify if the material needed to answer is missing.")
     if goal and goal.label == "inspect":
         request["available_saved_goals"] = turn.goal_titles
         instructions += ("\nChoose inspect when the person asks what they have set up or when a listed task runs. "

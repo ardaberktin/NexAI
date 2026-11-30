@@ -93,6 +93,25 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await review_scope(model, "Send my message.", [], catalog, "clarify", frozenset()),
                          ("general", set()))
 
+    async def test_conflicting_connected_schedule_needs_grounded_authorization(self):
+        operation = Tool("relocate", "Relocate a stored item", {"properties": {"bin": {"type": "string"}}}, False)
+        catalog = {"relocate": ("Warehouse", operation)}
+        for request, decision, quote, expected in (
+            ("Move the samples to C2.", "immediate", "Move the samples", "general"),
+            ("When the truck arrives, move the samples.", "once_later", "When the truck arrives", "schedule"),
+            ("Her sevkiyatta numuneleri taşı.", "recurring", "Her sevkiyatta", "recurring"),
+            ("Prepare a draft of the instruction.", "clarify", "", "clarify"),
+            ("Wait until I confirm.", "immediate", "Move now", "clarify"),
+        ):
+            with self.subTest(request=request):
+                model = AsyncMock(side_effect=[json.dumps(IMMEDIATE_SCOPE), json.dumps({"when": decision, "words": quote})])
+                self.assertEqual(await review_scope(model, request, [], catalog, "schedule", frozenset()),
+                                 (expected, frozenset()))
+        request = "Read the incoming ticket and move its samples to C2."
+        scope = IMMEDIATE_SCOPE | {"lookup_words": "Read the incoming ticket", "lookup_source": "mailbox"}
+        model = AsyncMock(side_effect=[json.dumps(scope), json.dumps({"when": "immediate", "words": "move its samples"})])
+        self.assertEqual(await review_scope(model, request, [], catalog, "schedule", frozenset()), ("mixed", {"gmail"}))
+
     def test_task_uses_the_requested_name_and_excludes_an_unspecified_due_date(self):
         result = apply_fields({"title": "Add File receipts", "due": "2030-04-05T12:00:00Z"},
                               {"instruction_prefix": "Add", "title_words": "File receipts", "due_words": None},

@@ -69,7 +69,7 @@ from .schedule_pattern import unsupported_schedule
 from .skill_tool import call_skill
 from .tools import Evidence, bounded, fetch
 from .verify_tool_reply import verify_or_revise
-from .web_citations import merge_pages, review_web_reply, verified_web
+from .web_citations import followup_issue, merge_pages, review_web_reply, verified_web
 from .word_order import comparison_task
 
 
@@ -222,8 +222,8 @@ async def collect(store, turn, plan, generate, private, coordinates):
                 executed.add(sig)
                 result = await _run_tool(store, turn, step_plan, tool, generate, private, coordinates, writes, taint, evidence)
                 if tool["name"] == "web" and "web" in evidence:
-                    if not result.sources and isinstance(result.data, dict) and result.data.get("unavailable"):
-                        failed_searches.append({"query": tool.get("query", ""), "detail": bounded(result.data["unavailable"], 260)})
+                    if issue := followup_issue(evidence["web"], result):
+                        failed_searches.append({"query": tool.get("query", ""), "detail": issue})
                     evidence["web"] = merge_pages(evidence["web"], result)
                     continue
                 key = tool["name"] if tool["name"] not in evidence else f"{tool['name']}_step{step}"
@@ -283,7 +283,10 @@ async def compose_goal(turn, goal, generate, tokens, preferences):
         text = await generate(model_messages(instructions, data), tokens)
         if (isinstance(text, str) and text.strip()
                 and (not pdf_format or names_saved_title(text, goal["title"]))):
-            review = model_messages(verifier, {"draft": text, "goal": goal, "local_time": local_time})
+            review_data = {"draft": text, "goal": goal, "local_time": local_time}
+            if verifier == VERIFY_GOAL and "request" in data:
+                review_data["request"] = data["request"]
+            review = model_messages(verifier, review_data)
             if yes_no(await generate(review, 8)) is True:
                 return text.strip()
         if pdf_format:
@@ -306,6 +309,8 @@ async def compose_goal(turn, goal, generate, tokens, preferences):
 
 async def compose_unsaved_goal(turn, outcome, generate, tokens, preferences):
     data = {"question": excerpt(turn.text, 900), "language": turn.language, "outcome": outcome}
+    if outcome.get("status") in {"no_matching_goal", "no_saved_goals"}:
+        data["recent_exchange"] = turn.prompt()["history"][-4:]
     instructions, data = with_preferences(WRITE_UNSAVED_GOAL, data, preferences)
     for attempt in range(2):
         guidance = instructions if attempt == 0 else instructions + "\nRevise the draft to match the tool outcome."
@@ -422,6 +427,9 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         if any(isinstance(p, dict) and p.get("edition_date") for p in evidence["web"].data):
             instructions += ("\nSummarize the notice published in the requested edition. The device_date resolves "
                              "today and yesterday. Distinguish the notice's publication date from the event date.")
+    if isinstance(browser := current_tools.get("browser"), dict) and browser.get("action") == "links":
+        instructions += ("\nWhen the user asks to list links, give each matching link's text and exact destination URL "
+                         "from the browser result in the visible reply, including during a voice conversation.")
     if isinstance(web := current_tools.get("web"), dict) and web.get("followup_failures"):
         instructions += ("\nThe web result records the initial lookup in unavailable and separate retry outcomes "
                          "in followup_failures. Explain why the original lookup could not supply the answer.")

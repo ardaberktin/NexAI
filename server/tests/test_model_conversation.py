@@ -27,7 +27,7 @@ from nex.conversation.schedule_pattern import READ_PATTERN
 from nex.conversation.sync import make_turn
 from nex.conversation.tools import Evidence
 from nex.conversation.weather import hourly
-from nex.conversation.web_citations import cited_answer, merge_pages
+from nex.conversation.web_citations import cited_answer, followup_issue, merge_pages
 from nex.live.public_reply import public_reply
 from nex.privacy import public, requests
 from nex.privacy.planned import approved_reply
@@ -219,6 +219,8 @@ class ModelConversationTests(unittest.TestCase):
         second = {"number": 1, "title": "Schedule", "excerpt": "The door opens at 9."}
         combined = merge_pages(Evidence([first], ["welcome"]), Evidence([second], ["schedule"]))
         self.assertEqual(combined.data[1]["number"], 2)
+        self.assertIsNone(followup_issue(Evidence([first], ["welcome"]), Evidence([second], ["schedule"])))
+        self.assertTrue(followup_issue(combined, Evidence([first], ["welcome"])))
         self.assertEqual(merge_pages(combined, Evidence([first], ["welcome"])).sources, ["welcome", "schedule"])
         claims = [{"sentence": "It opens at 9.", "page": 2, "quotation": "opens at 9"}]
         response = AsyncMock(return_value=json.dumps({"claims": claims}))

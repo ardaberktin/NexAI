@@ -147,6 +147,8 @@ def browser_result(store, turn, tool):
         url, action=tool.get("action", "open"), query=tool.get("query", ""),
         max_links=tool.get("max_links", 12),
     )
+    if tool.get("action") == "links":
+        page = {**page, "action": "links"}
     return Evidence(page, [page["url"]], "browser")
 
 

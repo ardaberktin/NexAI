@@ -7,6 +7,7 @@ from .destination_reads import (
     destination_message,
     needs_destination_read,
 )
+from .execution_timing import resolve_timing
 from .lookup_requirement import (
     lookup_message,
     origin_kind,
@@ -109,6 +110,12 @@ async def review_scope(generate, request, history, choices, workflow, prerequisi
         # The initial route can mistake an event's start for the time to call Calendar, or return
         # a tool identifier as timing. Only a grounded independent decision releases that hold.
         workflow, prerequisites = "general", frozenset()
+    elif workflow in {"schedule", "recurring"} and role == "no_scheduled_invocation" and timing is None:
+        # The router proposed waiting, but the independent scope check found no timing instruction.
+        workflow = await resolve_timing(direct, data, choices)
+        if workflow != "general":
+            return workflow, frozenset()
+        immediate = True
     return await lookup_scope(direct, data, scope, choices, readers, workflow, prerequisites, immediate)
 
 

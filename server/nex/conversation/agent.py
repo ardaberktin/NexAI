@@ -113,6 +113,9 @@ async def decide_next_step(request_text, evidence, executed_signatures, availabl
         prompt += ("\nCompare the requested fact with the excerpts. Only an address supplied by the user can be "
                    "opened directly. When an excerpt points to a page containing a missing fact, search for "
                    "its title and public subject in plain words. Use a different query than the attempts listed.")
+        if followup_failures:
+            prompt += (" A failed address lookup or repeated page can leave the fact unresolved. To search for a "
+                       "linked page, include its distinguishing title or link label along with the owner's public topic.")
     raw = await generate(model_messages(prompt, payload, schema=step_schema(allowed)), 220)
     decision = json_object(raw if isinstance(raw, str) else "")
     if decision.get("action") != "call_tools":

@@ -9,6 +9,14 @@ from ..web_grounding import CITATION, VERIFY_WEB, supported_answer
 from .tools import Evidence, bounded
 
 
+def followup_issue(previous, current):
+    if not current.sources and isinstance(current.data, dict) and current.data.get("unavailable"):
+        return bounded(current.data["unavailable"], 260)
+    if current.sources and set(current.sources).issubset(previous.sources):
+        return "Only previously read pages returned."
+    return None
+
+
 def merge_pages(previous, current):
     if isinstance(previous.data, dict) and isinstance(current.data, dict):
         first, reason = previous.data.get("unavailable"), current.data.get("unavailable")
