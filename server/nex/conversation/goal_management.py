@@ -10,6 +10,7 @@ from ..workspace_features import FeatureDisabled
 from ..workspace_schema import WorkspaceConflict, WorkspaceMissing
 from .goal_completion import completed_subject, requested_completion
 from .goal_context import clarification_exchange, pdf_removal_history
+from .goal_delivery_scope import inline_delivery_only
 from .goal_edit import plan_edit
 from .goal_edit_receipt import changed_settings
 from .goal_lookup import (
@@ -133,7 +134,8 @@ async def manage_goal(store, turn, generate, operation=None, *, format_only=Fals
             context.pop("clarification", None)
         if offered:
             candidates = [row for row in descriptions if goals[row["target"] - 1]["id"] in offered]
-        if operation == "remove_pdf":
+        review_delivery = operation == "keep" and not format_only and not offered
+        if operation == "remove_pdf" or (review_delivery and await inline_delivery_only(turn.text, direct_generation(generate))):
             return await remove_pdf(store, goals, candidates, context, generate)
         if operation == "keep" and not offered and len(descriptions) > 1:
             direct = direct_generation(generate)

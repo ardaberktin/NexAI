@@ -2,9 +2,11 @@ import json
 import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
+from nex.conversation.goal_delivery_scope import inline_delivery_only
+from nex.goal_inline_report import inline_context
 from nex.goals import Goals
 from nex.store import Store
 from nex.workspace_content import artifacts, chat_history
@@ -30,21 +32,38 @@ class GoalPDFPreferenceTests(unittest.TestCase):
         disabled = self.goals.set_pdf_format(goal["id"], goal["revision"], None)
         self.assertEqual(disabled["revision"], goal["revision"] + 1)
         self.assertEqual(self.goals.set_pdf_format(goal["id"], disabled["revision"], None), disabled)
-        self.generate.side_effect = ['{"sources":["none"]}', 'Four samples passed.', '{}']
+        brief = '{"report_subject":"Inspection","content_requirements":[],"supplied_facts":["Four samples passed."]}'
+        self.generate.side_effect = ['{"sources":["none"]}', brief, 'Four samples passed.', '{}']
         self.goals.run(self.due)
-        plan, write, _progress = self.generate.call_args_list
+        plan, extraction, write, _progress = self.generate.call_args_list
         self.assertNotIn('"create_pdf"', json.dumps(plan.args[0].response_format))
-        self.assertIs(json.loads(write.args[0][1]["content"])["pdf_attachments_enabled"], False)
+        self.assertEqual(json.loads(extraction.args[0][1]["content"]), {"saved_brief": goal["prompt"]})
+        writer = json.loads(write.args[0][1]["content"])
+        self.assertEqual(writer["delivery"], "inline message")
+        self.assertEqual(writer["evidence"]["facts_from_owner"], ["Four samples passed."])
         message, = chat_history(self.store)
         self.assertEqual((message["goal_id"], message["text"]), (goal["id"], "Four samples passed."))
         self.assertNotIn("pdf_attachment", message)
         self.assertEqual([item["kind"] for item in artifacts(self.store, goal["id"])], ["goal"])
 
         # Previously prepared plans are also subject to the current delivery preference.
-        self.generate.side_effect = ['Four more samples passed.', '{}']
+        self.generate.side_effect = [brief, 'Four more samples passed.', '{}']
         with patch("nex.mcp.goal_writes.GoalWrites.plan", return_value=[{"name": "create_pdf"}]):
             self.goals.run(self.due + timedelta(days=1))
         self.assertEqual([item["kind"] for item in artifacts(self.store, goal["id"])], ["goal", "goal"])
+
+    def test_inline_context_preserves_provider_evidence_and_rejects_unquoted_facts(self):
+        evidence = {"archive": "The last inspection recorded three samples."}
+        context = {"goal": "Report on samples.", "original_request": "I counted four samples.",
+                   "evidence": evidence, "current_action_receipts": []}
+        guessed = '{"report_subject":"Sample counts","content_requirements":[],"supplied_facts":["Ten samples passed."]}'
+        self.assertIsNone(inline_context(Mock(return_value=guessed), context))
+        verified = '{"report_subject":"Sample counts","content_requirements":[],"supplied_facts":["I counted four samples."]}'
+        writer = inline_context(Mock(side_effect=[guessed, verified]), context)
+        self.assertEqual(writer["evidence"], evidence | {"facts_from_owner": ["I counted four samples."]})
+        self.assertEqual(writer["current_action_receipts"], [])
+        self.assertEqual(context["evidence"], evidence)
+        self.assertNotIn("facts_from_owner", evidence)
 
     def test_upgrade_recovers_explicit_removals_and_preserves_other_goals(self):
         removed, enabled, original = (self.save() for _ in range(3))
@@ -62,3 +81,14 @@ class GoalPDFPreferenceTests(unittest.TestCase):
         self.assertEqual(restored["next_run"], removed["next_run"])
         with upgraded.connect() as db:
             self.assertEqual(Goals.find(db, removed["id"])["pdf_disabled"], 0)
+
+
+class GoalDeliveryScopeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_a_complete_delivery_change_can_bypass_the_field_editor(self):
+        for decision in ('{"choice":"A"}', '{"choice":"C"}', '{"choice":"D"}', None):
+            generate = AsyncMock(return_value=decision)
+            self.assertFalse(await inline_delivery_only("Keep the document and change its time.", generate))
+            generate.assert_awaited_once()
+        for schedule in ('{"schedule":"NEW"}', '{}', None):
+            generate = AsyncMock(side_effect=['{"choice":"B"}', schedule])
+            self.assertFalse(await inline_delivery_only("Move it to Sundays and send it in the message.", generate))

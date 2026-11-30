@@ -9,6 +9,7 @@ from ..store import excerpt
 from .calendar_scope import scope_prompt, weekday_selector, with_weekday
 from .edit_time import read_edit_time
 from .goal_context import clarification_exchange
+from .goal_delivery_scope import inline_delivery_only
 from .goal_edit_fields import edit_schema
 from .goal_lookup import describe
 from .goal_management_prompts import (
@@ -74,6 +75,9 @@ async def plan_edit(turn, goal, context, generate):
     schema = await edit_schema(data, generate)
     if schema is None:
         return None
+    fields = schema["properties"]
+    if "format_instruction" in fields and len(fields) > 1 and await inline_delivery_only(turn.text, generate):
+        return {"pdf_enabled": False}, None
     expected_time = None
     if "start" in schema["properties"]:
         expected_time = await read_edit_time(data, generate)

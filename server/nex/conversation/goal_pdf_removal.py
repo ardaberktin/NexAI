@@ -90,6 +90,6 @@ async def remove_pdf(store, goals, candidates, context, generate):
         return clarify_target(matches, goals)
     goal = goals[matches[0]["target"] - 1]
     saved = await asyncio.to_thread(Goals(store).set_pdf_format, goal["id"], goal["revision"], None)
-    receipt = {"action": "pdf_removed", "title": saved["title"], "changed": bool(goal.get("pdf_instruction")),
+    receipt = {"action": "pdf_removed", "title": saved["title"], "changed": saved["revision"] != goal["revision"],
                "schedule_text": None}
     return Evidence(receipt, engine="goal_pdf_removed", goal_id=saved["id"])

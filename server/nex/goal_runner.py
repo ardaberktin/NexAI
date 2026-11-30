@@ -25,6 +25,7 @@ from .goal_action_receipts import (
 from .goal_action_receipts import GUIDANCE as ACTION_GUIDANCE
 from .goal_checks import check_watch
 from .goal_definition import plan_state
+from .goal_inline_report import inline_context
 from .goal_progress import compare_observations, progress_after_run
 from .goal_web_verification import verify_web_update
 from .goal_writing import (
@@ -224,7 +225,7 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     context = data.copy()
     instructions = MAIL_EXECUTE if has_mail else EXECUTE
     if pdf_disabled:
-        instructions += "\nThe owner turned off PDF attachments for this goal. Deliver the requested content in the update."
+        instructions += "\nWrite the report itself. Facts stated by the owner in the saved task are evidence."
     if receipts := current_action_receipts(evidence, changes):
         context["current_action_receipts"] = receipts
         if all(item["current_outcome"] == "awaiting_owner" for item in receipts):
@@ -260,7 +261,10 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         return None
 
     budget = 900 if has_mail or "agenda" in evidence or pdf_tool else 425
-    update, unverified = write_update(generate, instructions, context, budget, verify if receipts or evidence.get("web") else None)
+    writer = inline_context(generate, context) if pdf_disabled else context
+    if writer is None:
+        return PromptResult(error=MODEL_ERROR)
+    update, unverified = write_update(generate, instructions, writer, budget, verify if receipts or evidence.get("web") else None)
     if unverified:
         return PromptResult(error="Nex couldn’t verify the update against this occurrence's receipts."
                             if receipts else "Nex couldn’t verify the web findings for this goal.")

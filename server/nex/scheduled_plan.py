@@ -141,6 +141,10 @@ def plan_for(generate, data, mcp_tools=None):
             "TickTick tasks, select ticktick. If no tool can make a requested change, do not substitute a lookup."
         )
         budget = 500
+    if data.get("pdf_attachments_enabled") is False:
+        instructions += ("\nThe current report is a message. Select sources only for facts the owner wants "
+                         "retrieved. Facts supplied in the saved task are already available. When they "
+                         "suffice, choose the single source none. Earlier delivery instructions require no lookup.")
     has_write = any(not tool.read_only for _, tool in mcp_tools.values())
     plan = account_goal_sources(generate, data, mcp_tools, available) if has_write else {}
     if not plan:
