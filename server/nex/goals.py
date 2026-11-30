@@ -122,10 +122,11 @@ class Goals:
                 db.execute("DELETE FROM goal_update_pdfs WHERE goal_id=?", (identifier,))
                 db.execute("UPDATE goal_follow_ups SET pdf_instruction=NULL, pdf_retry_at=NULL "
                            "WHERE goal_id=? AND pdf_retry_at IS NOT NULL", (identifier,))
-            if instruction != goal["pdf_instruction"]:
+            disabled = instruction is None
+            if instruction != goal["pdf_instruction"] or disabled != goal["pdf_disabled"]:
                 now = stamp(datetime.now(UTC))
-                db.execute("UPDATE goals SET pdf_instruction=?,updated=?,revision=revision+1 WHERE id=?",
-                           (instruction, now, identifier))
+                db.execute("UPDATE goals SET pdf_instruction=?,pdf_disabled=?,updated=?,revision=revision+1 WHERE id=?",
+                           (instruction, disabled, now, identifier))
                 title = "Goal PDF disabled" if instruction is None else "Goal format updated"
                 self.record(db, identifier, now, title, instruction or "")
                 goal = self.find(db, identifier)

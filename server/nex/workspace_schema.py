@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS goals (
     revision INTEGER NOT NULL DEFAULT 1, next_run TEXT, last_checked TEXT, error TEXT, latest TEXT,
     requested INTEGER NOT NULL DEFAULT 0, watch_provider TEXT,
     original_request TEXT NOT NULL DEFAULT '', reply_language TEXT, pdf_instruction TEXT,
-    plan_state TEXT
+    plan_state TEXT, pdf_disabled INTEGER NOT NULL DEFAULT 0
 )"""
 GOALS_INDEX = "CREATE INDEX IF NOT EXISTS goals_due ON goals(status, next_run)"
 
@@ -233,6 +233,10 @@ def migrate_goal_context(db):
         db.execute("UPDATE goals SET reply_language=(SELECT language FROM goal_follow_up_work WHERE goal_id=goals.id)")
     if "pdf_instruction" not in columns:
         db.execute("ALTER TABLE goals ADD COLUMN pdf_instruction TEXT")
+    if "pdf_disabled" not in columns:
+        db.execute("ALTER TABLE goals ADD COLUMN pdf_disabled INTEGER NOT NULL DEFAULT 0")
+        db.execute("UPDATE goals SET pdf_disabled=1 WHERE pdf_instruction IS NULL AND id IN "
+                   "(SELECT goal_id FROM goal_activity WHERE title='Goal PDF disabled' AND detail='' AND artifact=0)")
     if "plan_state" not in columns:
         db.execute("ALTER TABLE goals ADD COLUMN plan_state TEXT")
 

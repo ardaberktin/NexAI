@@ -124,6 +124,8 @@ def fits_sources(tools, selected, required, limit):
 def plan_for(generate, data, mcp_tools=None):
     mcp_tools = shortlist_goal(generate, mcp_tools, data) if mcp_tools else {}
     available = TOOLS | mcp_tools.keys()
+    if data.get("pdf_attachments_enabled") is False:
+        available.discard("create_pdf")
     if "https://" not in data["goal"]:
         available.discard("browser")
     instructions, schema, budget = PLAN, source_schema(available), 224

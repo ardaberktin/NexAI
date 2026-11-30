@@ -185,6 +185,10 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     data = {"goal": goal["prompt"], "original_request": goal.get("original_request") or goal["prompt"],
             "language": goal.get("reply_language"), "time_zone": goal["zone"],
             "local_time": anchor.astimezone(time_zone(goal["zone"])).isoformat()}
+    pdf_copy = goal.get("pdf_instruction")
+    pdf_disabled = goal.get("pdf_disabled") and not pdf_copy
+    if pdf_disabled:
+        data["pdf_attachments_enabled"] = False
     available = catalog(store, scheduled=True)
     tools = write_run.plan() if write_run is not None else None
     if tools is None:
@@ -198,8 +202,7 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     if write_run is not None and any(tool["name"] in changes for tool in tools or ()):
         tools = write_run.prepare(sorted(tools, key=lambda tool: tool["name"] in changes))
     pdf_tool = next((tool for tool in tools or () if tool["name"] == "create_pdf"), None)
-    pdf_copy = goal.get("pdf_instruction")
-    if pdf_copy:
+    if pdf_copy or pdf_disabled:
         pdf_tool = None
     if goal.get("watch_provider") == "gmail":
         watch = next((tool for tool in tools or () if tool["name"] == "new_mail"), {"name": "new_mail"})
@@ -220,6 +223,8 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     goal_state = plan_state(goal)
     context = data.copy()
     instructions = MAIL_EXECUTE if has_mail else EXECUTE
+    if pdf_disabled:
+        instructions += "\nThe owner turned off PDF attachments for this goal. Deliver the requested content in the update."
     if receipts := current_action_receipts(evidence, changes):
         context["current_action_receipts"] = receipts
         if all(item["current_outcome"] == "awaiting_owner" for item in receipts):

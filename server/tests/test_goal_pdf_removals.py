@@ -327,7 +327,7 @@ class GoalPDFRemovalTests(unittest.TestCase):
                 return '{"sources":["none"]}'
             if prompt == GOAL_STATE_PROMPT:
                 return "{}"
-            self.assertEqual(prompt, EXECUTE)
+            self.assertTrue(prompt.startswith(EXECUTE))
             return "The stocktake is complete."
 
         runner = Goals(self.store, generate=generate)
