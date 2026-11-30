@@ -35,8 +35,17 @@ class EditTimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.read("Set it to 19:00.", "19:00", "9"))
         self.assertIsNone(await self.read("Set it to 19:00.", "nine tomorrow", "nine"))
 
-    async def test_turkish_dictionary_form_requires_an_independent_read_of_the_actual_spelling(self):
-        quote = "öğleden sonra saat dörde"
+    async def test_turkish_dictionary_form_matches_one_inflected_source_without_another_model_call(self):
+        read = AsyncMock()
+        for word, quote, hour in [("dört", "öğleden sonra saat dörde", 4), ("dörde", "saat dörde al", 4),
+                                  ("İKİ", "saat İKİYE", 2), ("yirmi üç", "bugün yirmi üçte", 23)]:
+            self.assertEqual(await source_number(word, quote, "tr", read), hour)
+        self.assertIsNone(await source_number("on", "saat on ikiye", "tr", read))
+        self.assertIsNone(await source_number("ikiye", "saat on ikiye", "tr", read))
+        read.assert_not_awaited()
+
+    async def test_competing_turkish_hours_need_an_independent_read_of_the_source_spelling(self):
+        quote = "yediden öğleden sonra saat dörde"
         read = AsyncMock(return_value=json.dumps({"spelling": "dörde", "numeral": "dört"}))
         self.assertEqual(await source_number("dört", quote, "tr", read), 4)
         messages = read.await_args.args[0]
@@ -45,6 +54,7 @@ class EditTimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("dörde", choices)
         self.assertNotIn("dört", choices)
         for mismatch in ({"spelling": "dörde", "numeral": "üç"}, {"spelling": "dört", "numeral": "dört"},
+                         {"spelling": "yediden", "numeral": "dört"},
                          {"spelling": None, "numeral": None}):
             with self.subTest(mismatch=mismatch):
                 self.assertIsNone(await source_number("dört", quote, "tr", AsyncMock(return_value=json.dumps(mismatch))))

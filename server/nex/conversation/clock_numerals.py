@@ -1,5 +1,6 @@
 """Bind a model-selected hour numeral to its spelling in the owner's quoted time."""
 
+import asyncio
 import re
 from functools import cache
 from itertools import pairwise
@@ -7,6 +8,7 @@ from itertools import pairwise
 from num2words import num2words
 
 from ..goal_writing import json_object, model_messages
+from .turkish_clock_words import clock_words, lower
 
 
 def numeral_key(text):
@@ -41,8 +43,19 @@ async def source_number(word, quote, language, generate):
         number = int(word)
         return number if literal and number < 24 else None
     names = hour_names(language)
-    canonical = names.get(numeral_key(word))
-    if literal and canonical is not None:
+    canonical = names.get(numeral_key(lower(word) if language == "tr" else word))
+    if language == "tr":
+        source_hours = await asyncio.to_thread(clock_words, quote, names)
+        if literal and lower(word) in source_hours:
+            return source_hours[lower(word)]
+        if literal and any(contains_numeral(phrase, lower(word)) for phrase in source_hours):
+            return None
+        if canonical is not None:
+            if literal:
+                return None  # The selected component belongs to a longer numeral.
+            if set(source_hours.values()) == {canonical}:
+                return canonical
+    elif literal and canonical is not None:
         return canonical
     fields = {"numeral": {"enum": [*names, None]}}
     if literal:
@@ -55,6 +68,8 @@ async def source_number(word, quote, language, generate):
         # A Turkish model can give a dictionary form even when asked for the inflected word.
         # Independently reread the literal quote without showing the proposed numeral.
         choices = spellings(quote)
+        if canonical in source_hours.values():
+            choices = [choice for choice in choices if lower(choice) in source_hours]
         if not choices:
             return None
         fields["spelling"] = {"enum": [*choices, None]} if len(choices) <= 64 else {"type": ["string", "null"]}
@@ -69,6 +84,11 @@ async def source_number(word, quote, language, generate):
     if literal:
         return number
     spelling = result.get("spelling")
-    if spelling not in choices or number != canonical:
+    if not isinstance(spelling, str) or spelling not in choices or number != canonical:
         return None
-    return number if names.get(numeral_key(spelling), number) == number else None
+    # The model can resolve competing times, but cannot change the value of a known source word.
+    if lower(spelling) in source_hours:
+        return number if source_hours[lower(spelling)] == number else None
+    if any(contains_numeral(phrase, lower(spelling)) for phrase in source_hours):
+        return None
+    return number
