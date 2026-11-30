@@ -64,7 +64,7 @@ from .schedule_pattern import unsupported_schedule
 from .skill_tool import call_skill
 from .tools import Evidence, bounded, fetch
 from .verify_tool_reply import verify_or_revise
-from .web_citations import cited_answer, merge_pages, verified_web
+from .web_citations import merge_pages, review_web_reply, verified_web
 
 
 def reply(turn, text, engine="local_model", sources=()):
@@ -496,17 +496,13 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
             return ""
     reviewed = text
     web = evidence.get("web")
-    if web and web.sources and not await verified_web(text, evidence, turn.text, generate):
-        instructions += ("\nAnswer each part using its own source. Cite web claims with the supporting [number]. "
-                         "If the excerpts do not answer the web question, return UNKNOWN.")
-        messages = model_messages(instructions, data)
-        text = await generate(messages, tokens)
-        if not await verified_web(text, evidence, turn.text, generate):
-            if evidence.keys() != {"web"} or not isinstance(text, str):
-                return None
-            text = await cited_answer(turn, web, generate)
-            if not text or not await verified_web(text, evidence, turn.text, generate):
-                return None
+    approvals = data.get("awaiting_approval", [])
+    if len(approvals) != len(evidence) - 1:
+        approvals = []
+    if web and web.sources:
+        text = await review_web_reply(turn, text, evidence, generate, instructions, data, tokens, approvals=approvals)
+        if not text:
+            return None
     if verify_actions and isinstance(text, str) and text.strip():
         async def revise():
             guidance = instructions + (
@@ -516,7 +512,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
             return await generate(_with_attachments(model_messages(guidance, data), turn.attachments), tokens)
 
         revised = await verify_or_revise(data["question"], text, current_tools, data["local_time"], generate, revise)
-        if revised and revised != text and web and web.sources and not await verified_web(revised, evidence, turn.text, generate):
+        if (revised and revised != text and web and web.sources
+                and not await verified_web(revised, evidence, turn.text, generate, approvals=approvals)):
             return None
         text = revised
     if not isinstance(text, str) or not text.strip():
