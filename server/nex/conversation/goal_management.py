@@ -283,7 +283,8 @@ async def confirmed_change(goal, decision, context, generate, named):
     if action == "delete" and (named == [decision["target"]] or context.get("requested_action") == "delete"):
         return await authorized_deletion(goal["title"], context, generate)
     operation = {"edit": decision["changes"]} if action == "edit" else action
-    review = {"saved_goal": {"name": goal["title"], "task": goal["prompt"]}, "proposed_operation": operation,
+    review = {"saved_goal": {"name": goal["title"], "task": goal["prompt"], "current_status": goal["status"]},
+              "proposed_operation": operation,
               "local_time": context["local_time"], "latest_message": context["question"]}
     if context.get("format_only"):
         if not (clarification := context.get("clarification")):

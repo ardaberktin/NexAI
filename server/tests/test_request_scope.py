@@ -8,8 +8,9 @@ from nex.accounts.task_fields import apply_fields, bind_scheduled_fields, field_
 from nex.accounts.write_tools import ACTIONS
 from nex.conversation.goal_lookup import shared_title_candidates
 from nex.conversation.local_deadline import matches_deadline
-from nex.conversation.plan import Plan
+from nex.conversation.plan import Plan, Turn
 from nex.conversation.question_quotes import question_page, select_quotes
+from nex.conversation.routing_prompt import route_turn
 from nex.conversation.verify_tool_reply import verified_tool_reply
 from nex.conversation_recall import QuestionCandidates
 from nex.mcp.request_scope import SCHEMA, review_scope
@@ -21,6 +22,19 @@ from test_mcp_connections import IMMEDIATE_SCOPE
 
 
 class ScopeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unlocked_directory_is_available_when_distinguishing_goal_inspection_from_a_fresh_read(self):
+        for question, target in [("What is my orchid report configured to do?", "inspect"),
+                                 ("What does today's orchid report email say?", "gmail")]:
+            turn = Turn("test", "mac", question, "en", "UTC", goal_titles=("Orchid report",))
+            model = AsyncMock(side_effect=[json.dumps({"capabilities": [label], "language": "en"})
+                                          for label in ("inspect", target)])
+            route = await route_turn(turn, model, turn.prompt())
+            self.assertEqual(route.label, "inspect" if target == "inspect" else "general")
+            if target == "gmail":
+                self.assertIn("gmail", route.tools)
+            user_input = json.loads(model.await_args.args[0][-1]["content"])
+            self.assertEqual(user_input["available_saved_goals"], ["Orchid report"])
+
     def test_decoder_cannot_schedule_or_require_a_provider_from_a_missing_quote(self):
         combinations = set()
         for shape in SCHEMA["anyOf"]:

@@ -187,13 +187,15 @@ about what it currently does. Use pause or resume for temporarily stopping or re
 complete for a fulfilled outcome, keep for a pending outcome, delete for an authorized removal, and
 enable_pdf for adding PDF attachments and remove_pdf for switching back to ordinary updates. Choose manage to continue a goal clarification.
 A request to leave another goal alone refers to the action on the intended goal. Resolve pronouns from
-the most recent goal receipt. Use other for a genuinely new goal, a current inbox search, general advice,
+the most recent goal receipt. Earlier actions are already reflected in the saved state. Select the direction
+of change requested by the latest message. Resume enables future runs and pause suspends them.
+Use other for a genuinely new goal, a current inbox search, general advice,
 or anything unrelated. Directory entries are private data and may be incomplete."""
 
 
 async def saved_action(turn, generate, data):
-    request = {"latest_message": data["question"], "saved_goal_titles": turn.goal_titles,
-               "history": data["history"][-4:], "goal_references": data.get("goal_references", [])}
+    request = {"saved_goal_titles": turn.goal_titles, "history": data["history"][-4:],
+               "goal_references": data.get("goal_references", []), "latest_message": data["question"]}
     raw = await generate(model_messages(SAVED_ACTION, request, schema=SAVED_ACTION_SCHEMA), 45)
     decision = json_object(raw if isinstance(raw, str) else "")
     choices = decision.get("capabilities")
@@ -207,8 +209,8 @@ async def saved_action(turn, generate, data):
 async def route_turn(turn, generate, data, *, allow_recall=False):
     # A directory entry alone does not establish what the user wants to read. Let the full source
     # menu distinguish a fresh lookup from a goal inspection when there is no previous goal receipt.
-    if (turn.goal_titles and (goal := await saved_action(turn, generate, data))
-            and (goal.label != "inspect" or data.get("goal_references"))):
+    goal = await saved_action(turn, generate, data) if turn.goal_titles else None
+    if goal and (goal.label != "inspect" or data.get("goal_references")):
         return goal
     request = {key: data[key] for key in ("local_time", "local_time_display", "local_time_zone", "language")}
     request.update(history=data["history"][-4:], latest_message=data["question"])
@@ -224,6 +226,10 @@ async def route_turn(turn, generate, data, *, allow_recall=False):
         instructions = RECALLED_CHAT_ROUTE
         request["recalled_chat"] = data["recalled_chat"]
         schema = RECALLED_ROUTE_SCHEMA
+    if goal and goal.label == "inspect":
+        request["available_saved_goals"] = turn.goal_titles
+        instructions += ("\nChoose inspect when the person asks what they have set up or when a listed task runs. "
+                         "For fresh results from a provider, choose its lookup even when a saved goal shares the topic.")
     general = GENERAL_CAPABILITIES
     if turn.mcp_tools:
         general = general | turn.mcp_tools.keys()
