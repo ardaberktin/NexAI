@@ -6,8 +6,9 @@ from uuid import uuid4
 
 from conversation_fixtures import unlock
 from nex.assistant import Assistant
+from nex.conversation.edit_time import READ_EDIT_TIME
 from nex.conversation.goal_edit import PDF_MODE
-from nex.conversation.goal_edit_fields import CHOOSE_FIELDS, READ_EDIT_TIME
+from nex.conversation.goal_edit_fields import CHOOSE_FIELDS
 from nex.conversation.goal_edit_receipt import VERIFY_EDIT, WRITE_EDIT
 from nex.conversation.goal_management_prompts import (
     CHOOSE_DELETION_SCOPE,
@@ -89,8 +90,8 @@ class ChatGoalManagementTests(unittest.TestCase):
                 return json.dumps(self.independent_time)
             instant = datetime.fromisoformat(self.edit["start"])
             return json.dumps({"quote": self.edit["timing"], "day": instant.date().isoformat(),
-                               "hour": instant.hour % 12 or 12, "period": "pm" if instant.hour >= 12 else "am",
-                               "minute": instant.minute})
+                               "hour_word": None, "period": "pm" if instant.hour >= 12 else "am",
+                               "minute": instant.minute, "clock": instant.strftime("%H:%M")})
         if prompt.startswith(EDIT_GOAL):
             return json.dumps(self.edit)
         if prompt.startswith(VERIFY_CHANGE):
@@ -286,13 +287,13 @@ class ChatGoalManagementTests(unittest.TestCase):
         self.decision = "edit"
         session = unlock(self.store)
         words = "five that afternoon"
-        self.independent_time = {"quote": words, "day": day, "hour": 5, "period": "pm", "minute": 0}
-        self.edit = {"start": f"{day}T16:00", "timing": words}
+        self.independent_time = {"quote": words, "day": day, "hour_word": "five", "period": "pm", "minute": 0, "clock": "20:00"}
+        self.edit = {"start": f"{day}T16:00", "timing": "four that afternoon"}
         self.ask(f"Move the library pass reminder to {words}.", session=session)
         saved = self.goals.detail(self.card["id"])
         self.assertEqual(saved["revision"], self.card["revision"])
         self.assertTrue(saved["scheduled_at"].startswith(f"{day}T15:00"))
-        self.edit = {"start": f"{day}T17:00", "timing": "5 that afternoon"}
+        self.edit = {"start": f"{day}T16:00", "timing": words}
         self.ask(f"Move the library pass reminder to {words}.", session=session)
         self.assertTrue(self.goals.detail(self.card["id"])["scheduled_at"].startswith(f"{day}T17:00"))
 

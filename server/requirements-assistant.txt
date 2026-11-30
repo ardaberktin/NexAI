@@ -1,4 +1,5 @@
 feedparser==6.0.14
 mcp-types==2.3.0
+num2words==0.5.14
 pydantic-ai-slim==1.107.11
 sseclient-py==2.1.0

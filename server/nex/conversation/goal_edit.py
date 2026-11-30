@@ -7,8 +7,9 @@ from ..goal_schedule import FREQUENCIES
 from ..goal_writing import json_object, model_messages, yes_no
 from ..store import excerpt
 from .calendar_scope import scope_prompt, weekday_selector, with_weekday
+from .edit_time import read_edit_time
 from .goal_context import clarification_exchange
-from .goal_edit_fields import edit_schema, read_edit_time
+from .goal_edit_fields import edit_schema
 from .goal_lookup import describe
 from .goal_management_prompts import (
     EDIT_GOAL,
@@ -94,12 +95,10 @@ async def plan_edit(turn, goal, context, generate):
             if expected_time:
                 start = changes["start"]
                 if (isinstance(start, str) and len(start) > 10
-                        and (weekday := weekday_selector({"query": expected_time["timing"]}))):
+                        and (weekday := weekday_selector({"query": expected_time.quote}))):
                     day = with_weekday({}, weekday, turn.zone, turn.started)["start_date"]
-                    start = day + start[10:]
-                if start != expected_time["start"]:
-                    raise ValueError(f"The owner's time instruction resolves to {expected_time['start']} in the device zone.")
-                changes.update(expected_time)
+                    changes["start"] = day + start[10:]
+                changes = expected_time.bind(changes)
             if changes.keys() == {"format_instruction"}:
                 result = await plan_output_edit(turn, data, generate)
                 if result != "other":

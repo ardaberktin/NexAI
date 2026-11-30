@@ -59,6 +59,9 @@ def accepts_item_time(tool, *, recurring=False):
 
 async def review_scope(generate, request, history, choices, workflow, prerequisites):
     data = {"request": request, "history": history[-2:]}
+    readers = {alias: {"service": server, "tool": tool.name} for alias, (server, tool) in choices.items() if tool.read_only}
+    if readers:
+        data["registered_read_services"] = list(readers.values())
     direct = direct_generation(generate)
     raw = await direct(model_messages(SCOPE, data, schema=SCHEMA), 140)
     scope = json_object(raw if isinstance(raw, str) else "")
@@ -94,14 +97,33 @@ async def review_scope(generate, request, history, choices, workflow, prerequisi
         # The initial route can mistake an event's start for the time to call Calendar, or return
         # a tool identifier as timing. Only a grounded independent decision releases that hold.
         workflow, prerequisites = "general", frozenset()
-    category = scope.get("lookup_source")
-    if category in SOURCES and scope["lookup_words"] is None and immediate:
-        readers = [{"service": server, "tool": tool.name} for server, tool in choices.values() if tool.read_only]
-        raw = await direct(lookup_message(request, SOURCES, readers), 90)
-        category, words = resolve_lookup(raw, request, SOURCES, readers)
+    return await lookup_scope(direct, request, scope, readers, workflow, prerequisites, immediate)
+
+
+async def lookup_scope(direct, request, scope, readers, workflow, prerequisites, immediate):
+    category = scope["lookup_source"]
+    if (category == "connected_service" and not readers) or (category in SOURCES and scope["lookup_words"] is None and immediate):
+        menu = list(readers.values())
+        raw = await direct(lookup_message(request, SOURCES, menu), 90)
+        category, words = resolve_lookup(raw, request, SOURCES, menu)
         if category == "unclear":
             return "clarify", frozenset()
         scope["lookup_words"] = words
+    if category == "connected_service":
+        if not quoted(scope["lookup_words"], request) or not readers:
+            return "clarify", frozenset()
+        if len(readers) == 1:
+            alias, = readers
+        else:
+            schema = {"type": "object", "properties": {"reader": {"enum": [*readers, None]}},
+                      "required": ["reader"], "additionalProperties": False}
+            task = "Choose the registered reader needed for the quoted lookup. Use null if the source is unclear."
+            menu = {"request": request, "lookup_words": scope["lookup_words"], "readers": readers}
+            raw = await direct(model_messages(task, menu, schema=schema), 70)
+            alias = json_object(raw or "").get("reader")
+            if not isinstance(alias, str) or alias not in readers:
+                return "clarify", frozenset()
+        return "mixed", prerequisites | {alias}
     if source := SOURCES.get(category):
         if quoted(scope["lookup_words"], request):
             return "mixed", prerequisites | {source}

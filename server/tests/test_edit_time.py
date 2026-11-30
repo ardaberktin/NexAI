@@ -1,0 +1,49 @@
+import json
+import unittest
+from unittest.mock import AsyncMock
+
+from nex.conversation.edit_time import read_edit_time
+
+
+class EditTimeTests(unittest.IsolatedAsyncioTestCase):
+    async def read(self, request, quote, word, clock="20:00", *, language="en", lemma=None, saved="15:00",
+                   period="pm", minute=None):
+        payload = {"selected_goal": {"scheduled_local": f"2031-05-10T{saved}-07:00"},
+                   "local_time": "2031-05-09T14:00-07:00", "latest_edit_request": request, "language": language}
+        decisions = [json.dumps({"day": "2031-05-10", "hour_word": word, "quote": quote, "clock": clock,
+                                 "period": period, "minute": int(clock[-2:]) if minute is None else minute})]
+        if lemma:
+            decisions.append(json.dumps({"numeral": lemma}))
+        return await read_edit_time(payload, AsyncMock(side_effect=decisions))
+
+    async def test_source_numeral_repairs_only_matching_date_period_minute_and_quote(self):
+        quote = "five that afternoon"
+        selected = await self.read("Move it to five that afternoon.", quote, "five")
+        fields = {"start": "2031-05-10T16:00", "timing": quote}
+        self.assertEqual(selected.bind(fields)["start"], "2031-05-10T17:00")
+        for different in ({"start": "2031-05-11T16:00"}, {"start": "2031-05-10T04:00"},
+                          {"start": "2031-05-10T16:30"}, {"timing": "three that afternoon"}):
+            with self.subTest(different=different), self.assertRaises(ValueError):
+                selected.bind(fields | different)
+
+    async def test_turkish_inflection_and_24_hour_digits(self):
+        selected = await self.read("Saat dörde al.", "Saat dörde", "dörde", language="tr", lemma="dört")
+        self.assertEqual(selected.start.hour, 16)
+        digits = await self.read("Set it to 19:00.", "19:00", "19")
+        self.assertEqual(digits.start.hour, 19)
+        self.assertIsNone(await self.read("Set it to 19:00.", "19:00", "9"))
+        self.assertIsNone(await self.read("Set it to 19:00.", "nine tomorrow", "nine"))
+
+    async def test_an_inherited_clock_cannot_be_replaced_on_an_unrelated_quote(self):
+        selected = await self.read("Move it to Saturday.", "Saturday", None, "15:15")
+        with self.assertRaises(ValueError):
+            selected.bind({"start": "2031-05-10T16:15", "timing": "Saturday"})
+
+    async def test_a_bare_hour_can_keep_the_existing_morning_period(self):
+        selected = await self.read("Make that daily at 9 instead.", "9", "9", saved="08:00")
+        self.assertEqual(selected.bind({"start": "2031-05-10T09:00", "timing": "9 am"})["start"], "2031-05-10T09:00")
+
+    async def test_morning_and_minutes_are_resolved_from_separate_model_fields(self):
+        quote = "half past eight that morning"
+        selected = await self.read(f"Move it to {quote}.", quote, "eight", clock="20:00", period="am", minute=30)
+        self.assertEqual(selected.start.strftime("%H:%M"), "08:30")

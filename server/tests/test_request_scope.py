@@ -229,6 +229,16 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         model = Mock(side_effect=[first, '{"source":"connected_service","words":"the notice"}'])
         self.assertIsNone(required_sources(model, goal, {"web", "create"}))
 
+    async def test_connected_lookup_needs_a_real_read_tool_before_an_external_change(self):
+        request = "Read the notice about the grant and add a task to apply for it."
+        first = json.dumps(IMMEDIATE_SCOPE | {"lookup_source": "connected_service", "lookup_words": "the notice"})
+        choices = {"write": ("Tasks", Tool("add", "Create task", {}, False))}
+        model = AsyncMock(side_effect=[first, '{"source":"mailbox","words":"Read the notice"}'])
+        self.assertEqual(await review_scope(model, request, [], choices, "general", set()), ("mixed", {"gmail"}))
+        choices["inbox"] = ("Notices", Tool("read", "Read notices", {}, True))
+        self.assertEqual(await review_scope(AsyncMock(return_value=first), request, [], choices, "general", set()),
+                         ("mixed", {"inbox"}))
+
 
 class ApprovedGoalScopeTests(unittest.TestCase):
     def test_approved_goal_retry_can_resolve_an_edit_only_from_the_owners_directory(self):
