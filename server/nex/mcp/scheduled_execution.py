@@ -28,7 +28,12 @@ def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, local_tim
                     "detail": "This connected account already had a write attempt for this goal run."}
         if data := task_source.source_request(call, goal["prompt"], evidence):
             raw = generate(task_source.messages(data), 420) if generate else None
-            call = write_run.bind_arguments(call, task_source.grounded_task(call, data, raw))
+            try:
+                grounded = task_source.grounded_task(call, data, raw)
+            except task_source.SourceValueMismatch as mismatch:
+                shared = generate(mismatch.messages(), 70) if generate else None
+                grounded = task_source.grounded_task(call, data, raw, shared_value=shared or "")
+            call = write_run.bind_arguments(call, grounded)
         args = review_arguments(call)
         context = {name: value if is_alias(name) and len(json.dumps(value)) <= 1_450 else format_evidence(name, value)
                    for name, value in evidence.items()}

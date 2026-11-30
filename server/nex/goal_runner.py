@@ -17,8 +17,12 @@ from .conversation.calendar_scope import (
     weekday_selector,
     with_weekday,
 )
+from .goal_action_receipts import (
+    APPROVAL_REQUEST,
+    action_issue,
+    current_action_receipts,
+)
 from .goal_action_receipts import GUIDANCE as ACTION_GUIDANCE
-from .goal_action_receipts import action_issue, current_action_receipts
 from .goal_checks import check_watch
 from .goal_definition import plan_state
 from .goal_progress import compare_observations, progress_after_run
@@ -218,7 +222,10 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     instructions = MAIL_EXECUTE if has_mail else EXECUTE
     if receipts := current_action_receipts(evidence, changes):
         context["current_action_receipts"] = receipts
-        instructions += "\n" + ACTION_GUIDANCE
+        if all(item["current_outcome"] == "awaiting_owner" for item in receipts):
+            instructions = APPROVAL_REQUEST
+        else:
+            instructions += "\n" + ACTION_GUIDANCE
     context.update(evidence={key: format_evidence(key, value) for key, value in evidence.items()},
                    unavailable=unavailable, previous_update=excerpt(goal["latest"] or "", 550))
     if goal_state:

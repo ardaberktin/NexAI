@@ -27,7 +27,11 @@ async def connected_evidence(store, turn, call, generate, previous, evidence, *,
                                  "detail": "This connected account already had a write attempt for the request."})
             if data := task_source.source_request(call, turn.text, {k: item.data for k, item in evidence.items()}):
                 raw = await generate(task_source.messages(data), 420)
-                call = task_source.grounded_task(call, data, raw)
+                try:
+                    call = task_source.grounded_task(call, data, raw)
+                except task_source.SourceValueMismatch as mismatch:
+                    shared = await generate(mismatch.messages(), 70)
+                    call = task_source.grounded_task(call, data, raw, shared_value=shared or "")
             args = review_arguments(call)
             context = {name: bounded(item.data, 900) for name, item in evidence.items()} | previous
             messages = review_messages(turn.text, server, tool, args, access, history=turn.prompt()["history"],

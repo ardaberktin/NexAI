@@ -18,8 +18,11 @@ class GoalActionReceiptTests(unittest.TestCase):
         self.assertNotIn("current_outcome", verification)
 
     def test_a_proposal_can_be_reported_without_claiming_it_was_applied(self):
-        receipts = current_action_receipts({"add": {"server": "Tasks", "tool": "create",
-                                                   "status": "approval_required"}}, {"add"})
+        pending = {"server": "Tasks", "tool": "create", "status": "approval_required",
+                   "pending_action": {"arguments": {"title": "Visit room C14"}}}
+        receipts = current_action_receipts({"add": pending}, {"add"})
+        self.assertIs(receipts[0]["provider_received_request"], False)
+        self.assertEqual(receipts[0]["proposed_arguments"], {"title": "Visit room C14"})
         draft = "The proposed task needs your approval in Nex."
         classify = Mock(side_effect=['{"claim":"awaiting_owner"}', '{"sentence":null}'])
         self.assertIsNone(action_issue(classify, receipts, draft))
