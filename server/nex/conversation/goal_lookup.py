@@ -18,10 +18,13 @@ def outcome(status, **details):
     return Evidence({"status": status, "changed": False, **details}, engine="goal_management")
 
 
-def clarify_target(candidates, goals):
+def clarify_target(candidates, goals, *, needs_operation=False):
     candidates = candidates[:PAGE_SIZE]
-    return outcome("clarification_needed", candidate_titles=[row["title"] for row in candidates],
-                   goal_choices=[goals[row["target"] - 1]["id"] for row in candidates])
+    details = {"candidate_titles": [row["title"] for row in candidates],
+               "goal_choices": [goals[row["target"] - 1]["id"] for row in candidates]}
+    if needs_operation:
+        details["needs_operation"] = True
+    return outcome("clarification_needed", **details)
 
 
 def listed_target(result, candidates):

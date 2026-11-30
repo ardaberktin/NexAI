@@ -112,7 +112,7 @@ class ChatGoalManagementTests(unittest.TestCase):
             return f"{text} Next check is {schedule}." if schedule else text
         if prompt in (VERIFY_GOAL, VERIFY_GOAL_STATUS, VERIFY_EDIT):
             return "YES" if self.verify_receipt else "NO"
-        if prompt == WRITE_GOAL_CLARIFICATION:
+        if prompt.startswith(WRITE_GOAL_CLARIFICATION):
             return json.dumps({"question": "Which goal do you mean, " + " or ".join(data["candidate_titles"]) + "?"})
         if prompt == VERIFY_UNSAVED_GOAL:
             return "YES"
@@ -279,6 +279,16 @@ class ChatGoalManagementTests(unittest.TestCase):
             self.ask("The pass might get here tomorrow.", session=session)
             self.assertEqual(self.goals.detail(self.card["id"])["revision"], self.card["revision"])
             self.assertEqual(len(self.goals.overview()), 2)
+
+    def test_unverified_operation_returns_a_question_about_the_saved_candidates(self):
+        self.intent = "COMPLETE"
+        self.decision = "complete"
+        self.verify = lambda: "NO"
+        self.ask("Mark the library pass reminder done.", session=unlock(self.store))
+        receipt = self.receipt()
+        self.assertTrue(receipt["answer"].endswith("?"), receipt["answer"])
+        self.assertIn(self.card["title"], receipt["answer"])
+        self.assertEqual(self.goals.detail(self.card["id"])["revision"], self.card["revision"])
 
     def test_a_quoted_time_cannot_authorize_a_different_deadline(self):
         day = (datetime.now(UTC) + timedelta(days=4)).date().isoformat()

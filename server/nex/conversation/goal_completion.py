@@ -27,3 +27,28 @@ async def completed_subject(candidates, question, generate):
         return None
     matches = [row for row in candidates if phrase.search(normalized(row["title"]))]
     return matches[0] if len(matches) == 1 else None
+
+
+async def requested_completion(candidates, question, generate):
+    """Distinguish a sibling to preserve from an outcome the owner also wants marked done."""
+    target = await completed_subject(candidates, question, generate)
+    if target is None:
+        return None
+    instructions = ("List the speaker's instructions about closing the specified saved goal. Copy each phrase that "
+                    "actually grants permission to mark it complete now, including indirect permission. An instruction "
+                    "to preserve a different goal applies to that other goal. Use an empty list if the speaker wants "
+                    "the specified goal kept open, merely reports an outcome, or is considering a future change.")
+    schema = {"type": "object", "required": ["permissions"], "additionalProperties": False,
+              "properties": {"permissions": {"type": "array", "maxItems": 4, "items": {"type": "string"}}}}
+    data = {"saved_goal": target["title"], "message": question}
+    decision = json_object(await generate(model_messages(instructions, data, schema=schema), 100) or "")
+    permissions = decision.get("permissions")
+    if not isinstance(permissions, list) or not permissions:
+        return None
+    for quote in permissions:
+        if not isinstance(quote, str) or not quote.strip():
+            return None
+        quoted = r"(?<!\w)" + re.escape(quote.strip().casefold()) + r"(?!\w)"
+        if not re.search(quoted, question.casefold()):
+            return None
+    return target

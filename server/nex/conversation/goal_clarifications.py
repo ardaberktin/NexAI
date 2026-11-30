@@ -17,14 +17,17 @@ async def compose_goal_clarification(turn, outcome, generate):
     data = {"language": turn.language, "candidate_titles": titles}
     if not 1 <= len(titles) <= 3:
         data["request"] = excerpt(turn.text, 900)
-    instructions = WRITE_GOAL_CLARIFICATION
+    guidance = WRITE_GOAL_CLARIFICATION
+    if outcome.get("needs_operation"):
+        guidance += "\nAsk what change the owner wants to make to the listed goal or goals."
+    instructions = guidance
     for _ in range(2):
         messages = model_messages(instructions, data, schema=CLARIFICATION_SCHEMA)
         question = json_object(await generate(messages, 200) or "").get("question")
         if (isinstance(question, str) and len(question.strip()) <= 480 and question.strip().endswith("?")
                 and (len(titles) > 3 or all(normalized(title) in normalized(question) for title in titles))):
             return question.strip()
-        instructions = (WRITE_GOAL_CLARIFICATION + "\nEnd with a question mark. For one to three supplied "
+        instructions = (guidance + "\nEnd with a question mark. For one to three supplied "
                         "candidate_titles, put each exact title in the question.")
     return ""
 

@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock
 
-from nex.conversation.goal_completion import completed_subject
+from nex.conversation.goal_completion import completed_subject, requested_completion
 from nex.conversation.goal_edit_fields import edit_schema
 from nex.conversation.goal_lookup import PAGE_SIZE, clarified_target
 from nex.conversation.goal_management_prompts import RESOLVE_PDF_REMOVAL
@@ -36,6 +36,16 @@ class GoalSubjectLookupTests(unittest.IsolatedAsyncioTestCase):
         rows = [{"target": number, "title": "Collect library card"} for number in (3, 7)]
         model = AsyncMock(return_value='{"subjects":["library card"]}')
         self.assertIsNone(await completed_subject(rows, "I collected my library card.", model))
+
+    async def test_protecting_a_goal_needs_separate_authorization_to_close_a_sibling(self):
+        goals = [{"target": 1, "title": "Transit pass"}, {"target": 2, "title": "Library card"}]
+        message = "Keep the library card open. I have the transit pass, so mark that one done."
+        for quote, expected in (("mark that one done", goals[0]), ("close the goal", None), ("mar", None), (None, None)):
+            with self.subTest(quote=quote):
+                model = AsyncMock(side_effect=['{"subjects":["transit pass"]}', json.dumps({"permissions": [quote] if quote else []})])
+                self.assertEqual(await requested_completion(goals, message, model), expected)
+                messages, _ = model.await_args.args
+                self.assertEqual(json.loads(messages[1]["content"]), {"saved_goal": "Transit pass", "message": message})
 
     async def test_clarification_separates_requested_and_protected_targets(self):
         candidates = [{"target": 3, "title": "Greenhouse humidity"}, {"target": 7, "title": "Greenhouse temperature"}]

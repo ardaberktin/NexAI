@@ -8,7 +8,7 @@ from ..goals import Goals
 from ..model_context import direct_generation
 from ..workspace_features import FeatureDisabled
 from ..workspace_schema import WorkspaceConflict, WorkspaceMissing
-from .goal_completion import completed_subject
+from .goal_completion import completed_subject, requested_completion
 from .goal_context import clarification_exchange, pdf_removal_history
 from .goal_edit import plan_edit
 from .goal_edit_receipt import changed_settings
@@ -135,6 +135,12 @@ async def manage_goal(store, turn, generate, operation=None, *, format_only=Fals
             candidates = [row for row in descriptions if goals[row["target"] - 1]["id"] in offered]
         if operation == "remove_pdf":
             return await remove_pdf(store, goals, candidates, context, generate)
+        if operation == "keep" and not offered and len(descriptions) > 1:
+            direct = direct_generation(generate)
+            if completed := await requested_completion(descriptions, turn.text, direct):
+                selection = context | {"requested_action": "complete", "goals": [completed]}
+                return await decide_change(store, turn, direct, goals, selection, [completed["target"]], [],
+                                           exact_titles=set(), resolved=completed)
         exact_titles = exact_title_targets(turn.text, descriptions) if format_only else set()
         if format_only and not exact_titles:
             exact_titles = set(named_targets(turn.text, descriptions))
@@ -259,7 +265,7 @@ async def decide_change(store, turn, generate, goals, context, named, pdf_candid
             selection = context
             continue
         instructions = f"{guidance}\nThe verifier rejected {result!r}. Correct the action or target, or clarify."
-    return clarify_target(context["goals"], goals) if format_only else outcome("unverified_change")
+    return clarify_target(context["goals"], goals, needs_operation=not format_only)
 
 
 async def verified_pdf_target(context, candidates, target, generate):

@@ -23,12 +23,15 @@ CASES = (
     ("preserve-sibling", LIBRARY, "Keep the library card open. I picked up the transit pass and that one can be closed.", TRANSIT),
     ("ambiguous", TRANSIT, "One of my two collection goals is done. Could you mark that one complete?", None),
     ("still-open", LIBRARY, "The transit pass hasn't arrived yet. Leave both collection goals active.", None),
+    ("completed-but-keep", TRANSIT, "I collected the transit pass, but keep its goal open until I use it. Leave the library card open too.", None),
 )
 
 
-async def run(socket, output):
+async def run(socket, output, selection=()):
     with output.open("x", encoding="utf-8") as results:
         for label, newest, prompt, expected in CASES:
+            if selection and label not in selection:
+                continue
             with TemporaryDirectory() as directory:
                 rig = Rig(Path(directory), socket, "parcel-complete")
                 try:
@@ -51,7 +54,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--socket", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--case", action="append", choices=[case[0] for case in CASES])
     args = parser.parse_args()
     socket_path = args.socket.resolve()
     restrict_io(socket_path)
-    asyncio.run(run(socket_path, args.output))
+    asyncio.run(run(socket_path, args.output, args.case))
