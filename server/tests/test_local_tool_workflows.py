@@ -146,10 +146,12 @@ class PrivateWorkflowTests(unittest.IsolatedAsyncioTestCase):
         rows = [{"title": "Order clips", "due": "2030-08-10T12:00:00-07:00"},
                 {"title": "File proofs", "due": "2030-08-10T14:00:00-07:00"}]
         generate = AsyncMock(return_value="Order clips and file proofs.")
-        answer = await compose(self.turn, {"ticktick": Evidence(rows)}, generate)
+        provider_rows = [rows[0], {"title": rows[1]["title"], "dueDate": rows[1]["due"], "projectId": "studio", "id": "r2"}]
+        answer = await compose(self.turn, {"ticktick": Evidence(provider_rows)}, generate)
         self.assertEqual(answer, "Order clips and file proofs.")
         payload = json.loads(generate.await_args.args[0][-1]["content"])
         self.assertEqual(payload["matching_tasks"], rows)
+        self.assertEqual(payload["returned_count"], 2)
         self.assertEqual(payload["question"], self.turn.text)
 
     async def test_receipts_link_native_calls_and_mail_cannot_change_the_authorized_goal(self):

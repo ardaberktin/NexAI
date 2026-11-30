@@ -36,6 +36,27 @@ class GoalProgressTests(unittest.TestCase):
                 self.assertEqual(compare_observations(Mock(return_value=json.dumps(pair)), "Compare readings.",
                                                       saved, current), pair if valid else None)
 
+    def test_pure_change_can_be_verified_without_giving_the_reader_the_reference_values(self):
+        comparison = {"previous_value": "A5", "current_value": "Q4"}
+        context = {"goal": "Report changes to the gallery's room.", "observed_values": comparison}
+        pages = {"web": [{"url": "https://gallery.example/rooms", "text": "Today's room is Q4."}]}
+        report = "The gallery moved from A5 to Q4."
+        good = comparison | {"extra_claim": None}
+        for statement, extracted, accepted in [
+            (report, good, True),
+            ("The gallery moved from Q4 to A5.", good | {"previous_value": "Q4", "current_value": "A5"}, False),
+            (report + " The cost increased.", good | {"extra_claim": "The cost increased."}, False),
+        ]:
+            with self.subTest(statement=statement):
+                model = Mock(side_effect=["NO", json.dumps(extracted)])
+                self.assertEqual(verify_web_update(model, context, pages, statement), accepted)
+                reader_input = json.loads(model.call_args.args[0][-1]["content"])
+                self.assertEqual(reader_input, {"goal": context["goal"], "proposed_update": statement})
+        for statement in (report + " Tickets cost $50.", "The gallery moved from A52 to Q4."):
+            model = Mock(return_value="NO")
+            self.assertFalse(verify_web_update(model, context, pages, statement))
+            model.assert_called_once()
+
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
         self.store = Store(folder, 0, 2**20)
