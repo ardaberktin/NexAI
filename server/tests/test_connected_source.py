@@ -102,3 +102,21 @@ class ConnectedSourceTests(unittest.IsolatedAsyncioTestCase):
             worker = Mock(side_effect=[self.public, "PUBLIC", review])
             self.assertEqual(required_sources(worker, request, {alias, "ticktick", "web"}, choices),
                              None if expected is None else expected | {alias})
+
+    async def test_changing_a_named_item_and_separately_reading_its_account(self):
+        alias, entry = next((alias, entry) for alias, entry in ACTIONS.items() if entry.tool.name == "complete_task")
+        choices = {alias: (entry.server, entry.tool)}
+        for request, role, words, expected in [
+            ("Finish Print labels in Studio.", "destination_only", None, set()),
+            ("List my tasks then finish Print labels.", "source_and_destination", "List my tasks", {"ticktick"}),
+            ("Finish the item we discussed.", "unclear", None, None),
+        ]:
+            with self.subTest(request=request):
+                replies = [json.dumps(IMMEDIATE_SCOPE), json.dumps({"role": role, "read_words": words})]
+                result = await review_scope(AsyncMock(side_effect=replies), request, [], choices, "mixed", {"ticktick"})
+                if expected is None:
+                    self.assertEqual(result, ("clarify_source", set()))
+                else:
+                    self.assertEqual(result, ("mixed" if expected else "general", expected))
+                self.assertEqual(required_sources(Mock(side_effect=replies), request, {alias, "ticktick"}, choices),
+                                 None if expected is None else expected | {alias})

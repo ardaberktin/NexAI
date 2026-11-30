@@ -54,9 +54,9 @@ def required_sources(generate, goal, selected, connected=None):
         if not quoted(json_object(raw or "").get("words"), goal):
             selected = selected - {"web", "browser"}
     source = SOURCES.get(category)
-    if source is None:
+    if source is None and category != "none":
         return None if category == "unclear" and scope.get("lookup_words") else selected
-    if not quoted(scope.get("lookup_words"), goal):
+    if source and not quoted(scope.get("lookup_words"), goal):
         return None
     for destination in conflicting_destinations(selected, selected, source):
         words = scope["lookup_words"]
@@ -66,4 +66,4 @@ def required_sources(generate, goal, selected, connected=None):
             return None
         if not needed:
             selected = selected - {destination}
-    return selected | {source}
+    return selected | {source} if source else selected

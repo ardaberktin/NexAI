@@ -143,17 +143,20 @@ async def lookup_scope(direct, data, scope, choices, readers, workflow, prerequi
             return "clarify", frozenset()
     else:
         source = SOURCES.get(category)
-    if source:
-        if not quoted(scope["lookup_words"], request):
-            return "clarify", frozenset()
+    words = scope["lookup_words"]
+    if source and not quoted(words, request):
+        return "clarify", frozenset()
+    if source or category == "none":
         for destination in conflicting_destinations(choices, prerequisites, source):
-            words = scope["lookup_words"]
             raw = await direct(destination_message(request, source, destination, words), 90)
             needed = needs_destination_read(raw, request, words)
             if needed is None:
                 return "clarify_source", frozenset()
             if not needed:
                 prerequisites = prerequisites - {destination}
+                if workflow == "mixed" and not source and not prerequisites and len(choices) == 1:
+                    workflow = "general"
+    if source:
         return "mixed", prerequisites | {source}
     if category == "unclear" and scope["lookup_words"]:
         return "clarify", frozenset()
