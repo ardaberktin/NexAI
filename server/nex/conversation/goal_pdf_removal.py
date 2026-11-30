@@ -24,11 +24,14 @@ def removal_schema(goals):
     ]}
 
 
-def removal_matches(decision, page):
+def removal_matches(decision, page, request):
     """Accept only an explicit decision for every number/title pair on this page."""
     if (decision.keys() == {"action", "reason"} and decision["action"] == "keep_settings"
             and isinstance(decision["reason"], str) and decision["reason"].strip()):
-        return outcome("no_change_requested")
+        if decision["reason"].strip().casefold() not in request.casefold():
+            raise ValueError("Quote the user's actual words that request keeping these attachments or another action.")
+        return outcome("no_change_requested", current_pdf_settings=[
+            {"title": row["title"], "pdf_enabled": bool(row.get("pdf_instruction"))} for row in page])
     if (decision.keys() != {"action", "subject", "goals"} or decision["action"] != "disable_future_pdfs"
             or not isinstance(decision["subject"], str)):
         raise ValueError("Supply keep_settings with a reason or disable_future_pdfs with subject and goals.")
@@ -64,7 +67,7 @@ async def decide_page(page, context, generate):
         if not raw:
             break
         try:
-            return removal_matches(json_object(raw), page)
+            return removal_matches(json_object(raw), page, context["question"])
         except ValueError as error:
             instructions += f"\nCorrect the output format: {error}"
     return outcome("model_unavailable")

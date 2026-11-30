@@ -68,14 +68,22 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
 
     def test_task_uses_the_requested_name_and_excludes_an_unspecified_due_date(self):
         result = apply_fields({"title": "Add File receipts", "due": "2030-04-05T12:00:00Z"},
-                              {"title_words": "File receipts", "due_words": None}, ["Add File receipts to my list."])
+                              {"instruction_prefix": "Add", "title_words": "File receipts", "due_words": None},
+                              ["Add File receipts to my list."])
         self.assertEqual(result, {"title": "File receipts"})
         due = "2030-04-05T12:00:00Z"
-        fields = {"title_words": "File receipts", "due_words": "due Friday at noon"}
+        fields = {"instruction_prefix": "Add", "title_words": "File receipts", "due_words": "due Friday at noon"}
         self.assertEqual(apply_fields({"title": "File receipts", "due": due}, fields,
                                       ["Add File receipts to my list, due Friday at noon."])["due"], due)
         with self.assertRaises(ValueError):
             apply_fields({"title": "File receipts", "due": due}, fields, ["Add File receipts to my list."])
+
+    def test_opening_command_and_repeated_verb_in_a_task_name_are_distinct_spans(self):
+        fields = {"instruction_prefix": "Put", "title_words": "Put Paint gate", "due_words": None}
+        for request, expected in [("Put Paint gate on my list.", "Paint gate"),
+                                  ("Put the task called Put Paint gate on my list.", "Put Paint gate")]:
+            result = apply_fields({"title": "Put Paint gate"}, fields, [request])
+            self.assertEqual(result["title"], expected)
 
     async def test_calendar_destination_with_no_lookup_quote_requires_an_independent_source_check(self):
         tool = Tool("add", "Create an event", {"properties": {"start": {"type": "string"}}}, False)
@@ -163,7 +171,7 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(fits_sources([{"name": "gmail"}, call], required, required, 2))
         self.assertTrue(fits_sources([{"name": "new_mail"}], {"gmail", "new_mail"}, {"gmail"}, 1))
         result = bind_scheduled_fields([call], {"goal": "Every Tuesday add Buy paper."},
-                                       lambda *args: '{"title_words":"Buy paper","due_words":null}')
+                                       lambda *args: '{"instruction_prefix":null,"title_words":"Buy paper","due_words":null}')
         self.assertEqual(result[0]["arguments"], {"title": "Buy paper"})
 
     async def test_goal_clarification_restricts_choices_to_shared_words_from_the_user(self):

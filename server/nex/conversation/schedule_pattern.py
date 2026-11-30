@@ -68,6 +68,19 @@ class Pattern:
             return True
         return self.kind == "interval" and self.minutes not in FREQUENCIES[1:]
 
+    def next_clock_occurrence(self, turn):
+        """Resolve an ordinary daily or weekly clock from the device's calendar."""
+        if (self.kind != "interval" or self.first_start not in {"implicit", "clock"} or not self.clock
+                or not (self.minutes == 1440 or self.minutes == 10080 and len(self.days) == 1)):
+            return None
+        anchor = turn.started.astimezone(time_zone(turn.zone)).replace(tzinfo=None)
+        first = datetime.combine(anchor.date(), self.clock)
+        if first <= anchor:
+            first += timedelta(days=1)
+        if len(self.days) == 1:
+            first += timedelta(days=(WEEKDAYS.index(self.days[0]) - first.weekday()) % 7)
+        return first
+
     def bind(self, tool, turn, *, new_goal=False):
         if self.kind != "interval":
             return tool
@@ -75,13 +88,9 @@ class Pattern:
         if start := tool.get("start"):
             try:
                 local = datetime.fromisoformat(start)
-                if (new_goal and self.first_start in {"implicit", "clock"} and self.clock
-                        and (self.minutes == 1440 or (self.minutes == 10080 and self.days))):
-                    anchor = turn.started.astimezone(time_zone(turn.zone)).replace(tzinfo=None)
-                    local = datetime.combine(anchor.date(), self.clock)
-                    if local <= anchor:
-                        local += timedelta(days=1)
-                if len(self.days) == 1:
+                if new_goal and (first := self.next_clock_occurrence(turn)):
+                    local = first
+                elif len(self.days) == 1:
                     local += timedelta(days=(WEEKDAYS.index(self.days[0]) - local.weekday()) % 7)
                 if self.clock:
                     local = local.replace(hour=self.clock.hour, minute=self.clock.minute)

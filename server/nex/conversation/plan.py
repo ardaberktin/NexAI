@@ -60,7 +60,6 @@ from .goal_plans import (
     MCP_GOAL_PLAN,
     GoalPlanError,
     choose_goal_target,
-    connected_schedule,
     preserve_standalone_instruction,
     review_goal_plan,
     validate_goal_action,
@@ -454,11 +453,18 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
                             "constraints in query. Supply its first future occurrence in local time as start. "
                             "Use the supplied calendar dates for weekday references. Return only JSON.")
     if connected and "edit_target" not in context:
-        frequency, weekday = await connected_schedule(context, generate)
-        if frequency is None:
+        connected_pattern = await read_pattern(context, generate)
+        if connected_pattern is None:
+            return Plan((), "model_unavailable")
+        if connected_pattern.unsupported:
+            return Plan((), "unsupported_goal_schedule")
+        if connected_pattern.kind not in {"once", "interval"}:
             return Plan((), clarify=True)
+        frequency = connected_pattern.minutes or 0
         context["mcp_frequency"] = frequency
-        context["mcp_weekday"] = weekday
+        context["mcp_weekday"] = connected_pattern.days[0] if frequency and len(connected_pattern.days) == 1 else None
+        if first := connected_pattern.next_clock_occurrence(turn):
+            context["first_clock_occurrence"] = first.isoformat(timespec="minutes")
         context["mcp_sources"] = sorted({server for server, _ in turn.mcp_tools.values()})
         selected_type = "recurring" if frequency else "once"
         names, instructions, available = {"goal"}, MCP_GOAL_PLAN, {"goal"}
