@@ -427,6 +427,9 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         if any(isinstance(p, dict) and p.get("edition_date") for p in evidence["web"].data):
             instructions += ("\nSummarize the notice published in the requested edition. The device_date resolves "
                              "today and yesterday. Distinguish the notice's publication date from the event date.")
+    if isinstance(web := current_tools.get("web"), dict) and web.get("followup_failures"):
+        instructions += ("\nThe web result records the initial lookup in unavailable and separate retry outcomes "
+                         "in followup_failures. Explain why the original lookup could not supply the answer.")
     if "python" in evidence:
         instructions += "\n" + WRITE_PYTHON
     if "skill" in evidence:

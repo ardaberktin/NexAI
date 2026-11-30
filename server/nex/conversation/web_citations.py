@@ -1,6 +1,7 @@
 """Keep source numbering stable and verify model-written web answers against actual excerpts."""
 
 import re
+from dataclasses import replace
 
 from ..goal_writing import json_object, model_messages, yes_no
 from ..store import excerpt
@@ -9,6 +10,15 @@ from .tools import Evidence, bounded
 
 
 def merge_pages(previous, current):
+    if isinstance(previous.data, dict) and isinstance(current.data, dict):
+        first, reason = previous.data.get("unavailable"), current.data.get("unavailable")
+        if first and reason:
+            # A retry can be rejected locally after the original query reached the provider.
+            # Keep the first failure and disclose only the distinct diagnostics, never private query text.
+            later = previous.data.get("followup_failures", [])
+            if reason == first or reason in later:
+                return previous
+            return replace(previous, data={**previous.data, "followup_failures": [*later, reason]})
     if not previous.sources:
         return current
     if not current.sources:

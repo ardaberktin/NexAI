@@ -177,6 +177,18 @@ class ModelConversationTests(unittest.TestCase):
         self.assertEqual(len(reviews), 2)
         self.assertEqual(json.loads(reviews[0][1]["content"])["cited_pages"], [page])
 
+    def test_search_retry_keeps_original_failure_until_a_page_is_retrieved(self):
+        initial = Evidence({"unavailable": "The search provider timed out."}, engine="web_lookup")
+        denied = Evidence({"unavailable": "A public topic is required."})
+        combined = merge_pages(initial, denied)
+        self.assertEqual(combined.data, {**initial.data, "followup_failures": [denied.data["unavailable"]]})
+        self.assertEqual(combined.engine, "web_lookup")
+        self.assertIs(merge_pages(combined, denied), combined)
+        self.assertIs(merge_pages(combined, initial), combined)
+        page = Evidence([{"number": 1, "excerpt": "The door opens at 9."}], ["schedule"], "web_lookup")
+        self.assertIs(merge_pages(combined, page), page)
+        self.assertIs(merge_pages(page, denied), page)
+
     def test_citations_keep_the_source_verified_after_a_second_search(self):
         first = {"number": 1, "title": "Welcome", "excerpt": "Consult the schedule."}
         second = {"number": 1, "title": "Schedule", "excerpt": "The door opens at 9."}
