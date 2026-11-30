@@ -21,7 +21,9 @@ CATALOG = {
            "For daily news and headlines, set date (today, yesterday, or YYYY-MM-DD). With date, omit query for general "
            "headlines or copy the user's public topic in query.",
     "browser": "Render and inspect an explicit public HTTPS webpage in a sandboxed browser. "
-               "url = exact public HTTPS URL. action = open, links, or search_page. query = search text on page.",
+               "Copy the exact HTTPS URL from the request or its referenced page. Set action to links for a "
+               "directory of hyperlinks and their destinations, search_page for a term to locate within the "
+               "page, or open for general page contents. Supply query only for search_page.",
     "skill": "Run an owner-approved reusable workspace Python skill. skill = exact skill name. "
              "arguments = optional JSON input object.",
     "python": "Offline computation. Use query for the task to compute or new code to write. "

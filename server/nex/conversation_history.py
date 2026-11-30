@@ -84,6 +84,16 @@ def watch_dialogue(store, turn):
     return history
 
 
+def last_browser_page(history):
+    """Find the page returned by the browser in the most recent applicable exchange."""
+    for item in reversed(history):
+        if item.get("kind") == "answer" and item.get("engine") == "browser" and not item.get("private"):
+            for url in item.get("sources") or ():
+                if isinstance(url, str) and url.startswith("https://"):
+                    return url
+    return None
+
+
 def prompt_history(history, *, include_tools=True, include_goal_receipts=True):
     """Keep the newest context within the local model's input budget, in spoken order."""
     remaining = 3600

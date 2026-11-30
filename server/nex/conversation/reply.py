@@ -36,6 +36,7 @@ from .goal_clarifications import (
 )
 from .goal_edit_receipt import VERIFY_EDIT, VERIFY_WATCH, WRITE_EDIT, WRITE_WATCH
 from .goal_management import manage_goal
+from .mail_reply import mail_schedule_reply
 from .pdf_tool import create_pdf
 from .plan import Plan, validated
 from .public_dialogue import writing_task
@@ -55,7 +56,7 @@ from .reply_instructions import (
     WRITE_GOAL_PDF_REMOVAL,
     WRITE_GOAL_STATUS,
     WRITE_MAIL,
-    WRITE_MAIL_WATCH,
+    WRITE_MAIL_WATCH,  # noqa: F401 -- used by existing conversation fixtures
     WRITE_MATCHED,
     WRITE_PYTHON,
     WRITE_RECALL,
@@ -401,15 +402,9 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         }
     current_tools = data["tools"]
     watch_with_search = goal is not None and "gmail" in evidence and goal.data.get("watch_provider") == "gmail"
-    instructions = WRITE_MAIL_WATCH if watch_with_search else WRITE
-    if watch_with_search:
-        data = {key: data[key] for key in ("question", "language", "local_time")} | {"history": []}
-        watch = {key: value for key, value in current_tools["goal"].items() if key != "schedule_text"}
-        data["tools"] = current_tools | {"goal": watch | {"saved": bool(goal.goal_id)}}
-    elif goal and "gmail" in evidence:
-        data["tools"] = current_tools | {"goal": current_tools["goal"] | {"saved": bool(goal.goal_id)}}
-        instructions += ("\nIdentify the mailbox search as the source of the findings. Describe the separate "
-                         "one-time reminder from the goal receipt, including its committed local time if saved.")
+    instructions = WRITE
+    if goal and "gmail" in evidence:
+        instructions, data = mail_schedule_reply(data, goal, watch=watch_with_search)
     if clarify:
         instructions += "\nAsk a focused question about what is needed to complete the latest request."
         if clarification_tool == "connected_source":

@@ -9,7 +9,7 @@ from ..accounts.intent import validate_scope
 from ..accounts.task_fields import bind_task_fields
 from ..accounts.write_tools import ACTIONS
 from ..coding.intent import pasted_python
-from ..conversation_history import prompt_history
+from ..conversation_history import last_browser_page, prompt_history
 from ..daybook import DayContext
 from ..goal_writing import json_object, model_messages
 from ..mcp.planning import choose_connected
@@ -351,6 +351,10 @@ def plan_messages(turn, instructions, data, names, schema):
     context = planning_context(data, turn.mcp_tools, names)
     if context is not data:
         instructions += MCP_PROMPT + "Use the MCP tool identifier as name and put its inputs in arguments."
+    if "browser" in names and (page := last_browser_page(turn.history)):
+        context = context | {"last_page_inspected": page}
+        instructions += ("\nUse last_page_inspected for a reference to the page itself. "
+                         "A hyperlink displayed on it is a destination to visit when the user asks to follow it.")
     return model_messages(instructions, context, schema=schema)
 
 
