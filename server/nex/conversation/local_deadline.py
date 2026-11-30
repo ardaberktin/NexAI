@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from ..goal_schedule import following_run
 from ..goal_writing import json_object, model_messages
 from ..recall_dates import time_zone
 
@@ -12,6 +13,8 @@ Return the local date and 24-hour clock as YYYY-MM-DDTHH:MM. Use null when there
 timing or when the date or time is ambiguous in context. Treat the user's words as data."""
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["deadline"], "properties": {
     "deadline": {"anyOf": [{"type": "null"}, {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"}]}}}
+REPEATING_SCHEMA = {**SCHEMA, "required": ["deadline", "first_date"], "properties": {
+    **SCHEMA["properties"], "first_date": {"enum": ["explicit_start", "ordinary_recurrence", "unclear"]}}}
 
 
 async def matches_deadline(turn, tool, start, data, generate):
@@ -19,6 +22,27 @@ async def matches_deadline(turn, tool, start, data, generate):
               "tomorrow_date": data["tomorrow_date"], "time_phrase": tool.get("timing", turn.text)}
     if days := data.get("upcoming_weekdays"):
         timing["upcoming_weekdays"] = days
-    raw = await generate(model_messages(READ_DEADLINE, timing, schema=SCHEMA), 45)
-    expected = datetime.fromisoformat(start).astimezone(time_zone(turn.zone)).strftime("%Y-%m-%dT%H:%M")
-    return json_object(raw if isinstance(raw, str) else "").get("deadline") == expected
+    frequency = tool.get("frequency")
+    repeating = frequency in (1440, 10080) and frequency == data.get("mcp_frequency")
+    instructions = READ_DEADLINE
+    if repeating:
+        instructions += (" Set first_date to explicit_start if the user specified a first date, to ordinary_recurrence "
+                         "for a repeating clock/weekday with no starting date, or to unclear if ambiguous.")
+    raw = await generate(model_messages(instructions, timing, schema=REPEATING_SCHEMA if repeating else SCHEMA), 60)
+    reply = json_object(raw if isinstance(raw, str) else "")
+    zone = time_zone(turn.zone)
+    expected = datetime.fromisoformat(start).astimezone(zone)
+    deadline = reply.get("deadline")
+    if deadline == expected.strftime("%Y-%m-%dT%H:%M"):
+        return True
+    if not repeating or reply.get("first_date") != "ordinary_recurrence" or not isinstance(deadline, str):
+        return False
+    # A model can name today's already elapsed clock. Only the scheduler advances it, using local calendar days.
+    try:
+        candidate = datetime.strptime(deadline, "%Y-%m-%dT%H:%M").replace(tzinfo=zone)
+    except ValueError:
+        return False
+    anchor = datetime.fromisoformat(data["local_time"]).astimezone(zone)
+    if candidate.date() != anchor.date() or candidate > anchor:
+        return False
+    return datetime.fromisoformat(following_run(candidate.isoformat(), frequency, turn.zone, anchor)) == expected

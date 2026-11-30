@@ -23,7 +23,9 @@ from nex.live.dialogue import Turn
 from nex.pdf.artifacts import content
 from nex.personal_files import PersonalFiles
 from nex.privacy import public
+from nex.privacy.keys import validate_session
 from nex.privacy.requests import question_time, resolve
+from nex.privacy.state import AccessDenied
 from nex.sentinel import PendingActions
 from nex.skills_sandbox import SkillsManager
 from nex.weather import Weather
@@ -145,7 +147,21 @@ class Rig(Conversation):
             opts["attachments"] = [shapes()]
         if self.case == "model-thinking":
             opts["thinking"] = self.thinking
-        return public.chat(self.assistant, identifier, "mac", prompt, "auto", ZONE, **opts)
+        try:
+            return public.chat(self.assistant, identifier, "mac", prompt, "auto", ZONE, **opts)
+        except AccessDenied:
+            # Slow or queued inference can outlive the fixture's five-minute unlock. Exercise
+            # the signed-in owner's normal re-unlock and replay the same request at most once.
+            with self.store.privacy.transaction() as db:
+                try:
+                    validate_session(db, "mac", opts["session"])
+                except AccessDenied:
+                    pass
+                else:
+                    raise
+            self.decisions.append({"operator": "fixture owner unlocked again after session expiry"})
+            opts["session"] = unlock(self.store, token=opts["session"])
+            return public.chat(self.assistant, identifier, "mac", prompt, "auto", ZONE, **opts)
 
     def state(self):
         store = self.store

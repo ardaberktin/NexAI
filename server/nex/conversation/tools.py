@@ -214,6 +214,8 @@ def archive_result(store, turn, tool):
         require_enabled(store, "activities")
         if "mode" in tool:
             rows = selected_activity(store, tool, turn.zone, turn.started, turn.exclude)
+            if tool["mode"] == "current" and not rows:
+                return Evidence({"status": "no_recent_observation", "observations": []}, engine="archive_search")
         else:
             rows = activity_evidence(store, turn.text, turn.zone, turn.started, exclude=turn.exclude,
                                      scope=recall_dates(tool.get("date", ""), turn.zone, turn.started))

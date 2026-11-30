@@ -222,6 +222,8 @@ class AccountWriteEntryPoints(HostedAccountFixture):
 
         def goal_model(messages, _tokens):
             data = json.loads(messages[1]["content"])
+            if data.keys() == {"request", "history"}:
+                return json.dumps(IMMEDIATE_SCOPE)
             if "latest_request" in data:
                 self.assertEqual(data["latest_request"], prompt)
                 return "WRITE"

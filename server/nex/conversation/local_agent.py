@@ -98,8 +98,11 @@ def local_agent(generate, instructions, tools, output_type, *, retries=1):
             native = False
         return await text_tool_response(generate, instructions, messages, definitions)
 
-    return Agent(FunctionModel(complete, model_name="nex-local"), system_prompt=instructions,
-                 tools=tools, output_type=output_type, retries=retries)
+    agent = Agent(FunctionModel(complete, model_name="nex-local"), system_prompt=instructions,
+                  tools=tools, output_type=output_type, retries=retries)
+    # Private tool inputs and results must stay local even if the host enabled global tracing.
+    agent.instrument = False
+    return agent
 
 
 LIMITS = UsageLimits(request_limit=4, tool_calls_limit=3)

@@ -94,7 +94,11 @@ def finish_prompt(goals, row, result, anchor, epoch):
         next_run = following_run(row["scheduled_at"], row["interval_minutes"], row["zone"], anchor)
         latest, checked = current["latest"], current["last_checked"]
         for outcome in result.writes.values():
-            if outcome["status"] != "ok":
+            if outcome["status"] == "approval_required":
+                title = "Tool call awaiting approval"
+            elif outcome["status"] == "denied":
+                title = "Tool call denied"
+            elif outcome["status"] != "ok":
                 title = "MCP tool call needs review"
             else:
                 title = "MCP write call completed" if outcome["operation"] == "write" else "MCP read completed"

@@ -27,7 +27,7 @@ from nex.conversation.mail_watch_plan import (
     PLAN_MAIL_CHECK_AND_WATCH,
     PLAN_MAIL_WATCH,
 )
-from nex.conversation.question_quotes import SELECT_QUOTES
+from nex.conversation.question_quotes import SELECT_PAGE, SELECT_QUOTES
 from nex.conversation.reply import (
     VERIFY_GOAL,
     WRITE,
@@ -107,10 +107,16 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             if recorded is None:
                 return "{}"
             return json.dumps(recorded(json.loads(messages[1]["content"])))
+        if prompt == SELECT_PAGE:
+            data = json.loads(messages[1]["content"])
+            calls = plan({"question": data["latest_request"]}) if callable(plan) else plan
+            tool = next(tool for tool in calls if tool["name"] == "past_questions")
+            origin = "before_previous_page" if tool.get("before") == "last_result" else "latest"
+            return json.dumps({"count": tool.get("count", 1), "origin": origin})
         if prompt == SELECT_QUOTES:
             payload = json.loads(messages[1]["content"])
-            selected = quotes(payload) if quotes else [item["number"] for item in payload["candidates"][:payload["count"]]]
-            return json.dumps({"indices": selected})
+            selected = quotes(payload) if quotes else [item["number"] for item in payload["candidates"]]
+            return json.dumps({"eligible": [item["number"] in selected for item in payload["candidates"]]})
         if prompt == PLAN_MAIL:
             payload = json.loads(messages[1]["content"])
             calls = plan(payload) if callable(plan) else plan

@@ -10,7 +10,7 @@ from nex.goals import Goals
 from nex.mcp import MCPError
 from nex.mcp.connections import catalog
 from nex.mcp.tool import Tool
-from test_mcp_connections import NOW, WRITE, MCPFixture
+from test_mcp_connections import IMMEDIATE_SCOPE, NOW, WRITE, MCPFixture
 
 
 class MCPGoalWriteTests(MCPFixture):
@@ -31,9 +31,12 @@ class MCPGoalWriteTests(MCPFixture):
 
     def generate(self, messages, _tokens):
         data = json.loads(messages[1]["content"])
+        if data.keys() == {"request", "history"}:
+            return json.dumps(IMMEDIATE_SCOPE)
         if "latest_request" in data:
             self.assertEqual(data["latest_request"], self.prompt)
             self.assertFalse(data["allow_read"])
+            self.assertEqual(data["scheduled_occurrence"]["goal_id"], self.id)
             return self.verdict
         if "evidence" in data:
             self.latest_evidence = data["evidence"]

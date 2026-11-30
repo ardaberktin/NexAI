@@ -9,6 +9,7 @@ from pydantic_ai import ToolOutput, UnexpectedModelBehavior, UsageLimitExceeded
 
 from ..goal_writing import json_object, model_messages
 from ..model_context import direct_generation
+from ..web_intent import PRIVATE, literal_web_topic
 from .local_agent import LIMITS, local_agent
 from .plan import Plan, validated
 
@@ -52,6 +53,14 @@ async def plan_web(context, generate):
     except (UnexpectedModelBehavior, UsageLimitExceeded):
         return Plan((), "model_unavailable")
     choice = result.output
-    if isinstance(choice, News):
-        return validated([{"name": "web", "date": str(choice.day), "query": choice.topic}])
-    return validated([{"name": "web", "query": choice.query}])
+    tool = ({"name": "web", "date": str(choice.day), "query": choice.topic} if isinstance(choice, News)
+            else {"name": "web", "query": choice.query})
+    if PRIVATE.search(tool["query"]):
+        # A generated date or identifier can resemble sensitive data. Try a subject taken
+        # solely from the user's request. The existing egress checks still apply at dispatch.
+        subject = await public_topic(context["question"], direct_generation(generate))
+        if subject and not PRIVATE.search(subject) and literal_web_topic(context["question"], subject):
+            tool["query"] = subject
+        else:
+            return Plan((), clarify=True)
+    return validated([tool])

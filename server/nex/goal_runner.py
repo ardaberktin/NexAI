@@ -188,7 +188,7 @@ def scoped_tool(tool, goal, anchor, generate):
     return tool
 
 
-def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, taint=None):
+def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, local_time, taint=None):
     alias = call["name"]
     server, tool, access = call_profile(store, alias, scheduled=True)
     approval = None
@@ -202,8 +202,10 @@ def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, taint=Non
             return {"status": "skipped", "tool": tool.name, "server": server,
                     "detail": "This connected account already had a write attempt for this goal run."}
         args = review_arguments(call)
-        context = {name: format_evidence(name, value) for name, value in evidence.items()}
-        message = review_messages(goal["prompt"], server, tool, args, access, evidence=context, due_occurrence=True)
+        context = {name: value if is_alias(name) and len(json.dumps(value)) <= 1_450 else format_evidence(name, value)
+                   for name, value in evidence.items()}
+        occurrence = {"goal_id": write_run.goal_id, "due_at": write_run.due, "current_local_time": local_time}
+        message = review_messages(goal["prompt"], server, tool, args, access, evidence=context, occurrence=occurrence)
         operation = reviewed_operation(generate(message, 12) if generate else None, access)
         if operation is None:
             raise MCPError("Nex could not authorize this operation for the goal and tool access.")
@@ -217,7 +219,7 @@ def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, taint=Non
                     source_type="goal", source_id=goal["id"], goal_id=goal["id"],
                     tool_alias=alias, server_name=server, tool_name=tool.name, operation="write",
                     arguments=args, summary=f"{server}: {tool.name}",
-                    tainted=True, reason="Scheduled goal read external untrusted content before writing.",
+                    tainted=True, reason="Scheduled goal read external untrusted content before writing.", write_run=write_run,
                 )
                 return {"status": "approval_required", "tool": tool.name, "server": server, "pending_action": pending}
             if verdict != "READ" or operation != Access.READ:
@@ -227,6 +229,8 @@ def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, taint=Non
         taint.mark(alias, read_only_mcp=True)
     if tool.read_only and result["status"] != "ok":
         raise MCPError(f'The MCP tool {tool.name} could not supply data for this goal.')
+    if tool.read_only:
+        result = result | {"read_arguments": call["arguments"]}
     return result
 
 
@@ -239,7 +243,7 @@ def run_prompt(store, row, anchor, generate, classify, *, epoch=None):
         result = PromptResult(error=str(exc))
     if write_run is not None:
         result.writes = write_run.receipts()
-        if result.writes and any(outcome["status"] != "ok" for outcome in result.writes.values()):
+        if any(outcome["status"] not in {"ok", "approval_required", "denied"} for outcome in result.writes.values()):
             result.error = result.error or "The connected service could not confirm every MCP operation."
     return result
 
@@ -293,6 +297,10 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     if active_mem := ActiveMemory(store).context_bundle(goal["prompt"], limit=4):
         context["active_memory"] = active_mem
     instructions = MAIL_EXECUTE if has_mail else EXECUTE
+    if evidence.get("web"):
+        instructions += ("\nCite web facts using the URL of the page actually retrieved. Links mentioned "
+                         "inside its text are not independently read sources. Attribute other facts to "
+                         "the tool that supplied them.")
     if goal_state:
         instructions += ("\nThe saved goal_state and previous_update describe the previous run. For a "
                          "change alert, compare the relevant value from that run with the value in this "
@@ -354,7 +362,8 @@ def collect_evidence(store, goal, anchor, generate, tools, watches, write_run, d
             continue
         try:
             if is_alias(name):
-                value = scheduled_mcp(store, goal, tool, generate, write_run, evidence, taint=taint)
+                value = scheduled_mcp(store, goal, tool, generate, write_run, evidence,
+                                      local_time=data["local_time"], taint=taint)
             else:
                 value = evidence_for(store, goal, anchor, scoped_tool(tool, goal, anchor, generate))
                 taint.mark(name)

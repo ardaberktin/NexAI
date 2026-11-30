@@ -1,18 +1,21 @@
 import json
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock, patch
 
-from nex.accounts.task_fields import apply_fields, bind_scheduled_fields
+from nex.accounts.task_fields import apply_fields, bind_scheduled_fields, field_request
 from nex.accounts.write_tools import ACTIONS
 from nex.conversation.goal_lookup import shared_title_candidates
 from nex.conversation.local_deadline import matches_deadline
-from nex.conversation.question_quotes import select_quotes
+from nex.conversation.plan import Plan
+from nex.conversation.question_quotes import question_page, select_quotes
 from nex.conversation.verify_tool_reply import verified_tool_reply
 from nex.conversation_recall import QuestionCandidates
 from nex.mcp.request_scope import review_scope
+from nex.mcp.scheduled_scope import required_sources
 from nex.mcp.tool import Tool
-from nex.scheduled_plan import fits_sources
+from nex.privacy.planned import review_goal_scope
+from nex.scheduled_plan import fits_sources, plan_for, read_plan
 from test_mcp_connections import IMMEDIATE_SCOPE
 
 
@@ -42,6 +45,15 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, ("schedule", set()))
         model.assert_awaited_once()
 
+    async def test_repeated_invocation_cannot_be_written_as_a_single_due_date(self):
+        scope = IMMEDIATE_SCOPE | {"time_expression": "Each Monday", "applies_to": "repeated_invocations"}
+        model = AsyncMock(return_value=json.dumps(scope))
+        task = Tool("create", "Create a task", {"properties": {"due": {"format": "date-time"}}}, False)
+        result = await review_scope(model, "Each Monday add a task.", [], {"create": ("Tasks", task)},
+                                    "schedule", frozenset())
+        self.assertEqual(result, ("recurring", set()))
+        model.assert_awaited_once()
+
     async def test_grounded_item_time_recovers_a_calendar_action_and_an_unquoted_fake_schedule(self):
         event = Tool("create_event", "Create a calendar event", {"properties": {"start": {"type": "string"}}}, False)
         catalog = {"create": ("calendar", event)}
@@ -64,12 +76,30 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             apply_fields({"title": "File receipts", "due": due}, fields, ["Add File receipts to my list."])
 
+    def test_title_span_is_bounded_by_the_proposed_name_and_keeps_the_destination_separate(self):
+        request = "Put Collect invoices on my Home list, due Friday."
+        data, schema = field_request({"title": "Put Collect invoices", "list": "Home"}, request)
+        self.assertEqual(data["destination_list"], "Home")
+        self.assertIn("Collect invoices", schema["properties"]["title_words"]["enum"])
+        self.assertNotIn("Home", schema["properties"]["title_words"]["enum"])
+        with self.assertRaises(ValueError):
+            field_request({"due": "2031-02-05"}, request)
+
     async def test_latest_eligible_archived_question_uses_storage_order_and_keeps_its_cursor(self):
         entries = (("Hello", "q-3", {"turn": "3"}), ("Where is the library?", "q-2", {"turn": "2"}),
                    ("Who founded it?", "q-1", {"turn": "1"}))
-        model = AsyncMock(return_value='{"indices":[3,2]}')
+        model = AsyncMock(return_value='{"eligible":[false,true,true]}')
         result = await select_quotes(SimpleNamespace(text="My most recent question?"), QuestionCandidates(1, entries), model)
         self.assertEqual(result, ({"questions": ["Where is the library?"]}, ["q-2"], {"turn": "2"}))
+
+    async def test_question_pagination_can_continue_or_start_fresh_with_an_existing_cursor(self):
+        turn = SimpleNamespace(text="And the earlier two?", history=[{"text": "A prior question", "recall_cursor": {"turn": "2"}}])
+        calls = [{"name": "past_questions", "before": "last_result", "count": 1}]
+        for origin in ("before_previous_page", "latest"):
+            model = AsyncMock(return_value=json.dumps({"origin": origin, "count": 2}))
+            tool, = await question_page(turn, calls, model)
+            self.assertEqual(tool["count"], 2)
+            self.assertEqual(tool.get("before"), "last_result" if origin == "before_previous_page" else None)
 
     async def test_deadline_is_resolved_independently_in_the_devices_zone(self):
         turn = SimpleNamespace(text="Yarın saat üçte bana hatırlat.", zone="Europe/Istanbul")
@@ -79,6 +109,18 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await matches_deadline(turn, {"timing": "Yarın saat üçte"},
                                                    f"2030-03-18T{hour}:00+00:00", data, model), expected)
         self.assertNotIn("proposed", model.await_args.args[0][-1]["content"])
+
+    async def test_repeating_local_clock_advances_across_dst_only_for_an_ordinary_recurrence(self):
+        turn = SimpleNamespace(text="Every day at nine, check the inventory.", zone="America/New_York")
+        data = {"local_time": "2030-03-09T15:00-05:00", "tomorrow_date": "2030-03-10", "mcp_frequency": 1440}
+        tool = {"frequency": 1440}
+        start = "2030-03-10T13:00+00:00"
+        for basis, clock, proposed, expected in [
+            ("ordinary_recurrence", "09:00", start, True), ("explicit_start", "09:00", start, False),
+            ("ordinary_recurrence", "08:00", start, False), ("ordinary_recurrence", "09:00", "2030-03-11T13:00Z", False),
+        ]:
+            model = AsyncMock(return_value=json.dumps({"first_date": basis, "deadline": f"2030-03-09T{clock}"}))
+            self.assertEqual(await matches_deadline(turn, tool, proposed, data, model), expected)
 
     async def test_mail_summary_can_establish_a_read_only_when_grounded(self):
         classifications = json.dumps({"mail_search": "none", "saved_watch": False, "cadence": None,
@@ -106,3 +148,39 @@ class ScopeTests(unittest.IsolatedAsyncioTestCase):
         for quote, expected in [("meeting", choices[:2]), ("Library", []), ("please", [])]:
             model = AsyncMock(return_value=json.dumps({"words": quote}))
             self.assertEqual(await shared_title_candidates(choices, context, model), expected)
+
+    def test_scheduled_private_read_requires_distinct_authorization_for_a_public_lookup(self):
+        operation = {"create", "web"}
+        fields = json.dumps(IMMEDIATE_SCOPE | {"lookup_words": "my email", "lookup_source": "mailbox"})
+        for words, allowed in [(None, {"create", "gmail"}), ("the public timetable", {"create", "gmail", "web"})]:
+            model = Mock(side_effect=[fields, json.dumps({"words": words})])
+            goal = "Read my email and the public timetable, then add the change."
+            self.assertEqual(required_sources(model, goal, operation), allowed)
+        self.assertIsNone(required_sources(lambda *_: "{}", "Read and file the receipt.", operation))
+
+    def test_scheduled_browser_requires_an_address_from_the_saved_task(self):
+        url = "https://library.example.test/notices"
+        for goal, offered in (("Look up the latest library notice.", False), (f"Open {url} and read its title.", True)):
+            model = Mock(return_value='{"sources":["none"]}')
+            self.assertEqual(plan_for(model, {"goal": goal}), [])
+            schema = model.call_args.args[0].response_format["json_schema"]["schema"]
+            names = schema["properties"]["sources"]["anyOf"][1]["items"]["enum"]
+            self.assertEqual("browser" in names, offered)
+            call = {"tools": [{"name": "browser", "url": url}]}
+            self.assertEqual(read_plan(call, {"goal": goal}), call["tools"] if offered else None)
+
+
+class ApprovedGoalScopeTests(unittest.TestCase):
+    def test_approved_goal_retry_can_resolve_an_edit_only_from_the_owners_directory(self):
+        assistant, turn = Mock(), SimpleNamespace(private_chat=False, journal=None, prompt=Mock(return_value={}))
+        failure = Plan((), "unsupported_goal_schedule")
+        with patch("nex.privacy.planned.routing_titles", return_value=("Library return",)) as titles, \
+                patch("nex.privacy.planned.generator"), patch("nex.privacy.planned.saved_action", new_callable=AsyncMock) as review:
+            review.return_value = SimpleNamespace(label="delete")
+            self.assertIs(review_goal_scope(assistant, turn, failure), failure)
+            review.return_value = SimpleNamespace(label="edit")
+            self.assertEqual(review_goal_scope(assistant, turn, failure).tools, ({"name": "manage_goal", "operation": "edit"},))
+            turn.private_chat = True
+            titles.reset_mock()
+            self.assertIs(review_goal_scope(assistant, turn, failure), failure)
+            titles.assert_not_called()

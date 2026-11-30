@@ -13,7 +13,7 @@ from pydantic_ai import UnexpectedModelBehavior
 from nex.conversation.activity_planning import plan_activities
 from nex.conversation.agenda_planning import plan_agenda
 from nex.conversation.clock_planning import plan_clock
-from nex.conversation.local_agent import native_response
+from nex.conversation.local_agent import local_agent, native_response
 from nex.conversation.mail_planning import plan_mail
 from nex.conversation.mail_reminder import collect_mail_reminder
 from nex.conversation.one_time_reminder import plan_personal_reminder
@@ -22,6 +22,7 @@ from nex.conversation.reply import run
 from nex.conversation.sync import make_turn
 from nex.conversation.tools import fetch
 from nex.conversation.weather_planning import plan_weather
+from nex.conversation.web_planning import plan_web
 from nex.goals import Goals
 from nex.live.daybook_socket import daybook_socket
 from nex.live.dialogue import Dialogue
@@ -90,6 +91,17 @@ class PrivateWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(read.call_args.kwargs["describe_empty"])
                 self.assertTrue(read.call_args.args[1].lists)
                 self.assertEqual(result.data, {"status": "ok", "visible_lists": [], "detail": ""})
+
+    def test_local_tool_agents_explicitly_disable_tracing(self):
+        self.assertIs(local_agent(AsyncMock(), "Classify a local request.", [], str).instrument, False)
+
+    async def test_sensitive_web_proposals_require_a_literal_public_subject(self):
+        context = {"question": "What time does the public ferry leave today?"}
+        proposal = json.dumps(call("search_public_web", {"query": "public ferry timetable 2026-11-27"}, "search"))
+        for subject, expected in (("public ferry", "public ferry"), ("my bank account", None), ("unrelated", None)):
+            generate = AsyncMock(side_effect=[proposal, json.dumps({"subject": subject})])
+            plan = await plan_web(context, generate)
+            self.assertEqual(plan.tools[0]["query"] if plan.tools else None, expected)
 
     async def test_activity_clock_window_and_latest_day_use_local_calendar_time(self):
         self.turn.started = datetime.fromisoformat("2026-11-28T03:00:00+00:00")

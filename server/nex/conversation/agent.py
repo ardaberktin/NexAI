@@ -88,7 +88,7 @@ def _tool_signature(tool):
 
 
 async def decide_next_step(request_text, evidence, executed_signatures, available_tools, generate, *,
-                           goal_state=None, local_time=""):
+                           goal_state=None, local_time="", followup_failures=()):
     """Ask the model whether to finish or run up to 2 follow-up tools."""
     allowed = sorted(set(available_tools) & (FOLLOWUP_SAFE_TOOLS | {t for t in available_tools if is_alias(t)}))
     if not allowed:
@@ -101,12 +101,15 @@ async def decide_next_step(request_text, evidence, executed_signatures, availabl
     }
     if goal_state:
         payload["goal_state"] = goal_state
+    if followup_failures:
+        payload["unsuccessful_followups"] = list(followup_failures)
     prompt = GOAL_STEP_PROMPT if goal_state is not None else NEXT_STEP_PROMPT
     if allowed == ["web"]:
         calls = map(dict, sorted(executed_signatures))
         payload["attempted_queries"] = [call["query"] for call in calls if call.get("name") == "web" and "query" in call]
-        prompt += ("\nCompare the requested fact with the excerpts. When a result points to another public page "
-                   "that could contain the missing fact, refine the search using that page's title and subject.")
+        prompt += ("\nCompare the requested fact with the excerpts. Only an address supplied by the user can be "
+                   "opened directly. When an excerpt points to a page containing a missing fact, search for "
+                   "its title and public subject in plain words. Use a different query than the attempts listed.")
     raw = await generate(model_messages(prompt, payload, schema=step_schema(allowed)), 220)
     decision = json_object(raw if isinstance(raw, str) else "")
     if decision.get("action") != "call_tools":

@@ -65,10 +65,12 @@ async def verified_tool_reply(question, draft, tools, local_time, generate):
             return False
         # A direct summary may never mention searching. Verify the actual excerpt and attribution
         # independently before accepting it as a completed read.
-        instructions = ("Does this answer accurately communicate specific information from the returned email "
-                        "in response to the request? Check the actual email content and attribution. Quoted "
-                        "dialogue is part of the message. Answer NO for a denial, unsupported claim, an offer "
-                        "to search, or an answer that omits the result. Answer only YES or NO.")
+        instructions = ("Judge only what the answer says about the mailbox read. Does it identify a returned "
+                        "message as found or accurately describe its contents? Identifying a found message by "
+                        "its subject is sufficient for a request to act on it. Quoted dialogue belongs to "
+                        "the message. Ignore separate operations such as a change pending approval. Answer NO "
+                        "for a denied search, an offer to search, a mailbox claim absent from the evidence, "
+                        "or an answer that omits the mail result. Answer only YES or NO.")
         evidence = {key: data[key] for key in ("question", "draft", "returned_messages")}
         if yes_no(await generate(model_messages(instructions, evidence), 8)) is not True:
             return False

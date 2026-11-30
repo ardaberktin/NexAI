@@ -75,6 +75,7 @@ from .mail_watch_plan import (
 )
 from .plan_validation import Plan, validated
 from .planning_schema import plan_schema
+from .question_quotes import question_page
 from .routing_prompt import Route, route_turn
 from .schedule_pattern import read_delivery, read_pattern
 
@@ -530,6 +531,7 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
             validate_goal_action(plan.tools, goal_review)
             tools = await repair_calendar_scopes(turn, plan.tools, generate)
             tools = await repair_document_search(turn, tools, generate)
+            tools = await question_page(turn, tools, generate)
             tools = await bind_task_fields(turn, tools, generate)
             plan = validated(tools)
             validate_context(turn, plan)

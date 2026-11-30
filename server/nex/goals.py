@@ -182,6 +182,7 @@ class Goals:
                 db.execute("DELETE FROM mcp_goal_runs WHERE goal_id=?", (identifier,))
                 db.execute("DELETE FROM goal_mail_review WHERE goal_id=?", (identifier,))
                 db.execute("DELETE FROM pending_actions WHERE goal_id=?", (identifier,))
+                db.execute("DELETE FROM goal_action_occurrences WHERE goal_id=?", (identifier,))
                 db.execute("DELETE FROM goal_action_grants WHERE goal_id=?", (identifier,))
                 goal_follow_ups.delete(db, identifier)
                 db.execute("DELETE FROM goals WHERE id=?", (identifier,))
