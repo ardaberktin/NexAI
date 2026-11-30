@@ -40,6 +40,25 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((context["question"], context["history"][0]["content"]),
                              (self.turn.text, self.turn.history[0]["text"]))
 
+    async def test_empty_archive_lookup_keeps_the_immediate_exchange_available_for_a_revision(self):
+        self.turn.recalled_chat = {"status": "no_match", "exchanges": []}
+        generate = AsyncMock(side_effect=['{"mode":"rewrite_answer"}', '{"operation":"none"}', "Updated explanation."])
+        self.assertEqual(await compose(self.turn, {}, generate), "Updated explanation.")
+        prompt = generate.await_args.args[0]
+        data = json.loads(prompt[1]["content"])
+        self.assertEqual(prompt[0]["content"], REWRITE)
+        self.assertEqual(data["previous_answer"], self.turn.history[1]["text"])
+        self.assertEqual(data["recalled_chat"], self.turn.recalled_chat)
+
+    async def test_an_unresolved_reference_to_an_older_exchange_retains_the_actual_lookup_result(self):
+        self.turn.recalled_chat = {"status": "no_match", "exchanges": []}
+        self.turn.text = "What was in the plan we discussed last month?"
+        generate = AsyncMock(side_effect=['{"mode":"follow_up"}', "I couldn't find that earlier plan."])
+        self.assertEqual(await compose(self.turn, {}, generate), "I couldn't find that earlier plan.")
+        prompt = generate.await_args.args[0]
+        self.assertEqual(json.loads(prompt[1]["content"])["recalled_chat"], self.turn.recalled_chat)
+        self.assertNotIn(prompt[0]["content"], (FOLLOW_UP, REWRITE))
+
     async def test_follow_up_can_compare_the_options_nex_just_suggested(self):
         self.turn.history = ({"kind": "question", "text": "Where could we hold the club meeting?"},
                              {"kind": "answer", "text": "The garden or the study room."})

@@ -40,6 +40,9 @@ def conversation_context(data):
 
 async def writing_task(turn, data, generate):
     history = data["history"]
+    recall = turn.recalled_chat
+    if recall is not None and (recall.get("status") != "no_match" or len(history) < 2):
+        return None
     if not history:
         return PUBLIC, conversation_context(data)
     if len(history) < 2 or [item["role"] for item in history[-2:]] != ["user", "assistant"]:
@@ -53,6 +56,6 @@ async def writing_task(turn, data, generate):
         if comparison := await comparison_task(previous["content"], turn, generate):
             return comparison
         return REWRITE, exchange | {"language": turn.language, "spoken": turn.spoken}
-    if mode == "follow_up":
+    if mode == "follow_up" and recall is None:
         return FOLLOW_UP, conversation_context(data)
     return None

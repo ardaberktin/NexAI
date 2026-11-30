@@ -481,11 +481,13 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
     if verify_actions:
         instructions += "\nUse conversation history to understand references. Only tools describes actions in this turn."
     original_context = data
-    public_conversation = not (evidence or clarify or turn.private_chat or turn.journal or turn.recalled_chat is not None
+    public_conversation = not (evidence or clarify or turn.private_chat or turn.journal
                                or turn.attachments or preferences or active_memory or verify_actions
                                or any(item.get("private") for item in turn.history))
     if public_conversation and (task := await writing_task(turn, data, generate)):
         instructions, data = task
+        if turn.recalled_chat is not None:
+            data = data | {"recalled_chat": turn.recalled_chat}
     messages = _with_attachments(model_messages(instructions, data), turn.attachments)
     text = await generate(messages, tokens)
     if repeats_previous_reply(original_context, text):
