@@ -9,6 +9,7 @@ from math import ceil
 from pathlib import Path
 from statistics import median
 
+from client_checks import verify_native_clients
 from library_checks import LIBRARY_SERIES, verify_libraries
 
 HERE = Path(__file__).resolve().parent
@@ -37,7 +38,7 @@ def load_evidence():
         for line in source:
             record = json.loads(line)
             series = record.pop("series")
-            if series in LIBRARY_SERIES or series in {"targeted", "alternate wording"}:
+            if series in LIBRARY_SERIES or series in {"targeted", "alternate wording", "native client", "native client source"}:
                 components[series].append(record)
             if series != "matrix":
                 continue
@@ -146,6 +147,7 @@ def verify():
         times = sorted(int(r["first_text_ms"]) for r in rows)
         print(f"{' / '.join(group)} first text in ms, median {median(times):g}, p95 {times[ceil(.95 * len(times)) - 1]}")
     verify_libraries(components, table("memory.csv"), table("licenses.csv"))
+    verify_native_clients(components["native client"], components["native client source"], fingerprint)
     verify_public_chat(observations)
     verify_priority(components)
 
