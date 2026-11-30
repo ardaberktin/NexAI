@@ -36,7 +36,7 @@ def load_evidence():
         for line in source:
             record = json.loads(line)
             series = record.pop("series")
-            if series in (*SPEECH, "bilingual OCR", "turkish-suffix-forms", "candidate-offline", "semantic-scan-scale",
+            if series in (*SPEECH, "read-aloud-voices", "bilingual OCR", "turkish-suffix-forms", "candidate-offline", "semantic-scan-scale",
                           "targeted", "alternate wording", "MCP processing"):
                 components[series].append(record)
             if series != "matrix":
@@ -88,6 +88,14 @@ def verify_components(evidence):
     missing = offline["missing_socket"]
     assert not offline["external_connection_attempts"] and missing["reply"]["engine"] == "model_unavailable"
     assert not missing["speech"] and not missing["reply"]["text"]
+
+    clips = evidence["read-aloud-voices"]
+    assert len(clips) == 2 and {(clip["device"], clip["language"]) for clip in clips} == {("mac", "en"), ("iphone", "tr")}
+    for clip in clips:
+        assert clip["format"] == "MP3" and clip["cache_control"] == "no-store"
+        assert clip["sample_rate"] == 24000 and clip["frames"] > 0 and 0 < clip["peak"] <= 1
+        assert len(bytes.fromhex(clip["audio_sha256"])) == 32
+        print(f'{clip["device"]} {clip["language"]} read-aloud, {clip["frames"] / clip["sample_rate"]:.2f} seconds')
 
 
 def verify_public_chat(observations):
