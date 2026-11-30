@@ -2,10 +2,17 @@
 
 from ..goal_writing import json_object, model_messages, yes_no
 from ..model_context import direct_generation
-from .lookup_requirement import lookup_message, resolve_lookup
+from .lookup_requirement import (
+    lookup_message,
+    origin_kind,
+    origin_message,
+    public_lookup_message,
+    resolve_lookup,
+)
 
 SOURCES = {"mailbox": "gmail", "calendar": "calendar", "task_list": "ticktick",
            "recordings": "archive", "public_web": "web"}
+PRIVATE_SOURCES = tuple(source for source in SOURCES if source != "public_web")
 SCOPE = """Copy any timing or cadence expression from the request first, before deciding its role.
 An instruction to perform a check or make a change in the future schedules the invocation. A due date
 on a task or the date of an event can be assigned to the object being created now.
@@ -97,18 +104,34 @@ async def review_scope(generate, request, history, choices, workflow, prerequisi
         # The initial route can mistake an event's start for the time to call Calendar, or return
         # a tool identifier as timing. Only a grounded independent decision releases that hold.
         workflow, prerequisites = "general", frozenset()
-    return await lookup_scope(direct, request, scope, readers, workflow, prerequisites, immediate)
+    return await lookup_scope(direct, data, scope, readers, workflow, prerequisites, immediate)
 
 
-async def lookup_scope(direct, request, scope, readers, workflow, prerequisites, immediate):
+async def lookup_scope(direct, data, scope, readers, workflow, prerequisites, immediate):
+    request = data["request"]
     category = scope["lookup_source"]
+    menu = list(readers.values())
     if (category == "connected_service" and not readers) or (category in SOURCES and scope["lookup_words"] is None and immediate):
-        menu = list(readers.values())
         raw = await direct(lookup_message(request, SOURCES, menu), 90)
         category, words = resolve_lookup(raw, request, SOURCES, menu)
         if category == "unclear":
             return "clarify", frozenset()
         scope["lookup_words"] = words
+    if category == "public_web":
+        origin = origin_kind(await direct(origin_message(request, data["history"]), 8))
+        if origin is None:
+            return "model_unavailable", frozenset()
+        if origin != "PUBLIC":
+            if origin == "UNSPECIFIED":
+                return "clarify_source", frozenset()
+            raw = await direct(lookup_message(request, PRIVATE_SOURCES, menu), 90)
+            category, scope["lookup_words"] = resolve_lookup(raw, request, PRIVATE_SOURCES, menu)
+            if category in {"none", "unclear"}:
+                return "clarify_source", frozenset()
+    if category != "public_web" and "web" in prerequisites:
+        raw = await direct(public_lookup_message(request), 90)
+        if not quoted(json_object(raw or "").get("words"), request):
+            prerequisites = prerequisites - {"web"}
     if category == "connected_service":
         if not quoted(scope["lookup_words"], request) or not readers:
             return "clarify", frozenset()

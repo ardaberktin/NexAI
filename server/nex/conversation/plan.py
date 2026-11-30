@@ -173,7 +173,7 @@ async def choose(turn, generate, *, recall=None):
         if workflow == "model_unavailable":
             return Plan((), "model_unavailable")
         turn.mcp_tools = matches
-        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document", "clarify"}:
+        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document", "clarify", "clarify_source"}:
             if turn.preference == "auto" and language in ("en", "tr"):
                 turn.resolved_language = language
             mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset(), required_reads=required)
@@ -220,6 +220,8 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if (not turn.journal and label == "general" and route.tools and not mcp_route
             and route.tools <= {"agenda", "calendar", "ticktick", "weather"}):
         label = await read_delivery(turn.text, generate) or label
+    if label == "clarify_source":
+        return Plan((), clarify=True, clarification_tool="connected_source")
     if label in {"answer", "clarify"}:
         return Plan((), clarify=label == "clarify")
     if label == "manage" and pending_pdf_action(turn.history):

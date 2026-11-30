@@ -418,6 +418,9 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
                          "one-time reminder from the goal receipt, including its committed local time if saved.")
     if clarify:
         instructions += "\nAsk a focused question about what is needed to complete the latest request."
+        if clarification_tool == "connected_source":
+            data["missing_detail"] = "The owner has named an item to read before a change. Its source is unresolved."
+            instructions += "\nAsk where the owner wants that item read. No lookup or external change has taken place."
     if turn.recalled_chat is not None and not watch_with_search:
         instructions += "\n" + WRITE_RECALL
         question, recalled = data.pop("question"), data.pop("recalled_chat")

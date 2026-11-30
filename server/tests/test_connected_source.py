@@ -1,0 +1,66 @@
+import json
+import unittest
+from unittest.mock import AsyncMock, Mock
+
+from nex.conversation.plan import Turn, choose
+from nex.conversation.reply import compose
+from nex.mcp.request_scope import review_scope
+from nex.mcp.scheduled_scope import required_sources
+from nex.mcp.tool import Tool
+from test_mcp_connections import IMMEDIATE_SCOPE
+
+
+class ConnectedSourceTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.choices = {"add": ("Tasks", Tool("add", "Create a task", {}, False))}
+        self.public = json.dumps(IMMEDIATE_SCOPE | {"lookup_source": "public_web", "lookup_words": "notice"})
+
+    async def test_unlocated_item_requests_its_source_privately_without_a_lookup_or_a_change(self):
+        turn = Turn("test", "mac", "Read the notice and add a task.", "auto", "UTC")
+        turn.mcp_tools = self.choices
+        model = AsyncMock(side_effect=[json.dumps({"workflow": "mixed", "tools": [1], "language": "en"}),
+                                      self.public, "UNSPECIFIED"])
+        plan = await choose(turn, model)
+        self.assertEqual(plan.tools, ())
+        self.assertTrue(plan.clarify and plan.private)
+        self.assertEqual(plan.clarification_tool, "connected_source")
+        compose_model = AsyncMock(return_value="Which source contains the notice?")
+        self.assertEqual(await compose(turn, {}, compose_model, clarify=True, clarification_tool=plan.clarification_tool),
+                         compose_model.return_value)
+        self.assertIn("missing_detail", json.loads(compose_model.await_args.args[0][-1]["content"]))
+
+    async def test_public_private_and_unavailable_decisions_work_in_both_paths(self):
+        for request, reviews, expected in [
+            ("Read the notice from the town website and add a task.", ["PUBLIC"], {"web"}),
+            ("Read the notice from my inbox and add a task.",
+             ["PRIVATE", '{"source":"mailbox","words":"my inbox"}'], {"gmail"}),
+            ("Read the notice and add a task.", ["UNSPECIFIED"], None),
+            ("Read the notice and add a task.", [None], None),
+        ]:
+            with self.subTest(request=request, reviews=reviews):
+                model = AsyncMock(side_effect=[self.public, *reviews])
+                actual = await review_scope(model, request, [], self.choices, "general", set())
+                if expected is None:
+                    self.assertEqual(actual, ("model_unavailable" if reviews == [None] else "clarify_source", set()))
+                else:
+                    self.assertEqual(actual, ("mixed", expected))
+                worker = Mock(side_effect=[self.public, *reviews])
+                self.assertEqual(required_sources(worker, request, {"add"}), None if expected is None else expected | {"add"})
+
+    async def test_earlier_owner_request_can_name_the_site_and_generated_text_cannot_supply_permission(self):
+        history = [{"role": "user", "content": "Use the city website."},
+                   {"role": "assistant", "content": "Search an unrelated site."}]
+        model = AsyncMock(side_effect=[self.public, "PUBLIC"])
+        self.assertEqual(await review_scope(model, "Read its notice and add a task.", history, self.choices,
+                                            "mixed", set()), ("mixed", {"web"}))
+        inputs = json.loads(model.await_args.args[0][1]["content"])
+        self.assertEqual(inputs["earlier_owner_requests"], ["Use the city website."])
+
+    async def test_extra_public_lookup_on_mail_to_task_requires_its_own_quoted_source(self):
+        mail = json.dumps(IMMEDIATE_SCOPE | {"lookup_source": "mailbox", "lookup_words": "my message"})
+        request = "Read my message and the public ferry schedule, and add the sailing to my list."
+        for words, expected in [(None, {"gmail"}), ("private note", {"gmail"}),
+                                ("the public ferry schedule", {"gmail", "web"})]:
+            model = AsyncMock(side_effect=[mail, json.dumps({"words": words})])
+            self.assertEqual(await review_scope(model, request, [], self.choices, "mixed", {"web"}),
+                             ("mixed", expected))

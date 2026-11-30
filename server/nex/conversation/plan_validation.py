@@ -23,7 +23,7 @@ class Plan:
 
     @property
     def private(self):
-        return any(tool["name"] not in PUBLIC for tool in self.tools)
+        return self.clarification_tool == "connected_source" or any(tool["name"] not in PUBLIC for tool in self.tools)
 
     @property
     def location(self):

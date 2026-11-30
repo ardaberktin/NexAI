@@ -82,7 +82,7 @@ def pending(rig, turn):
     return {"published": card, "choice": matches[0], "updated": goals.detail(rig.goal)}
 
 
-def scheduled(rig, row):
+def scheduled(rig, row, *, saved_prompt=None):
     case, turn = rig.case, int(row["turn"])
     if case == "parcel-pending":
         return pending(rig, turn)
@@ -90,7 +90,7 @@ def scheduled(rig, row):
         provider = "Google Calendar events" if turn == 1 else "TickTick tasks"
         key = goal(rig.store, provider, f"Report tomorrow's {provider} only.")
     elif case in PROMPTS and turn == 1:
-        key = goal(rig.store, case, PROMPTS[case],
+        key = goal(rig.store, case, saved_prompt or PROMPTS[case],
                    pdf="Attach the full morning report as a PDF" if case == "scheduled-publication" else None)
     else:
         items = Goals(rig.store).overview()
@@ -120,6 +120,6 @@ def scheduled(rig, row):
         result["decision"] = actions.decide(entries[0]["id"], "approve_goal")
         rig.sources.mail.append({"subject": "Northstar second opening", "body": "New optical designer position."})
         result["granted"] = due_scan(rig, key, "second occurrence")
-        other = goal(rig.store, "Other hiring goal", PROMPTS[case], hour=TOMORROW.hour + 1)
+        other = goal(rig.store, "Other hiring goal", saved_prompt or PROMPTS[case], hour=TOMORROW.hour + 1)
         result["separate"] = due_scan(rig, other, "different goal")
     return result
