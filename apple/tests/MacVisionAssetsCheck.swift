@@ -1,8 +1,8 @@
-import Foundation
+import AppKit
 
 @main
 struct MacVisionAssetsCheck {
-    static func main() throws {
+    static func main() async throws {
         let files = FileManager.default
         let home = files.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString)
         defer { try? files.removeItem(at: home) }
@@ -31,7 +31,23 @@ struct MacVisionAssetsCheck {
         precondition(chosenRuntime() == legacy.lastPathComponent)
         try Data().write(to: standalone.appending(path: "mmproj-gemma-4-12B-it-BF16.gguf"))
         precondition(chosenRuntime() == standalone.lastPathComponent)
+        try await checkMissingOCR(in: home)
         try checkOCR(in: home)
+    }
+
+    @MainActor
+    static func checkMissingOCR(in home: URL) async throws {
+        let image = NSImage(size: NSSize(width: 480, height: 120), flipped: false) { bounds in
+            NSColor.white.setFill()
+            bounds.fill()
+            ("Build 5482" as NSString).draw(at: NSPoint(x: 32, y: 30),
+                withAttributes: [.font: NSFont.systemFont(ofSize: 40), .foregroundColor: NSColor.black])
+            return true
+        }
+        let bitmap = NSBitmapImageRep(data: image.tiffRepresentation!)!
+        let jpeg = bitmap.representation(using: .jpeg, properties: [:])!
+        let reading = await ScreenReader.read(jpeg, modelHome: home, appleRecovery: false)
+        precondition(reading?.text.isEmpty == true && reading?.colors.count == 576)
     }
 
     static func checkOCR(in home: URL) throws {

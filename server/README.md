@@ -66,6 +66,8 @@ Use the console’s **Models** panel. Place the runtimes and weights under `$NEX
 | Archive transcription | Executable [FFmpeg](https://ffmpeg.org/) with AAC support, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) `whisper-cli`, and a multilingual Whisper model such as `ggml-small.bin` |
 | Recorded voice synthesis | Optional [Piper](https://github.com/OHF-Voice/piper1-gpl) executable with voice ONNX and matching JSON metadata |
 
+Mac and iPhone read-aloud can use the authenticated Live service on port 8767 when a local archive voice is unavailable. It renders the requested text with English Kokoro or Turkish EMA and returns audio without saving the text. A paired Watch can request audio for its own completed recording through its iPhone.
+
 Start with zero GPU layers for CPU inference. Keep the archive and search available while staging models. Chat needs a working model to reply, and transcription needs its own assets even if live speech is running.
 
 ## Enable multilingual private memory

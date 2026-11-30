@@ -5,18 +5,19 @@ import ImageIO
 import Vision
 
 enum ScreenReader {
-    static func read(_ data: Data) async -> ScreenReading? {
+    static func read(_ data: Data, modelHome: URL = FileManager.default.homeDirectoryForCurrentUser,
+                     appleRecovery: Bool = AppleModelRecovery.isEnabled()) async -> ScreenReading? {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
-                continuation.resume(returning: readJPEG(data))
+                continuation.resume(returning: readJPEG(data, modelHome: modelHome, appleRecovery: appleRecovery))
             }
         }
     }
 
-    private static func readJPEG(_ data: Data) -> ScreenReading? {
+    private static func readJPEG(_ data: Data, modelHome: URL, appleRecovery: Bool) -> ScreenReading? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        let text = ScreenOCR.installed()?.recognize(data) ?? recognize(image)
+        let text = ScreenOCR.installed(in: modelHome)?.recognize(data) ?? (appleRecovery ? recognize(image) : "")
         return ScreenReading(text: text, colors: fingerprint(image))
     }
 

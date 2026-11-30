@@ -5,10 +5,14 @@ let package = Package(
     name: "NexVoiceCapture",
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [.library(name: "NexVoiceCapture", targets: ["NexVoiceCapture"])],
+    dependencies: [
+        .package(url: "https://github.com/Al00X/LanguageDetector.git", exact: "2.1.3"),
+    ],
     targets: [
         .target(
             name: "NexVoiceCapture",
             dependencies: [
+                .product(name: "LanguageDetector", package: "LanguageDetector"),
                 .target(name: "SherpaMac", condition: .when(platforms: [.macOS])),
                 .target(name: "OnnxMac", condition: .when(platforms: [.macOS])),
                 .target(name: "SherpaIOS", condition: .when(platforms: [.iOS])),
@@ -17,6 +21,7 @@ let package = Package(
             resources: [.copy("Models")],
             linkerSettings: [.linkedLibrary("c++")]
         ),
+        .testTarget(name: "NexVoiceCaptureTests", dependencies: ["NexVoiceCapture"]),
         .binaryTarget(
             name: "SherpaMac",
             url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/xcframework/sherpa-onnx-v1.13.8-macos-static.xcframework.zip",

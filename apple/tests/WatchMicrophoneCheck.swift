@@ -14,7 +14,7 @@ enum WatchMicrophoneCheck {
 
     @MainActor private static func checkSpokenAnswer() async {
         let speech = SpeechProbe()
-        let playback = WatchSpokenReply(speech: speech)
+        let playback = WatchSpokenReply(speech: speech, allowAppleRecovery: { true })
         playback.speak("Saved answer", language: "en", sharingMicrophone: true) { throw URLError(.notConnectedToInternet) }
         while playback.preparing { await Task.yield() }
         precondition(speech.lines.map(\.speechString) == ["Saved answer"] && playback.audible)

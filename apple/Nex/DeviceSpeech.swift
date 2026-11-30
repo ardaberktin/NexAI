@@ -21,12 +21,13 @@ final class OfflineRecognition {
             try Task.checkCancellation()
             if let text { return text }
         }
-        guard language != .auto, let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.locale)),
+        guard AppleModelRecovery.isEnabled(), language != .auto,
+              let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language.locale)),
               recognizer.supportsOnDeviceRecognition else { throw NexError.offlineSpeech }
         let permission = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
-        guard permission == .authorized,
+        guard AppleModelRecovery.isEnabled(), permission == .authorized,
               recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { throw NexError.offlineSpeech }
         let request = SFSpeechURLRecognitionRequest(url: audio)
         request.requiresOnDeviceRecognition = true
@@ -61,7 +62,7 @@ final class OfflineRecognition {
 
 @MainActor
 final class DeviceSpeech: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
-    private let synthesizer = AVSpeechSynthesizer()
+    private var synthesizer: AVSpeechSynthesizer?
     private var player: AVAudioPlayer?
     private var queuedAudio = [Data]()
     private var receivingAudio = false
@@ -69,23 +70,11 @@ final class DeviceSpeech: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDe
     private var onEnd: (() -> Void)?
     var active: Bool { onEnd != nil }
 
-    override init() {
-        super.init()
-        synthesizer.delegate = self
-    }
-
-    private func voice(for language: String) -> AVSpeechSynthesisVoice? {
-        let locale = language == "tr" ? "tr-TR" : "en-US"
-        let voices = AVSpeechSynthesisVoice.speechVoices()
-        return voices.filter { $0.language.hasPrefix(language + "-") }.sorted {
-            if $0.quality != $1.quality { return $0.quality.rawValue > $1.quality.rawValue }
-            if ($0.language == locale) != ($1.language == locale) { return $0.language == locale }
-            return $0.identifier < $1.identifier
-        }.first
-    }
-
     func speak(_ text: String, language: String, onEnd: @escaping () -> Void) -> Bool {
-        guard let voice = voice(for: language) else { return false }
+        guard AppleModelRecovery.isEnabled(), let voice = AppleModelRecovery.voice(for: language) else { return false }
+        let synthesizer = self.synthesizer ?? AVSpeechSynthesizer()
+        synthesizer.delegate = self
+        self.synthesizer = synthesizer
         self.onEnd = onEnd
         let line = AVSpeechUtterance(string: text)
         line.voice = voice
@@ -125,7 +114,7 @@ final class DeviceSpeech: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDe
     }
 
     func stop() {
-        synthesizer.stopSpeaking(at: .immediate)
+        synthesizer?.stopSpeaking(at: .immediate)
         player?.stop()
         finish()
     }

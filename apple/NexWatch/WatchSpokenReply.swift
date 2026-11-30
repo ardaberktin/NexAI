@@ -9,9 +9,10 @@ final class WatchSpokenReply: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlay
         let sharingMicrophone: Bool
     }
 
-    private let speech: AVSpeechSynthesizer
+    private var speech: AVSpeechSynthesizer?
     private let makePlayer: (Data) throws -> AVAudioPlayer
-    private let wait: Duration
+    private let allowAppleRecovery: () -> Bool
+    private let wait: Duration?
     private var pending: Line?
     private var download: Task<Void, Never>?
     private var timeout: Task<Void, Never>?
@@ -23,14 +24,16 @@ final class WatchSpokenReply: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlay
     var preparing: Bool { pending != nil }
     var audible: Bool { preparing || player != nil || utterance != nil }
     private(set) var interruptedAudio = false
+    private(set) var voiceUnavailable = false
 
-    init(speech: AVSpeechSynthesizer = AVSpeechSynthesizer(), wait: Duration = .seconds(5),
+    init(speech: AVSpeechSynthesizer? = nil, wait: Duration? = nil,
+         allowAppleRecovery: @escaping () -> Bool = { AppleModelRecovery.isEnabled() },
          makePlayer: @escaping (Data) throws -> AVAudioPlayer = { try AVAudioPlayer(data: $0) }) {
         self.speech = speech
         self.wait = wait
+        self.allowAppleRecovery = allowAppleRecovery
         self.makePlayer = makePlayer
         super.init()
-        speech.delegate = self
     }
 
     func speak(_ text: String, language: String?, sharingMicrophone: Bool,
@@ -38,7 +41,7 @@ final class WatchSpokenReply: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlay
         stop()
         guard !text.isEmpty else { return }
         let line = Line(text: text, language: language, sharingMicrophone: sharingMicrophone)
-        let deadline = ContinuousClock.now.advanced(by: wait)
+        let deadline = ContinuousClock.now.advanced(by: wait ?? (allowAppleRecovery() ? .seconds(5) : .seconds(20)))
         pending = line
         timeout = Task { [weak self] in
             do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
@@ -62,11 +65,18 @@ final class WatchSpokenReply: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlay
     }
 
     private func speakLocally(_ line: Line) {
+        guard allowAppleRecovery(), let voice = AppleModelRecovery.voice(for: line.language) else {
+            voiceUnavailable = true
+            return
+        }
+        let speech = self.speech ?? AVSpeechSynthesizer()
+        speech.delegate = self
+        self.speech = speech
         #if os(watchOS)
         speech.usesApplicationAudioSession = line.sharingMicrophone
         #endif
         let spoken = AVSpeechUtterance(string: line.text)
-        if let language = line.language { spoken.voice = AVSpeechSynthesisVoice(language: language) }
+        spoken.voice = voice
         utterance = spoken
         speech.speak(spoken)
     }
@@ -95,13 +105,14 @@ final class WatchSpokenReply: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlay
     func stop() {
         cancelWait()
         interruptedAudio = false
+        voiceUnavailable = false
         modelLine = nil
         player?.stop()
         player = nil
         releaseSession()
         if utterance != nil {
             utterance = nil
-            speech.stopSpeaking(at: .immediate)
+            speech?.stopSpeaking(at: .immediate)
         }
     }
 
