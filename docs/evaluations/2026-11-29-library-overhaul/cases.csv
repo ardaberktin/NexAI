@@ -38,7 +38,7 @@ goals-disabled,1,pass,pass,pass,fail,pass,blocked,blocked,pass
 goals-pause,3,pass,pass,pass,pass,pass,pass,pass,fail
 goals-pdf-deferred,2,pass,pass,device pending,fail,pass,blocked,blocked,fail
 goals-pdf-format,2,pass,pass,pass,fail,pass,pass,pass,blocked
-goals-unsupported,2,pass,pass,pass,fail,pass,blocked,blocked,fail
+goals-unsupported,2,fail,pass,fail,fail,pass,blocked,blocked,fail
 jobs-alternate,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 jobs-disconnected,1,pass,pass,pass,pass,pass,pass,pass,pass
 jobs-draft,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending

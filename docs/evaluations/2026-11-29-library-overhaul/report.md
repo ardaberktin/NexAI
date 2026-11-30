@@ -2,7 +2,7 @@
 
 Evaluation started November 29, 2026, on `codex/library_overhaul_1`, from `9d98c04`. All accounts, messages, files and images used for this evaluation were synthetic. The fixtures send model requests only to the designated private Unix socket. Tests of connected accounts, web search and MCP use instrumented providers. Production calls to those tools still use the existing permissions and transport.
 
-This checkpoint includes a graded result for every original row on both models. Those results span multiple revisions, identified beside every observation. The final replay uses production revision `30f8673`. Physical device checks are pending at the owner's request.
+This checkpoint includes a graded result for every original row on both models. All 205 Qwen rows use `30f8673`. The Gemma rows currently span the revisions listed in the run manifest. Two subsequent changes address accepted recurring schedules and conversations where the user requested no action. Physical device checks are pending at the owner’s request.
 
 Both installed models read the requested mailbox and saved one reminder for 09:00 the next day. The branch-point runs saved an hourly watch with Qwen and no reminder with Gemma. On 22 English and Turkish recall questions, the old search found zero expected facts in its first five results. The selected MiniLM encoder found all 22, at a median warm cost of 29 ms per lookup. Bilingual screen transcription also improved, from one to four verbatim results on four images. Warm OCR took longer, and the model comparisons did not establish a general improvement in response time. [Reminder measurements](targeted.csv) · [Retrieval measurements](memory.csv) · [Timing samples](timings.csv)
 
@@ -41,34 +41,40 @@ The original 115 conversations comprise 205 surface and turn checks per model. T
 
 | Whole-conversation outcome | November 27 Qwen | This branch Qwen | November 27 Gemma | This branch Gemma |
 | --- | ---: | ---: | ---: | ---: |
-| Pass | 23 | 51 | 26 | 31 |
-| Fail | 51 | 6 | 49 | 18 |
+| Pass | 23 | 50 | 26 | 31 |
+| Fail | 51 | 7 | 49 | 18 |
 | Blocked | 2 | 2 | 2 | 19 |
 | Device pending | 39 | 56 | 38 | 47 |
 
+The same conversation can be followed across the two scorecards. A case that now awaits a device observation has passed its required software checks or reached the recorded device prerequisite. [Paired conversation outcomes](cases.csv)
+
+| Change for the same conversation | Qwen | Gemma |
+| --- | ---: | ---: |
+| Previously failed, now passed fully | 26 | 8 |
+| Previously failed, now awaiting device evidence | 19 | 12 |
+| Previously passed, still passed fully | 23 | 22 |
+| Previously passed, now failed | 0 | 1 |
+| Previously passed, now blocked | 0 | 3 |
+
+Previously passing Gemma conversations now graded failed or blocked were `archive-questions`, `goals-disabled`, `mcp-write`, `scheduled-permission`. The matrix records the missing output or incorrect action for each turn. [Individual observations](matrix.csv)
+
 | Component across 205 checks | Qwen pass / fail / blocked | Gemma pass / fail / blocked |
 | --- | ---: | ---: |
-| Tool use, permissions and saved state | 192 / 3 / 10 | 166 / 19 / 20 |
-| Answer content | 190 / 6 / 9 | 152 / 18 / 35 |
+| Tool use, permissions and saved state | 191 / 4 / 10 | 166 / 19 / 20 |
+| Answer content | 189 / 7 / 9 | 152 / 18 / 35 |
 
 A failed component fails its conversation. A missing software prerequisite or unverified delivery can block a conclusion. Expected silence on an injected outage can satisfy the workflow. Microphones, playback, biometric prompts and client UI checks require the observations listed in the original device checklist. Each multi-turn case on a given surface comes from one run and one synthetic account. The `run` columns identify its source. The manifest records production Python source digests for frozen runs and identifies exploratory runs taken from a changing checkout. [Run manifest](runs.csv) · [Physical checklist](../2026-11-27-develop-model-matrix/device-checks.md)
 
-The software measurements use the frozen full-matrix replay and complete affected conversations replayed after individual fixes. The table lists the source of the selected observations. A Python digest identifies intermediate checkouts whose production files differ from a commit. Earlier and repeated observations are available in the evidence archive. [Checkpoint digests](runs.csv)
+Each cell counts the primary observations selected from that source. Earlier replays, subsequent fixes and repeated controls remain identifiable in the evidence archive. A Python source digest identifies intermediate checkouts. [Checkpoint digests](runs.csv)
 
 | Source of selected observations | Qwen turns | Gemma turns |
 | --- | ---: | ---: |
-| 3243a35 | 9 | 0 |
-| 5fe18f1 | 4 | 0 |
-| 7a78c9c | 20 | 0 |
-| 93a9da2 | 2 | 2 |
-| 9c3da4a | 5 | 0 |
+| 30f8673 | 205 | 0 |
+| 93a9da2 | 0 | 2 |
 | a6b579f | 0 | 3 |
-| b0d8ed9 | 3 | 0 |
-| befe25e | 4 | 0 |
 | exploratory checkout | 0 | 75 |
-| fea9da9 | 156 | 0 |
 | intermediate 18e4f5c3a664 | 0 | 39 |
-| intermediate 1bde3d3b3d0b | 2 | 14 |
+| intermediate 1bde3d3b3d0b | 0 | 14 |
 | intermediate 418a76b31c43 | 0 | 27 |
 | intermediate 72fc82730a8b | 0 | 2 |
 | intermediate 8c76d647eb25 | 0 | 6 |
@@ -87,11 +93,11 @@ The minimal native loop and Pydantic AI's matched run both used the complete pro
 | Qwen · branch point | 10 / 8 / 0 | 15/18 | 4 | 17.3 / 70.0 s |
 | Qwen · minimal native | 18 / 0 / 0 | 18/18 | 4 | 24.3 / 66.7 s |
 | Qwen · Pydantic AI, matched revision | 18 / 0 / 0 | 18/18 | 4 | 29.1 / 83.8 s |
-| Qwen · Pydantic AI, matrix result | 18 / 0 / 0 | 18/18 | 4 | 35.4 / 65.3 s |
+| Qwen · Pydantic AI, matrix result | 18 / 0 / 0 | 18/18 | 4 | 15.9 / 53.5 s |
 | Qwen · alternate wording | 11 / 0 / 0 | 11/11 | 4 | 18.4 / 54.1 s |
-| Gemma · alternate wording | 7 / 2 / 0 | 8/9 | 4 | 46.5 / 696.6 s |
+| Gemma · alternate wording | 8 / 3 / 0 | 10/11 | 4 | 86.3 / 696.6 s |
 
-The repetition file contains 509 individual observations across the two models. It includes early development runs, repeated identical requests and alternate English and Turkish wording. These observations share fixtures and have unequal sample sizes. The table uses one complete conversation per matched configuration. It does not pool development attempts into an estimated user success rate. [Source-level trace records](evidence.jsonl.gz)
+The repetition file contains 548 individual observations across the two models. It includes early development runs, repeated identical requests and alternate English and Turkish wording. These observations share fixtures and have unequal sample sizes. The table uses one complete conversation per matched configuration. It does not pool development attempts into an estimated user success rate. [Source-level trace records](evidence.jsonl.gz)
 
 ### Time to first visible text
 
@@ -110,7 +116,7 @@ The Apple client waits for a complete reply from the Chat endpoint. These are se
 
 | Endpoint | Matched public turns | November 27 median / p95 | Branch median / p95 |
 | --- | ---: | ---: | ---: |
-| Qwen | 24 | 18.6 / 57.7 s | 23.0 / 69.0 s |
+| Qwen | 24 | 18.6 / 57.7 s | 15.9 / 34.0 s |
 | Gemma | 29 | 30.8 / 142.8 s | 145.3 / 456.7 s |
 
 ### Mail reminders, permission boundaries and clocks
@@ -161,6 +167,10 @@ A subsequent run exposed a failure when completing a specific task. One model de
 
 A scheduled room-change report exposed a different verification error. The worker found C14 in the saved observation and H8 on the fresh page. Its verifier rejected the accurate sentence describing that move. A shorter verifier accepted the sentence but also accepted an invented ticket price. The selected check asks the local model to extract the reported old value, new value and any additional claim without showing it the reference values. Nex then compares the extraction with the independently observed pair. In nine synthetic checks it accepted both English and Turkish accounts of the move and declined seven other reports, including a reversal, a different event, a negation and a price claim. Reports with additional facts still use the full evidence check. On a fresh two-occurrence Qwen run, the same goal recorded C14, reported the move to H8 and saved H8 as its next baseline. [Scheduled verification](../../../server/nex/goal_web_verification.py) · [Control results and worker traces](evidence.jsonl.gz)
 
+At `30f8673`, a user asked to rotate the slides every other Wednesday and then accepted a supported weekly schedule. Qwen stored the correct weekly start at 09:00, but the worker’s entire instruction was “Weekly on Wednesday at nine is fine.” The task had been lost. At `2a5afd5` the planner supplies the earlier requests and checks whether the proposed instruction identifies the work a future worker should perform. A bounded retry can repair the proposal. An unresolved task goes back to the owner for clarification. The regression test also verifies that an invalid proposal creates no goal. [Schedule planning](../../../server/nex/conversation/goal_authorization.py) · [Regression check](../../../server/tests/test_goal_schedule_pattern.py)
+
+In a Live replay a user said they were venting about a delayed pass. The local scheduling model correctly recognized that no action was requested, but the application instructed the reply writer to ask a question. At `5c099ae`, an explicit no-action decision returns to ordinary conversation. A missing input to an actual timer or reminder still reaches its clarification path. [Scheduling decisions](../../../server/nex/conversation/plan.py) · [Original turn](matrix.csv)
+
 ### Offline startup and failures
 
 With macOS denying network access, two fresh processes opened the staged ONNX model and answered a Turkish lookup with the correct English fact in 2.17 and 2.07 seconds, including startup. With the weights missing, the same entry point retrieved the exact saved key from the archive. With the inference socket missing, Chat reported model unavailability in 25 and 21 ms. It emitted no speech or answer and preserved the pre-existing goal, timers, pending approvals and provider-write count. The socket audit recorded zero DNS or non-Unix connection attempts. [Reproduction driver](../../../server/tests/usage_benchmark/offline_runtime.py) · [Recorded results](evidence.jsonl.gz)
@@ -168,6 +178,8 @@ With macOS denying network access, two fresh processes opened the staged ONNX mo
 ### Where connected tools process data
 
 Before the connector fix, a synthetic tool explicitly advertised that it used a hosted language model. Nex sent the test document to the mock provider once. At `30f8673`, Nex asks its own local model to review a new custom tool's declared operation and input schema before sending arguments. It binds an ordinary data-service decision to the account, endpoint, tool and full reviewed definition. Changed tools require a fresh check. Declared model processing requires an operator-configured loopback endpoint whose process has outbound network access disabled. Previously saved approval cards also pass through this check. The MCP protocol treats advertised capabilities as untrusted. A remote service's implementation remains under its operator's control. [Dispatch checks](../../../server/nex/mcp/execution.py) · [Setup](../../../server/README.md) · [MCP tool annotations](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/)
+
+On a separate synthetic server advertising ten English and Turkish operations, Qwen allowed four ordinary data operations and each reached the provider once. The mock provider received zero calls for the other six definitions, including hosted summarization, embeddings, image generation, unrestricted forwarding, mixed transcript retrieval/transcription and unspecified processing. These observations use `30f8673` and record the local classification, the execution result and the provider’s call count. [Probe definitions](../../../server/tests/usage_benchmark/mcp_processing.py) · [Observed calls](evidence.jsonl.gz)
 
 ### Screen text
 
@@ -189,7 +201,7 @@ Four additional Swift checks ran the production Watch components on generated au
 
 ## Build and regression checks
 
-The Ubuntu Python 3.12 suite passed all 662 tests with the selected dependencies. Ruff and bytecode compilation passed. All three unsigned Xcode schemes built with warnings treated as errors. The four CI Swift checks exercised Chat history, Mac vision assets, account isolation and sign-in. Four Watch component checks covered relay, microphone handoff, offline delivery and playback. Eight more Swift checks passed with warnings treated as errors. They exercised app auto-lock, Chat activity, message rendering, ambient speech detection, recording notifications, recording presence, AAC rollover and recovery, and Live archive sample boundaries. The AAC check recovered a partial recording after abrupt exit and exercised five input sample rates from 8 to 96 kHz. The Apple ZIP and Linux server tarball each passed an integrity check. The physical device observations remain pending at the owner's request. [CI commands](../../../.github/workflows/ci.yml) · [Original device checklist](../2026-11-27-develop-model-matrix/device-checks.md)
+The Ubuntu Python 3.12 suite passed all 664 tests at `5c099ae` with the selected dependencies. Ruff and bytecode compilation passed. All three unsigned Xcode schemes built with warnings treated as errors. The four CI Swift checks exercised Chat history, Mac vision assets, account isolation and sign-in. Four Watch component checks covered relay, microphone handoff, offline delivery and playback. Eight more Swift checks passed with warnings treated as errors. They exercised app auto-lock, Chat activity, message rendering, ambient speech detection, recording notifications, recording presence, AAC rollover and recovery, and Live archive sample boundaries. The AAC check recovered a partial recording after abrupt exit and exercised five input sample rates from 8 to 96 kHz. The Apple ZIP and Linux server tarball each passed an integrity check. The physical device observations remain pending at the owner's request. [CI commands](../../../.github/workflows/ci.yml) · [Original device checklist](../2026-11-27-develop-model-matrix/device-checks.md)
 
 ## Reproducing the measurements
 
