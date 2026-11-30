@@ -2,11 +2,21 @@ import json
 import unittest
 from unittest.mock import AsyncMock
 
-from nex.conversation.clock_numerals import source_number
+from nex.conversation.clock_numerals import hour_names, source_number
 from nex.conversation.edit_time import read_edit_time
+from nex.conversation.turkish_clock_words import clock_words
 
 
 class EditTimeTests(unittest.IsolatedAsyncioTestCase):
+    def test_turkish_case_forms_apply_only_to_clock_numerals(self):
+        names = hour_names("tr")
+        cases = {"dördü": 4, "dörde": 4, "dörtte": 4, "ikisinde": 2, "on birde": 11,
+                 "on ikiye": 12, "ondörde": 14, "yirmi üçte": 23, "yirmi üçe": 23}
+        for words, hour in cases.items():
+            with self.subTest(words=words):
+                self.assertEqual(clock_words(words, names), {words: hour})
+        self.assertEqual(clock_words("günde öğleden kediye saat dörte yirmiüce", names), {})
+
     async def read(self, request, quote, word, clock="20:00", *, language="en", lemma=None, saved="15:00",
                    period="pm", minute=None):
         payload = {"selected_goal": {"scheduled_local": f"2031-05-10T{saved}-07:00"},
