@@ -39,6 +39,7 @@ from .pdf.render import ValidatedPDF
 from .pdf.scheduled import VERIFY_SKIP_PDF, prepare_pdf
 from .recall_dates import recall_dates, time_key, time_zone
 from .scheduled_account_scope import scoped_tool
+from .scheduled_mail import scope_report_mail
 from .scheduled_plan import plan_for
 from .sentinel import TurnTaint
 from .store import excerpt
@@ -200,6 +201,7 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         return result
     evidence, unavailable = collect_evidence(store, goal, anchor, generate, tools, result.watches, write_run, data,
                                              writes_available=bool(changes))
+    scope_report_mail(evidence, unavailable, tools, changes, data, generate)
     if unavailable and not evidence:
         return PromptResult(error=" ".join(unavailable.values()))
     has_mail = bool(evidence.keys() & {"gmail", "new_mail"})
