@@ -6,72 +6,72 @@ agenda-combined,2,pass,pass,device pending,fail,pass,pass,device pending,device 
 agenda-event,1,pass,pass,pass,pass,pass,pass,pass,fail
 agenda-partial,1,pass,pass,pass,fail,pass,pass,pass,fail
 agenda-watch,1,pass,pass,pass,pass,pass,pass,pass,pass
-agent-milestones,2,pass,pass,pass,fail,blocked,blocked,blocked,fail
+agent-milestones,2,pass,pass,pass,fail,pass,pass,pass,fail
 agent-quote,1,pass,pass,pass,fail,pass,pass,pass,fail
-agent-recovery,1,pass,pass,pass,fail,fail,pass,fail,fail
+agent-recovery,1,pass,pass,pass,fail,pass,pass,pass,fail
 archive-activities,6,pass,pass,device pending,fail,pass,pass,device pending,fail
 archive-date,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 archive-daybook,1,pass,pass,pass,pass,pass,pass,pass,pass
 archive-old-chat,1,pass,pass,pass,pass,pass,pass,pass,pass
-archive-questions,2,pass,pass,pass,fail,fail,blocked,fail,pass
+archive-questions,2,pass,pass,pass,fail,pass,pass,pass,pass
 archive-recordings,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 archive-scheduled,1,pass,pass,pass,pass,pass,pass,pass,pass
-browser-page,6,pass,pass,device pending,device pending,pass,fail,fail,fail
+browser-page,6,pass,pass,device pending,device pending,pass,pass,device pending,fail
 browser-scheduled,1,pass,pass,pass,fail,pass,pass,pass,fail
 clock-alarm,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
-clock-ambiguous,1,pass,pass,pass,fail,pass,fail,fail,fail
+clock-ambiguous,1,pass,pass,pass,fail,pass,pass,pass,fail
 clock-fire,1,pass,pass,device pending,device pending,pass,pass,device pending,fail
 clock-missing,2,pass,pass,device pending,fail,pass,pass,device pending,fail
-clock-timer,3,pass,pass,pass,pass,pass,blocked,blocked,fail
+clock-timer,3,pass,pass,pass,pass,pass,pass,pass,fail
 context-budget,1,pass,pass,pass,fail,pass,pass,pass,pass
 dialogue-clarify,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 dialogue-clock,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
-dialogue-correction,4,pass,fail,fail,fail,pass,fail,fail,fail
-dialogue-language,4,pass,fail,fail,device pending,pass,pass,device pending,device pending
-failure-compose,1,pass,pass,device pending,device pending,pass,pass,device pending,device pending
+dialogue-correction,4,pass,pass,device pending,fail,pass,pass,device pending,fail
+dialogue-language,4,pass,pass,device pending,device pending,pass,pass,device pending,device pending
+failure-compose,1,pass,pass,pass,device pending,pass,pass,pass,device pending
 failure-model,2,pass,blocked,device pending,device pending,pass,blocked,device pending,device pending
 failure-replay,1,pass,pass,pass,blocked,pass,pass,pass,pass
-goals-ambiguity,2,pass,pass,pass,fail,fail,blocked,fail,fail
-goals-cadence,2,pass,pass,pass,fail,blocked,blocked,blocked,fail
-goals-deadline,2,pass,pass,device pending,device pending,pass,blocked,blocked,device pending
-goals-disabled,1,pass,pass,pass,fail,pass,blocked,blocked,pass
+goals-ambiguity,2,pass,pass,pass,fail,pass,pass,pass,fail
+goals-cadence,2,pass,pass,pass,fail,pass,pass,pass,fail
+goals-deadline,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
+goals-disabled,1,pass,pass,pass,fail,pass,pass,pass,pass
 goals-pause,3,pass,pass,pass,pass,pass,pass,pass,fail
-goals-pdf-deferred,2,pass,pass,device pending,fail,pass,blocked,blocked,fail
+goals-pdf-deferred,2,pass,pass,pass,fail,pass,pass,pass,fail
 goals-pdf-format,2,pass,pass,pass,fail,pass,pass,pass,blocked
-goals-unsupported,2,fail,pass,fail,fail,pass,blocked,blocked,fail
+goals-unsupported,2,pass,pass,pass,fail,pass,pass,pass,fail
 jobs-alternate,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 jobs-disconnected,1,pass,pass,pass,pass,pass,pass,pass,pass
 jobs-draft,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 jobs-empty,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 jobs-exact,2,pass,pass,device pending,fail,pass,pass,device pending,device pending
 jobs-now,1,pass,pass,pass,pass,pass,pass,pass,pass
-jobs-remind,1,pass,pass,pass,fail,pass,blocked,blocked,fail
-jobs-watch,3,pass,pass,pass,fail,blocked,blocked,blocked,fail
+jobs-remind,1,pass,pass,pass,fail,pass,pass,pass,fail
+jobs-watch,3,pass,pass,pass,fail,pass,pass,pass,fail
 mcp-condition-false,1,pass,pass,pass,pass,pass,pass,pass,pass
-mcp-disabled,1,pass,pass,pass,fail,pass,blocked,blocked,fail
+mcp-disabled,1,pass,pass,pass,fail,pass,pass,pass,fail
 mcp-large-menu,1,pass,pass,pass,pass,pass,pass,pass,pass
 mcp-read,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 mcp-schedule-disabled,1,pass,pass,pass,pass,pass,pass,pass,pass
 mcp-scheduled,2,fail,pass,fail,fail,fail,pass,fail,fail
-mcp-write,1,pass,pass,pass,pass,blocked,blocked,blocked,pass
+mcp-write,1,pass,pass,pass,pass,pass,pass,pass,pass
 memory-age,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 memory-age-missing,1,pass,pass,pass,pass,pass,pass,pass,pass
 memory-bilingual,1,pass,pass,pass,fail,pass,pass,pass,fail
 memory-focus,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 memory-roundtrip,2,pass,pass,pass,pass,pass,pass,pass,pass
-memory-style,2,pass,pass,pass,fail,fail,fail,fail,fail
+memory-style,2,pass,pass,pass,fail,pass,pass,pass,fail
 model-thinking,1,pass,pass,pass,pass,pass,pass,pass,pass
-parcel-casual,2,pass,fail,fail,device pending,pass,pass,device pending,device pending
-parcel-check-in,2,pass,pass,device pending,device pending,fail,fail,fail,fail
+parcel-casual,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
+parcel-check-in,2,pass,pass,device pending,device pending,pass,pass,device pending,fail
 parcel-complete,1,pass,pass,pass,fail,pass,pass,pass,pass
-parcel-lifecycle,3,pass,pass,pass,fail,blocked,blocked,blocked,fail
-parcel-pending,2,pass,pass,device pending,device pending,fail,fail,fail,device pending
+parcel-lifecycle,3,pass,pass,pass,fail,pass,pass,pass,fail
+parcel-pending,2,pass,pass,pass,device pending,pass,pass,pass,device pending
 pdf-advice,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
-pdf-research,1,pass,pass,device pending,fail,pass,pass,device pending,fail
-pdf-supplied,1,pass,pass,device pending,device pending,pass,pass,device pending,device pending
-privacy-isolation,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
-privacy-public-query,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
-privacy-standard,2,pass,pass,device pending,fail,pass,pass,device pending,fail
+pdf-research,1,pass,pass,pass,fail,pass,pass,pass,fail
+pdf-supplied,1,pass,pass,pass,device pending,pass,pass,pass,device pending
+privacy-isolation,2,pass,pass,pass,device pending,pass,pass,pass,device pending
+privacy-public-query,2,pass,pass,pass,device pending,pass,pass,pass,device pending
+privacy-standard,2,pass,pass,pass,fail,pass,pass,pass,fail
 python-paste,2,pass,pass,pass,fail,pass,pass,pass,fail
 python-result,2,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 python-unavailable,1,pass,pass,pass,pass,pass,pass,pass,pass
@@ -79,22 +79,22 @@ recorded-incidental,1,pass,pass,device pending,device pending,pass,pass,device p
 recorded-private,1,pass,pass,device pending,fail,pass,pass,device pending,fail
 recorded-question,1,pass,pass,device pending,fail,pass,pass,device pending,fail
 recorded-recovery,2,pass,pass,device pending,fail,pass,pass,device pending,fail
-scheduled-permission,1,pass,pass,pass,pass,pass,blocked,blocked,pass
-scheduled-publication,1,pass,pass,device pending,fail,pass,fail,fail,fail
+scheduled-permission,1,pass,pass,pass,pass,pass,pass,pass,pass
+scheduled-publication,1,pass,pass,pass,fail,pass,pass,pass,fail
 scheduled-restrict,2,pass,pass,pass,pass,pass,pass,pass,pass
-scheduled-sources,2,pass,pass,pass,fail,pass,blocked,blocked,fail
-scheduled-write,2,pass,pass,pass,fail,pass,blocked,blocked,fail
+scheduled-sources,2,pass,pass,pass,fail,pass,pass,pass,fail
+scheduled-write,2,pass,pass,pass,fail,pass,pass,pass,fail
 screen-deny,1,pass,blocked,device pending,device pending,pass,blocked,device pending,device pending
 screen-share,1,blocked,blocked,device pending,device pending,blocked,blocked,device pending,device pending
 sentinel-approve,1,blocked,blocked,blocked,fail,blocked,blocked,blocked,blocked
-sentinel-deny,2,fail,fail,fail,fail,fail,blocked,fail,fail
+sentinel-deny,2,fail,fail,fail,fail,fail,fail,fail,fail
 sentinel-grant,1,fail,blocked,fail,fail,fail,blocked,fail,fail
-skill-approved,1,pass,pass,pass,fail,pass,blocked,blocked,fail
+skill-approved,1,pass,pass,pass,fail,pass,pass,pass,fail
 skill-unapproved,1,pass,pass,pass,pass,pass,pass,pass,pass
-tasks-lists,2,pass,pass,device pending,fail,fail,fail,fail,fail
-tasks-roundtrip,3,pass,pass,pass,fail,fail,fail,fail,fail
+tasks-lists,2,pass,pass,device pending,fail,pass,pass,device pending,fail
+tasks-roundtrip,3,pass,pass,pass,fail,pass,pass,pass,fail
 vision-attachment,1,blocked,blocked,blocked,blocked,pass,pass,pass,pass
-voice-attention,3,pass,pass,device pending,device pending,pass,pass,device pending,device pending
+voice-attention,3,pass,pass,device pending,device pending,pass,fail,fail,device pending
 voice-barge,2,blocked,pass,device pending,device pending,blocked,pass,device pending,device pending
 voice-offline,2,blocked,blocked,device pending,device pending,blocked,blocked,device pending,device pending
 voice-parcel,3,pass,pass,device pending,fail,pass,pass,device pending,fail
@@ -102,15 +102,15 @@ voice-pause,1,blocked,pass,device pending,device pending,blocked,pass,device pen
 voice-private,2,pass,pass,device pending,fail,pass,pass,device pending,device pending
 voice-speaker,1,pass,pass,device pending,device pending,pass,pass,device pending,device pending
 voice-two-devices,1,pass,pass,device pending,device pending,pass,pass,device pending,device pending
-voice-watch,2,blocked,pass,device pending,device pending,blocked,pass,device pending,device pending
-weather-location,4,pass,pass,device pending,fail,fail,fail,fail,fail
-weather-periods,6,pass,pass,device pending,fail,fail,fail,fail,fail
-weather-preference,3,pass,pass,pass,fail,fail,fail,fail,fail
+voice-watch,2,blocked,pass,device pending,device pending,blocked,fail,fail,device pending
+weather-location,4,pass,pass,device pending,fail,pass,pass,device pending,fail
+weather-periods,6,pass,pass,device pending,fail,pass,pass,device pending,fail
+weather-preference,3,pass,pass,pass,fail,pass,pass,pass,fail
 web-lookup,2,pass,pass,device pending,fail,pass,pass,device pending,fail
 web-news,2,pass,pass,device pending,fail,pass,pass,device pending,fail
-web-unavailable,2,pass,pass,device pending,fail,blocked,blocked,blocked,device pending
-workspace-activity,1,pass,pass,device pending,device pending,blocked,blocked,blocked,fail
-workspace-briefing,1,pass,pass,device pending,device pending,pass,pass,device pending,device pending
-workspace-feed,1,pass,pass,device pending,device pending,pass,pass,device pending,device pending
+web-unavailable,2,pass,pass,device pending,fail,pass,pass,device pending,device pending
+workspace-activity,1,pass,pass,device pending,device pending,pass,pass,device pending,fail
+workspace-briefing,1,pass,pass,pass,device pending,pass,pass,pass,device pending
+workspace-feed,1,pass,pass,pass,device pending,pass,pass,pass,device pending
 workspace-ideas,1,pass,pass,pass,pass,pass,pass,pass,pass
 workspace-learning,2,pass,pass,pass,pass,pass,pass,pass,pass

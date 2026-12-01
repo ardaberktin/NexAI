@@ -9,21 +9,37 @@ from math import ceil
 from pathlib import Path
 from statistics import median
 
-from client_checks import verify_native_clients
-from library_checks import LIBRARY_SERIES, verify_libraries
+from client_checks import client_status, verified_checks, verify_native_clients
+from completion_checks import (
+    verify_check_ins,
+    verify_completion,
+    verify_owner_decisions,
+    verify_pdf_delivery,
+)
+from grounding_checks import verify_grounding
+from inventory_checks import verify_inventory, verify_inventory_scope
+from library_checks import LIBRARY_SERIES, verify_browser_pages, verify_libraries
+from priority_checks import native_sources, turn, verify_priority
+from repeat_checks import preserved_capture, verify_preserved_runs, verify_repetitions
+from request_checks import (
+    verify_citation_parser,
+    verify_markdown,
+    verify_request_scope,
+    verify_signed_in_scope,
+)
+from timing_checks import verify_timings
 
 HERE = Path(__file__).resolve().parent
 MODELS = ("qwen", "gemma")
 ORDER = ("fail", "blocked", "device pending", "pass")
+REVISION = "239b4d8"
+SUPPLEMENTAL = "7e34425"
+SERVER_SHA256 = "d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6"
 
 
 def table(name):
     with (HERE / name).open(encoding="utf-8", newline="") as source:
         return list(csv.DictReader(source))
-
-
-def turn(row):
-    return row["case"], row["surface"], int(row["turn"])
 
 
 def fingerprint(row):
@@ -34,18 +50,40 @@ def fingerprint(row):
 def load_evidence():
     seen = {}
     components = defaultdict(list)
+    captured = set()
+    preserved = []
     with gzip.open(HERE / "evidence.jsonl.gz", "rt", encoding="utf-8") as source:
         for line in source:
             record = json.loads(line)
             series = record.pop("series")
-            if series in LIBRARY_SERIES or series in {"targeted", "alternate wording", "native client", "native client source"}:
+            sample = preserved_capture(series, record)
+            if sample is not None:
+                captured.add(fingerprint(sample))
+            if series == "preserved replay inventory":
+                preserved.append(record)
+            if series in LIBRARY_SERIES or series in {
+                "targeted", "alternate wording", "native client", "native client source", "stream first text", "goal order",
+                "action claim review", "scheduled PDF preference", "committed owner decisions",
+                "Python reply Markdown", "Python prose source", "typed request scope",
+                "scheduled citation parsing", "citation source draft", "signed-in request scope", "matched priority repetition",
+                "scheduled mail scope", "personal check-in outcome", "confirmation worker retries",
+                "confirmation revision experiment", "inventory approval replay", "inventory owner scope",
+                "inventory permission experiment",
+            }:
                 components[series].append(record)
+            if ((series == "matrix" and record["case"] in {"parcel-check-in", "parcel-pending", "scheduled-permission"})
+                or (series == "observed run" and record["run"] == "delivery-check-interactive"
+                    and record["model"] == "gemma" and record["case"] == "parcel-check-in")):
+                components["check-in workflows"].append(record.copy())
+            if series == "observed run" and record["run"] in {"notice-retry-native", "notice-retry-native-skill"}:
+                components["native loop source"].append(record)
             if series != "matrix":
                 continue
             model, run = record.pop("model"), record.pop("run")
             key = model, turn(record)
             assert key not in seen, f"Duplicate observation {key}"
             seen[key] = run, fingerprint(record)
+    verify_preserved_runs(preserved, captured)
     return seen, components
 
 
@@ -62,44 +100,6 @@ def verify_public_chat(observations):
     for (model, field), values in groups.items():
         values.sort()
         print(f"{model} Chat {field}, {len(values)} turns, median {median(values):g}, p95 {values[ceil(.95 * len(values)) - 1]}")
-
-
-def verify_priority(evidence):
-    measurements = {}
-    matched = defaultdict(lambda: defaultdict(set))
-    for series in ("targeted", "alternate wording"):
-        for record in evidence[series]:
-            model = record["model"]
-            variant = record.get("implementation", series)
-            key = model, variant, turn(record)
-            assert key not in measurements
-            raw = {k: v for k, v in record.items() if k not in {"model", "implementation", "source"}}
-            measurements[key] = raw
-            if series == "targeted":
-                matched[model][variant].add(turn(record))
-    rows = table("targeted.csv")
-    assert len(rows) == len(measurements)
-    for row in rows:
-        key = row["model"], row["implementation"], turn(row)
-        raw = measurements.pop(key)
-        assert fingerprint(raw) == row["observation_sha256"]
-        private = raw.get("private") or {}
-        answer = private.get("answer") or (raw.get("reply") or {}).get("text") or ""
-        assert row["private_state"] == private.get("state", "")
-        assert row["answer"] == answer and row["delivered"] == str(bool(answer))
-        assert row["elapsed_ms"] == ("" if raw.get("elapsed_ms") is None else str(raw["elapsed_ms"]))
-        assert int(row["model_calls"]) == len(raw.get("usage", []))
-        writes = [call["provider_write"] for call in raw.get("reads", []) if call.get("provider_write")]
-        assert int(row["provider_write_count"]) == len(writes) and row["provider_write_targets"] == " | ".join(writes)
-        state = raw.get("after") or {}
-        assert row["goal_intervals_minutes"] == " | ".join(str(goal["frequency_minutes"]) for goal in state.get("goals", []))
-        for collection, field, column in (("goals", "id", "goal_ids"), ("goals", "next_run", "goal_next_runs"),
-                                          ("clocks", "id", "clock_ids"), ("clocks", "due_at", "clock_deadlines")):
-            assert row[column] == " | ".join(str(item[field] or "") for item in state.get(collection, []))
-    for model, variants in matched.items():
-        reference = variants["branch point"]
-        assert len(variants) == 4 and all(keys == reference for keys in variants.values())
-        print(f"{model} priority comparison, {len(reference)} matched state and delivery observations per implementation")
 
 
 def verify_scorecard(model, matrix):
@@ -121,6 +121,7 @@ def verify():
         by_case[row["case"]].append(row)
     assert len(matrix) == 205 and len(by_case) == len(cases) == 115
     assert len(observations) == len(MODELS) * len(matrix)
+    checks = verified_checks(components["native client"])
     runs = table("runs.csv")
     for model in MODELS:
         verify_scorecard(model, matrix)
@@ -128,9 +129,17 @@ def verify():
         for row in matrix:
             evidence = observations[model, turn(row)]
             assert evidence == (row[f"{model}_run"], row[f"{model}_observation_sha256"]), (model, turn(row))
+            assert row[f"{model}_client_ui_status"] == client_status(row, evidence[1], checks)
+            assert row["physical_status"] == ("pending" if row["device_check"] else "")
+            ui_states = {row[f"{m}_client_ui_status"] for m in MODELS}
+            assert row["client_ui_status"] == (ui_states.pop() if len(ui_states) == 1 else "partial")
             chosen[evidence[0]] += 1
         manifest = {r["run"]: int(r["selected_matrix_rows"]) for r in runs if r["model"] == model}
         assert chosen == {run: count for run, count in manifest.items() if count}, f"{model} run counts"
+        for run in runs:
+            if run["model"] == model and int(run["selected_matrix_rows"]):
+                assert run["matching_commit"] == REVISION and run["server_nex_py_sha256"] == SERVER_SHA256
+                assert run["source_capture"] == "frozen files" and run["run"].startswith("notice-retry-")
         for case in cases:
             turns = by_case[case["case"]]
             assert len(turns) == int(case["surface_turns"])
@@ -139,17 +148,27 @@ def verify():
                 worst = min((r[column] for r in turns), key=ORDER.index)
                 assert worst == case[column], (model, case["case"], field)
         print(model, dict(Counter(r[f"{model}_result"] for r in cases)))
-    timings = defaultdict(list)
-    for row in table("timings.csv"):
-        timings[row["model"], row["workload"], row["implementation"]].append(row)
-    for group, rows in timings.items():
-        assert {int(r["index"]) for r in rows} == set(range(10)) and len(rows) == 10
-        times = sorted(int(r["first_text_ms"]) for r in rows)
-        print(f"{' / '.join(group)} first text in ms, median {median(times):g}, p95 {times[ceil(.95 * len(times)) - 1]}")
-    verify_libraries(components, table("memory.csv"), table("licenses.csv"))
+    verify_timings(table("timings.csv"), components["stream first text"], MODELS, REVISION)
+    verify_completion(table("goal-completion.csv"), components["goal order"], fingerprint, REVISION)
+    verify_check_ins(components["check-in workflows"], MODELS)
+    verify_grounding(components, fingerprint, MODELS, REVISION, SERVER_SHA256)
+    verify_pdf_delivery(components["scheduled PDF preference"], fingerprint, observations, REVISION, SERVER_SHA256)
+    verify_owner_decisions(components["committed owner decisions"], fingerprint, REVISION)
+    verify_inventory(components["inventory approval replay"], MODELS, REVISION, fingerprint)
+    verify_inventory_scope(components["inventory owner scope"], components["inventory permission experiment"],
+                           MODELS, REVISION, fingerprint)
+    verify_libraries(components, table("memory.csv"), table("licenses.csv"), REVISION, SUPPLEMENTAL)
+    verify_browser_pages(components["browser DOM follow-up"], REVISION, fingerprint)
+    verify_markdown(components["Python reply Markdown"], components["Python prose source"], fingerprint)
+    verify_citation_parser(components["scheduled citation parsing"], components["citation source draft"], fingerprint, "a05f134")
+    verify_request_scope(components["typed request scope"], MODELS, REVISION)
+    verify_signed_in_scope(components["signed-in request scope"], MODELS, REVISION, fingerprint)
     verify_native_clients(components["native client"], components["native client source"], fingerprint)
     verify_public_chat(observations)
-    verify_priority(components)
+    native = native_sources(components["native loop source"], runs, REVISION, SERVER_SHA256, fingerprint)
+    verify_priority(table("targeted.csv"), components, observations, native, REVISION, fingerprint)
+    verify_repetitions(table("matched-repeats.csv"), components["matched priority repetition"], observations, runs,
+                       MODELS, REVISION, SERVER_SHA256, fingerprint)
 
 
 if __name__ == "__main__":
