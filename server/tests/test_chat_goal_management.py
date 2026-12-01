@@ -10,6 +10,8 @@ from nex.conversation.edit_time import READ_EDIT_TIME
 from nex.conversation.goal_edit import PDF_MODE
 from nex.conversation.goal_edit_fields import CHOOSE_FIELDS
 from nex.conversation.goal_edit_receipt import VERIFY_EDIT, WRITE_EDIT
+from nex.conversation.goal_inspection import DESCRIBE as DESCRIBE_INSPECTION
+from nex.conversation.goal_inspection import VERIFY as VERIFY_INSPECTION
 from nex.conversation.goal_management_prompts import (
     CHOOSE_DELETION_SCOPE,
     EDIT_GOAL,
@@ -103,6 +105,10 @@ class ChatGoalManagementTests(unittest.TestCase):
             return f"Updated PDF copies for {data['tools']['goal']['title']}."
         if prompt in (VERIFY_GOAL_FORMAT, VERIFY_GOAL_PDF_REMOVAL):
             return "YES"
+        if prompt.startswith(DESCRIBE_INSPECTION):
+            return f"The saved task is {data['existing_goal']['task']}."
+        if prompt == VERIFY_INSPECTION:
+            return "YES" if self.verify_receipt else "NO"
         if prompt.startswith((WRITE_GOAL, WRITE_GOAL_STATUS, WRITE_EDIT)):
             receipt = data["tools"]["goal"]
             if prompt.startswith(WRITE_EDIT):

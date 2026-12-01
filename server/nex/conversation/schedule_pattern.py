@@ -32,6 +32,14 @@ class UnsupportedSchedule(ValueError):
     pass
 
 
+def interval_units(minutes):
+    if type(minutes) is int and minutes > 0:
+        for unit, size in reversed(UNIT_MINUTES.items()):
+            if minutes % size == 0:
+                return {"count": minutes // size, "unit": unit}
+    return None
+
+
 def unsupported_schedule(minutes=None):
     outcome = {"status": "unsupported_schedule", "saved": False, "changed": False,
                "supported_intervals_minutes": list(FREQUENCIES[1:]),
@@ -40,10 +48,7 @@ def unsupported_schedule(minutes=None):
                "detail": "Only the listed fixed intervals are available. A single weekday can repeat weekly. "
                          "A repeating subset of weekdays is unavailable."}
     if type(minutes) is int and 0 < minutes <= 10**9 and minutes not in FREQUENCIES:
-        for unit, size in reversed(UNIT_MINUTES.items()):
-            if minutes % size == 0:
-                outcome["unavailable_interval"] = {"count": minutes // size, "unit": unit}
-                break
+        outcome["unavailable_interval"] = interval_units(minutes)
     return outcome
 
 

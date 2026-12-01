@@ -50,9 +50,21 @@ class GoalSchedulePatternTests(unittest.IsolatedAsyncioTestCase):
         context = {"question": "I was able to finish the photo album. I wanted to share the news."}
         pattern = {"pattern": "unspecified", "count": None, "unit": None, "weekdays": [],
                    "clock": None, "first_start": "implicit"}
-        generate = AsyncMock(side_effect=[json.dumps(pattern), '{"intent":"context"}'])
+        unchanged = {"tool_calls": [{"id": "c", "function": {"name": "leave_check_ins_as_they_are", "arguments": "{}"}}]}
+        generate = AsyncMock(side_effect=[json.dumps(pattern), '{"intent":"context"}', json.dumps(unchanged)])
         _, plan = await requested_schedule(context, generate, check_in=True)
         self.assertEqual((plan.error, plan.clarify, plan.tools), ("", False, ()))
+
+    async def test_check_in_disagreement_requires_owner_and_subject_from_the_current_message(self):
+        context = {"question": "My lock is broken. Would you ask me afterwards if it works?",
+                   "history": [{"role": "user", "content": "Would you contact my neighbor?"}]}
+        for words, subject, expected in (("Would you ask me afterwards", "my lock", True),
+                                         ("Would you contact my neighbor?", "my lock", False),
+                                         ("Would you ask me afterwards", "the skylight", False)):
+            choice = {"tool_calls": [{"id": "c", "function": {"name": "start_outcome_check_in",
+                                  "arguments": json.dumps({"owner_request": words, "subject": subject})}}]}
+            model = AsyncMock(side_effect=['{"intent":"context"}', json.dumps(choice)])
+            self.assertIs(await requested_future_action(context, model, check_in=True), expected)
 
     async def test_accepted_recurring_schedule_preserves_the_owners_task_and_source(self):
         previous = "Every other Wednesday, compare the two calibration readings in my local notebook."

@@ -1,6 +1,7 @@
 """Ground a proposed new goal in the user's own request for future action."""
 
 from ..goal_writing import json_object, model_messages
+from .check_in_request import requested_check_in
 from .quoted_text import quotes_text
 
 CHECK_REQUEST = """Decide whether the latest speaker actually asks the assistant to do something in the
@@ -20,11 +21,13 @@ SCHEMA = {"anyOf": [
 ]}
 
 
-async def requested_future_action(context, generate):
+async def requested_future_action(context, generate, *, check_in=False):
     data = {"conversation": context.get("history", [])[-4:], "latest_message": context["question"]}
     raw = await generate(model_messages(CHECK_REQUEST, data, schema=SCHEMA), 140)
     decision = json_object(raw if isinstance(raw, str) else "")
     if decision == {"intent": "context"}:
+        if check_in:
+            return await requested_check_in(context, generate)
         return False
     quote = decision.get("words")
     if decision.get("intent") == "request" and isinstance(quote, str) and quote.strip():

@@ -12,6 +12,26 @@ from nex.conversation.tools import Evidence
 
 
 class ConversationSourceReceiptTests(unittest.IsolatedAsyncioTestCase):
+    async def test_inspection_retries_against_saved_cadence_and_next_run(self):
+        turn = make_turn("query", "mac", "What have I set up?", "en", "UTC")
+        for minutes, recurrence in ((15, {"count": 15, "unit": "minute"}), (1440, {"count": 1, "unit": "day"}),
+                                    (10080, {"count": 1, "unit": "week"}), (0, None)):
+            goal = {"action": "inspected", "title": "Meter report", "prompt": "Read the shop meter",
+                    "status": "active", "frequency_minutes": minutes, "schedule_text": "March 6 at 9:00 AM",
+                    "watch_provider": "gmail", "check_in": False, "pdf_enabled": True}
+            with self.subTest(minutes=minutes):
+                model = AsyncMock(side_effect=["Incomplete description.", "NO", "Revised description.", "YES"])
+                reply = await compose(turn, {"manage_goal": Evidence(goal, goal_id="g")}, model)
+                self.assertEqual(reply, "Revised description.")
+                for call in model.await_args_list:
+                    data = json.loads(call.args[0][-1]["content"])
+                    saved = data["existing_goal"]
+                    self.assertEqual((saved["task"], saved["status"]), ("Read the shop meter", "active"))
+                    self.assertEqual((saved["recurrence"], saved["next_run"]), (recurrence, goal["schedule_text"]))
+                    self.assertTrue(saved["pdf_enabled"])
+                    self.assertEqual(saved["watch_provider"], "gmail")
+                self.assertNotIn("recurrence", goal)
+
     def test_browser_planning_distinguishes_visited_page_from_listed_destination(self):
         page, link = "https://example.org/meeting", "https://example.org/agenda"
         history = [

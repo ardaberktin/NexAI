@@ -10,6 +10,7 @@ from uuid import uuid4
 import httpx
 from pydantic_ai import UnexpectedModelBehavior
 
+from nex.accounts.write_tools import ACTIONS
 from nex.conversation.activity_planning import plan_activities
 from nex.conversation.agenda_planning import plan_agenda
 from nex.conversation.clock_planning import plan_clock
@@ -17,7 +18,7 @@ from nex.conversation.local_agent import local_agent, native_response
 from nex.conversation.mail_planning import plan_mail
 from nex.conversation.mail_reminder import collect_mail_reminder
 from nex.conversation.one_time_reminder import plan_personal_reminder
-from nex.conversation.plan import Plan, choose, validated
+from nex.conversation.plan import Plan, choose, generate_plan, validated
 from nex.conversation.reply import compose, run
 from nex.conversation.sync import make_turn
 from nex.conversation.tools import Evidence, fetch
@@ -91,6 +92,33 @@ class PrivateWorkflowTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(read.call_args.kwargs["describe_empty"])
                 self.assertTrue(read.call_args.args[1].lists)
                 self.assertEqual(result.data, {"status": "ok", "visible_lists": [], "detail": ""})
+
+    async def test_first_party_write_and_read_disagreement_cannot_widen_account_access(self):
+        self.turn.text = "Which tasks do I already have for tomorrow?"
+        self.turn.mcp_tools = {name: (entry.server, entry.tool) for name, entry in ACTIONS.items()
+                               if entry.tool.name == "create_task"}
+        permitted = {"ticktick", *self.turn.mcp_tools}
+        read = {"name": "ticktick", "start_date": "2026-11-28"}
+        proposed = json.dumps({"tools": [read]})
+        choice = {"start_date": "2026-11-28", "end_date": "2026-11-29"}
+        base = ModelMessages([{"role": "system", "content": "Plan."}])
+        model = AsyncMock(side_effect=[proposed, proposed, json.dumps(call("read_dated_tasks", choice, "read"))])
+        plan = await generate_plan(self.turn, model, base, available=permitted, required_mcp=True)
+        self.assertEqual(plan.tools, (read,))
+        self.assertTrue(plan.private)
+        self.assertIn("lookup_and_change_records", [tool["function"]["name"] for tool in model.await_args.args[0].tools])
+        for output in ("change_account_records", "lookup_and_change_records", "arrange_future_action", "no_account_action"):
+            model = AsyncMock(side_effect=[proposed, proposed, json.dumps(call(output, {}, "change"))])
+            plan = await generate_plan(self.turn, model, base, available=permitted, required_mcp=True)
+            self.assertEqual((plan.tools, plan.error), ((), "model_unavailable"))
+        widened = json.dumps(call("read_dated_tasks", {"start_date": "2026-11-27", "end_date": "2026-12-04"}, "range"))
+        model = AsyncMock(side_effect=[proposed, proposed, widened, widened])
+        plan = await generate_plan(self.turn, model, base, available=permitted, required_mcp=True)
+        self.assertEqual((plan.tools, plan.error), ((), "model_unavailable"))
+        for args in ({"mixed": True}, {"required_reads": {"gmail"}}):
+            model = AsyncMock(side_effect=[proposed, proposed])
+            plan = await generate_plan(self.turn, model, base, available=permitted, required_mcp=True, **args)
+            self.assertEqual((plan.tools, model.await_count), ((), 2))
 
     def test_local_tool_agents_explicitly_disable_tracing(self):
         self.assertIs(local_agent(AsyncMock(), "Classify a local request.", [], str).instrument, False)

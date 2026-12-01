@@ -23,7 +23,6 @@ from ..weather_intent import weather_city
 from ..web_intent import (
     literal_web_topic,
     named_urls,
-    permitted_private_query,
     request_text,
 )
 from .calendar_scope import (
@@ -42,6 +41,7 @@ from .catalog import (
     schedule_instructions,
 )
 from .clock import DeviceClock
+from .connected_plan import InvalidPublicQuery, check_connected_plan
 from .document_routing import (
     CHOOSE_DOCUMENT_ACTION,
     DOCUMENT_ACTION_SCHEMA,
@@ -416,7 +416,7 @@ async def requested_schedule(context, generate, *, check_in=False):
     if pattern.kind == "no_request":
         return None, Plan(())
     if check_in or pattern.kind in {"once", "unspecified"}:
-        authorized = await requested_future_action(context, generate)
+        authorized = await requested_future_action(context, generate, check_in=check_in)
         if authorized is None:
             return None, Plan((), "model_unavailable")
         if not authorized:
@@ -524,7 +524,7 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
     messages = base
     invalid_goal = False
     invalid_public_query = False
-    for _ in range(2):
+    for attempt in range(2):
         raw = await generate(messages, 510 if turn.mcp_tools else 260)
         if not isinstance(raw, str) or not raw.strip():
             break
@@ -547,18 +547,8 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
                 raise ValueError("Use only MCP tools advertised for this request.")
             if available is not None and any(tool["name"] not in available for tool in plan.tools):
                 raise ValueError("Use one of the tools described in this plan or return an empty tools array.")
-            if mixed and len(plan.tools) == 1:
-                raise ValueError("The selected mixed workflow needs the other requested lookup or action as well.")
-            if required_reads and not required_reads.issubset(tool["name"] for tool in plan.tools):
-                raise ValueError("Include the user-requested source reads before proposing an external change.")
-            if required_mcp and "web" in required_reads and any(
-                tool["name"] == "web" and not permitted_private_query(turn.text, tool.get("query", "").strip())
-                for tool in plan.tools
-            ):
-                invalid_public_query = True
-                raise ValueError("Copy the owner's exact public URL or explicitly requested search topic into query.")
-            if required_mcp and plan.tools and not any(is_alias(tool["name"]) for tool in plan.tools):
-                raise ValueError("Include a matching MCP tool to use the connected source.")
+            plan = await check_connected_plan(turn, plan, generate, required_mcp=required_mcp, mixed=mixed,
+                                              required_reads=required_reads, retry=attempt > 0)
             if required and plan.tools and all(tool["name"] != required for tool in plan.tools):
                 raise ValueError(f"Include {required} with the read tools needed to complete the request.")
             validate_goal_action(plan.tools, goal_review)
@@ -575,6 +565,7 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
             return plan
         except ValueError as error:
             invalid_goal |= isinstance(error, GoalPlanError) or bool(goal_review and goal_review.get("mail_watch"))
+            invalid_public_query |= isinstance(error, InvalidPublicQuery)
             LOG.debug("Nex tool plan failed validation (%s)", type(error).__name__)
             messages = ModelMessages(
                 [*base, {"role": "assistant", "content": excerpt(raw, 400)},

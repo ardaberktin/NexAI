@@ -36,6 +36,7 @@ from .goal_clarifications import (
     compose_recurring_clarification,
 )
 from .goal_edit_receipt import VERIFY_EDIT, VERIFY_WATCH, WRITE_EDIT, WRITE_WATCH
+from .goal_inspection import compose_inspection
 from .goal_management import manage_goal
 from .mail_reply import mail_schedule_reply
 from .pdf_tool import create_pdf
@@ -255,6 +256,8 @@ def names_saved_title(text, title):
 
 
 async def compose_goal(turn, goal, generate, tokens, preferences):
+    if goal.get("action") == "inspected":
+        return await compose_inspection(turn, goal, generate, tokens, preferences)
     goal = {"action": "updated" if goal.get("updated") else "saved", **goal}
     format_removed = goal["action"] == "pdf_removed"
     if instruction := goal.get("format_instruction"):
@@ -264,7 +267,7 @@ async def compose_goal(turn, goal, generate, tokens, preferences):
     pdf_format = bool(instruction) or format_removed
     local_time = turn.prompt()["local_time"]
     data = {"language": turn.language, "local_time": local_time, "request": excerpt(turn.text, 900), "tools": {"goal": goal}}
-    status = goal.get("action") in {"completed", "deleted", "unchanged", "paused", "resumed", "inspected"}
+    status = goal.get("action") in {"completed", "deleted", "unchanged", "paused", "resumed"}
     guidance = WRITE_GOAL_STATUS if status else WRITE_GOAL
     verifier = VERIFY_GOAL_STATUS if status else VERIFY_GOAL
     if goal.get("action") == "saved" and goal.get("watch_provider") == "gmail":
