@@ -47,16 +47,31 @@ class GoalFollowUpNoticeTests(unittest.TestCase):
                "language": "en", "question": "Does your lamp work?"}
         draft = "I will ask if your lamp works on [DAY] at [TIME]."
         revision = "On [DAY] at [TIME], I will ask if your lamp works."
-        self.generate.side_effect = [json.dumps({"message": draft}), "NO", json.dumps({"message": revision}), "YES"]
+        self.generate.side_effect = [
+            json.dumps({"message": draft}), "NO", json.dumps({"message": draft}), "NO",
+            json.dumps({"message": revision}), "YES",
+        ]
 
         result = write_notice(self.generate, row)
 
-        initial, rejected, correction, accepted = [
+        initial, rejected, retry, rejected_again, correction, accepted = [
             json.loads(call.args[0][1]["content"]) for call in self.generate.call_args_list
         ]
+        self.assertEqual(retry, initial)
+        self.assertEqual(rejected_again, rejected)
         self.assertEqual(correction, initial | {"previous_draft": rejected["draft"]})
         self.assertEqual(accepted, initial | {"draft": result})
         self.assertEqual(result, "On December 4 at 1:00 PM, I will ask if your lamp works.")
+
+    def test_an_accepted_independent_retry_finishes_without_another_revision(self):
+        row = {"due": "2026-12-04T20:00:00+00:00", "zone": "America/Phoenix",
+               "language": "en", "question": "Has your pass arrived?"}
+        draft = json.dumps({"message": "On [DAY] at [TIME], I will ask whether your pass arrived."})
+        self.generate.side_effect = [draft, "NO", draft, "YES"]
+        self.assertEqual(write_notice(self.generate, row),
+                         "On December 4 at 1:00 PM, I will ask whether your pass arrived.")
+        independent = json.loads(self.generate.call_args_list[2].args[0][1]["content"])
+        self.assertNotIn("previous_draft", independent)
 
     def test_announces_the_saved_date_and_question_in_chat_before_delivery(self):
         self.goals.save(self.id, self.draft, self.now, language="en")

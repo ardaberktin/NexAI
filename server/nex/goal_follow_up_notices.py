@@ -26,6 +26,10 @@ REVISE_NOTICE = """Revise the rejected confirmation in previous_draft. Place the
 at the start of the sentence. Make them modify the future act of asking. Then describe the saved question
 in indirect speech. Keep both the owner and the subject of the question the same. Use the specified language."""
 
+RETRY_NOTICE = "Include the scheduled day, time and the outcome you will ask about in one statement."
+NOTICE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["message"],
+                 "properties": {"message": {"type": "string"}}}
+
 AVAILABLE = """
     FROM goal_follow_up_notices n JOIN goal_follow_ups f ON f.id=n.follow_up_id
     JOIN goals g ON g.id=f.goal_id
@@ -40,12 +44,15 @@ def write_notice(generate, row):
     day, clock = schedule_labels(local_due, language)
     data = {"language": language, "day": day, "time": clock,
             "local_due": local_due.isoformat(), "question": row["question"]}
-    instructions = WRITE_NOTICE
-    writer_data = data
-    for _ in range(2):
-        schema = {"type": "object", "additionalProperties": False, "required": ["message"],
-                  "properties": {"message": {"type": "string"}}}
-        raw = ask(generate, instructions, writer_data, 220, schema=schema)
+    rejected = None
+    for guidance in ("", RETRY_NOTICE, REVISE_NOTICE):
+        writer_data = data
+        if guidance == REVISE_NOTICE:
+            if rejected is None:
+                break
+            writer_data = {**data, "previous_draft": rejected}
+        instructions = "\n".join(filter(None, (WRITE_NOTICE, guidance)))
+        raw = ask(generate, instructions, writer_data, 220, schema=NOTICE_SCHEMA)
         if not raw:
             return None
         result = json_object(raw)
@@ -53,10 +60,7 @@ def write_notice(generate, row):
         if message:
             if yes_no(ask(generate, VERIFY_NOTICE, {**data, "draft": message}, 8)) is True:
                 return message
-            writer_data = {**data, "previous_draft": message}
-            instructions = WRITE_NOTICE + "\n" + REVISE_NOTICE
-        else:
-            instructions = WRITE_NOTICE + "\nInclude the scheduled day, time and the outcome you will ask about in one statement."
+            rejected = message
     return None
 
 
