@@ -7,6 +7,7 @@ from ..active_memory import ActiveMemory
 from ..coding.answers import CODE_TOKENS, execute_python
 from ..coding.intent import ENGINE as PYTHON_ENGINE
 from ..coding.intent import PythonRequest, pasted_python
+from ..coding.markdown_prose import without_fenced_code
 from ..conversation_recall import QuestionCandidates
 from ..goal_schedule import FREQUENCIES
 from ..goal_writing import model_messages, yes_no
@@ -531,7 +532,7 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         return ""
     if not (web and web.sources):
         text = CITATION.sub("", text).replace(" .", ".")
-    return text.partition("\n```")[0].strip() if "python" in evidence else text.strip()
+    return without_fenced_code(text) if "python" in evidence else text.strip()
 
 
 async def run(store, turn, plan, generate, *, private=False, coordinates=None):

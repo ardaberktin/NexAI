@@ -15,6 +15,7 @@ from nex.coding.function_examples import (
     has_examples,
 )
 from nex.coding.intent import ENGINE, PythonRequest, python_request
+from nex.coding.markdown_prose import without_fenced_code
 from nex.coding.sandbox import Run
 from nex.http_api import chat_message
 from nex.privacy.public import chat
@@ -118,6 +119,30 @@ class PythonChatTests(unittest.TestCase):
         message = repair_prompt(Run("error", "earlier output\n" * 100 + failure, 1))
         self.assertTrue(message.endswith(failure))
         self.assertIn("Keep the failing case", message)
+
+    def test_explanation_after_generated_code_reaches_the_transcript_and_speech(self):
+        question = "Use Python to calculate the sum from one through thirty."
+        explanation = ("Python was unavailable.\n\n### Example\n```python\nprint(99)\n```\n\n"
+                       "### Calculation\nI calculated 465 independently.")
+        expected = "Python was unavailable.\n\n### Calculation\nI calculated 465 independently."
+        self.engine.generate = model([{"name": "python"}], code="print(sum(range(1, 31)))", compose=explanation)
+        speech = Mock()
+        with patch("nex.coding.answers.run_python", return_value=Run("unavailable", "")):
+            reply = self.assistant.answer(question, "en", spoken=True, on_speech=speech)
+        self.assertEqual(reply["text"], expected)
+        speech.assert_called_once_with(expected, "en")
+
+    def test_fenced_programs_preserve_inline_markup_and_their_surrounding_prose(self):
+        cases = (
+            ("````text\n```py\ncode\n```\n````\nAnswer.", "Answer."),
+            ("İlk.\r\n~~~py\r\ncode\r\n~~~\r\nSon.", "İlk.\nSon."),
+            ("Prefix.\n```python\nunfinished", "Prefix."),
+            ("Inline `` ``` `` stays.", "Inline `` ``` `` stays."),
+            ("# Result\n```py\nx\n```\nProse.", "# Result\nProse."),
+        )
+        for draft, expected in cases:
+            with self.subTest(draft=draft):
+                self.assertEqual(without_fenced_code(draft), expected)
 
     def test_model_unavailability_and_sandbox_failure_have_no_fabricated_result(self):
         self.engine.generate = Mock(return_value=None)
