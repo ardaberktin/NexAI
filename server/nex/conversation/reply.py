@@ -29,7 +29,7 @@ from .agent import (
     has_recoverable_gap,
 )
 from .catalog import PUBLIC
-from .clock_tool import WRITE_CLOCK, clock_call
+from .clock_tool import clock_call, compose_clock
 from .connected_tool import connected_evidence, unsupported_change
 from .goal_clarifications import (
     compose_goal_clarification,
@@ -369,11 +369,7 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
     if (read := await compose_read(turn, evidence, generate, tokens)) is not None:
         return read
     if evidence.keys() == {"clock"} or clarification_tool == "clock":
-        outcome = evidence["clock"].data if evidence else {"status": "needs_detail", "saved": False}
-        data = turn.prompt() | {"tools": {"clock": outcome}}
-        instructions, data = with_preferences(WRITE_CLOCK, data, preferences)
-        text = await generate(model_messages(instructions, data), tokens)
-        return text.strip() if isinstance(text, str) else ""
+        return await compose_clock(turn, evidence["clock"].data if evidence else None, generate, tokens, preferences)
     if not evidence and not clarify and turn.recalled_chat and turn.recalled_chat["status"] == "matched":
         return await compose_matched(turn, generate, tokens, preferences)
     goal = evidence.get("goal") or evidence.get("manage_goal")
@@ -563,7 +559,7 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None):
         return reply(turn, "", "model_unavailable")
     evidence = await collect(store, turn, plan, generate, private, coordinates)
     if any(item.data.get("status") == "model_unavailable" for name, item in evidence.items()
-           if name in {"create_pdf", "manage_goal", "skill", "goal"}):
+           if name in {"clock", "create_pdf", "manage_goal", "skill", "goal"}):
         return reply(turn, "", "model_unavailable")
     engine = next(iter(evidence.values())).engine if len(evidence) == 1 else "local_model"
     # Web citation numbers correspond to the original ordered page list.

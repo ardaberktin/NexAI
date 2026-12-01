@@ -4,6 +4,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from ..accounts.intent import validate_scope
 from ..accounts.task_fields import bind_task_fields
@@ -84,6 +85,9 @@ from .recurring_task import plan_recurring
 from .routing_prompt import Route, route_turn
 from .schedule_pattern import read_delivery, read_pattern
 
+if TYPE_CHECKING:
+    from .clock_evidence import ClockEvidence
+
 LOG = logging.getLogger(__name__)
 SCHEDULE_TOOLS = {"goal", "manage_goal", "agenda", "calendar", "ticktick", "gmail"}
 PREFERENCE_TOOLS = {"save_memory", "weather_city"}
@@ -111,6 +115,7 @@ class Turn:
     agent_loop: bool = False
     goal_titles: tuple = ()
     thinking: bool | None = None
+    clock_timing: "ClockEvidence | None" = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def language(self):

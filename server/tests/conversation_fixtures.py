@@ -15,6 +15,7 @@ from nex.conversation.catalog import (
     VERIFY_GOAL_PLAN,
     WEATHER_SCOPE,
 )
+from nex.conversation.clock_evidence import CHECK_TIMING, CHOOSE_SOURCE, READ_TIMING
 from nex.conversation.clock_planning import PLAN_CLOCK
 from nex.conversation.clock_tool import WRITE_CLOCK
 from nex.conversation.goal_authorization import CHECK_REQUEST
@@ -65,6 +66,13 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
           goal_intent="OTHER", approval_notice=None, mail_action=None, watch_start="cadence"):
     """Accept a fixed tool list or a callable of the actual turn payload."""
     current_tools = {}
+    clock_timing = {}
+
+    def remember_clock_timing(calls, payload):
+        for call in calls:
+            if call.get("name") == "clock" and call.get("operation") == "create":
+                question = payload["question"]
+                clock_timing[question] = call
 
     def generate(messages, *_args, **_kwargs):
         nonlocal current_tools
@@ -147,6 +155,7 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
         if prompt == PLAN_CLOCK:
             payload = json.loads(messages[1]["content"])
             calls = plan(payload) if callable(plan) else plan
+            remember_clock_timing(calls, payload)
             action = dict(calls[0]) if calls else {}
             action.pop("name", None)
             operation = action.pop("operation", "")
@@ -158,12 +167,23 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
                     action["timing_words"] = payload["question"]
             function = {"name": name, "arguments": json.dumps(action if name != "need_detail" else {})}
             return json.dumps({"tool_calls": [{"id": "clock-fixture", "function": function}]})
+        if prompt == CHOOSE_SOURCE:
+            return '{"message_number":0}'
+        if prompt == READ_TIMING:
+            question = json.loads(messages[1]["content"])["latest_request"]
+            return json.dumps({"words": question if question in clock_timing else None})
+        if prompt == CHECK_TIMING:
+            data = json.loads(messages[1]["content"])
+            tool = clock_timing[data["latest_request"]]
+            value = next(tool[k] for k in ("duration_seconds", "local_at", "local_time") if k in tool)
+            return json.dumps({"comparison": "same" if value in data["proposal"].values() else "different"})
         if prompt in {REVIEW_GOAL_EDIT, PLAN_MAIL_WATCH, PLAN_MAIL_CHECK_AND_WATCH, PLAN_CHECK_IN} or (
                 prompt.startswith((REVIEW_SCHEDULE, INSTRUCTIONS, "Fill the arguments for the selected capabilities"))):
             payload = json.loads(messages[1]["content"])
             if len(messages) > 2:
                 payload["plan_feedback"] = messages[-1]["content"]
             calls = plan(payload) if callable(plan) else plan
+            remember_clock_timing(calls, payload)
             return tools(*calls)
         if prompt in {PUBLIC, FOLLOW_UP} or prompt.startswith((
                 WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WRITE)):
