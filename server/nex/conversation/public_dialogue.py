@@ -53,7 +53,7 @@ async def writing_task(turn, data, generate):
     raw = await generate(model_messages(CHOOSE_REVISION, exchange, schema=MODE), 30)
     mode = json_object(raw or "").get("mode")
     if mode == "rewrite_answer":
-        if comparison := await comparison_task(previous["content"], turn, generate):
+        if comparison := await comparison_task(previous["content"], turn, generate, public_answer=answer["content"]):
             return comparison
         return REWRITE, exchange | {"language": turn.language, "spoken": turn.spoken}
     if mode == "follow_up" and recall is None:

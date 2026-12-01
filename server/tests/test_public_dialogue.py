@@ -5,12 +5,17 @@ from unittest.mock import AsyncMock, patch
 
 from nex.conversation.plan import Turn
 from nex.conversation.public_dialogue import CHOOSE_REVISION, FOLLOW_UP, PUBLIC, REWRITE
+from nex.conversation.quantity_comparison import (
+    CHOOSE_EVIDENCE,
+    CONTINUE,
+    CURRENT_QUANTITIES,
+)
 from nex.conversation.reply import compose
 from nex.conversation.word_order import (
     ANSWER,
     CRITERION,
-    CURRENT_QUANTITIES,
     checked_order,
+    comparison_task,
     order_labels,
     sorting_language,
 )
@@ -129,10 +134,38 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.turn.history = ({"kind": "question", "text": earlier},
                              {"kind": "answer", "text": "The right board is heavier."})
         self.turn.text = "I reweighed the left board. It is 50 grams. Which is heavier now?"
-        generate = AsyncMock(side_effect=['{"mode":"rewrite_answer"}', '{"operation":"numeric"}', "The left board."])
+        generate = AsyncMock(side_effect=['{"mode":"rewrite_answer"}', '{"operation":"numeric"}',
+                                          '{"evidence":"owner_measurements"}', "The left board."])
         self.assertEqual(await compose(self.turn, {}, generate), "The left board.")
         message = generate.await_args.args[0]
+        choose = generate.await_args_list[-2].args[0]
+        self.assertEqual(choose[0]["content"], CHOOSE_EVIDENCE)
+        self.assertEqual(json.loads(choose[1]["content"])["previous_answer"], self.turn.history[1]["text"])
         self.assertEqual(message[0]["content"], CURRENT_QUANTITIES)
         self.assertEqual(json.loads(message[1]["content"]),
                          {"earlier_question": earlier, "latest_request": self.turn.text,
                           "requested_language": "en", "spoken": False})
+
+    async def test_spoken_revision_keeps_the_options_named_only_in_the_answer(self):
+        self.turn.history = ({"kind": "question", "text": "Where could we meet?"},
+                             {"kind": "answer", "text": "The park or the reading room."})
+        self.turn.text = "Which one is better in the rain?"
+        self.turn.spoken = True
+        for choice in ('{"evidence":"conversation"}', None):
+            with self.subTest(choice=choice):
+                generate = AsyncMock(side_effect=['{"mode":"rewrite_answer"}', '{"operation":"numeric"}',
+                                                  choice, "The reading room."])
+                self.assertEqual(await compose(self.turn, {}, generate), "The reading room.")
+                instructions, message = generate.await_args.args[0]
+                self.assertEqual(instructions["content"], CONTINUE)
+                context = json.loads(message["content"])
+                self.assertEqual((context["previous_answer"], context["latest_request"], context["spoken"]),
+                                 (self.turn.history[1]["text"], self.turn.text, True))
+
+    async def test_private_recalculation_uses_the_owners_values(self):
+        earlier = "A handle weighs 55 grams and the bolt weighs 70 grams."
+        self.turn.text = "The handle actually weighs 85 grams. Which is heavier?"
+        guidance, data = await comparison_task(earlier, self.turn, AsyncMock(return_value='{"operation":"numeric"}'))
+        self.assertEqual(guidance, CURRENT_QUANTITIES)
+        self.assertEqual(data, {"earlier_question": earlier, "latest_request": self.turn.text,
+                                "requested_language": self.turn.language, "spoken": False})
