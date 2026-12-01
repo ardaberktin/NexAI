@@ -1,0 +1,81 @@
+model,workload,implementation,source,index,prompt,first_text_ms,elapsed_ms
+qwen,shared evaluation queue,baseline,9d98c04,0,Explain how a sundial works in one sentence.,813,2722
+qwen,shared evaluation queue,baseline,9d98c04,2,Give one advantage of using a notebook.,748,3258
+qwen,shared evaluation queue,baseline,9d98c04,4,What is the difference between a prism and a lens?,687,5003
+qwen,shared evaluation queue,baseline,9d98c04,6,Suggest a short title for a journal about pottery.,744,5213
+qwen,shared evaluation queue,baseline,9d98c04,8,Why is the sky darker at night?,708,5000
+qwen,shared evaluation queue,baseline,9d98c04,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,306,4549
+qwen,shared evaluation queue,baseline,9d98c04,3,Bir serada nemi nasıl ölçeriz?,711,4959
+qwen,shared evaluation queue,baseline,9d98c04,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,257,4484
+qwen,shared evaluation queue,baseline,9d98c04,7,Mercimeklerin ıslatılması neden gerekebilir?,714,4929
+qwen,shared evaluation queue,baseline,9d98c04,9,Bir orkestra şefinin görevini bir cümleyle anlat.,249,3397
+qwen,shared evaluation queue,current,development checkout,0,Explain how a sundial works in one sentence.,311,2237
+qwen,shared evaluation queue,current,development checkout,2,Give one advantage of using a notebook.,272,2768
+qwen,shared evaluation queue,current,development checkout,4,What is the difference between a prism and a lens?,716,4952
+qwen,shared evaluation queue,current,development checkout,6,Suggest a short title for a journal about pottery.,644,4889
+qwen,shared evaluation queue,current,development checkout,8,Why is the sky darker at night?,697,4888
+qwen,shared evaluation queue,current,development checkout,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,866,5129
+qwen,shared evaluation queue,current,development checkout,3,Bir serada nemi nasıl ölçeriz?,751,5477
+qwen,shared evaluation queue,current,development checkout,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,803,5413
+qwen,shared evaluation queue,current,development checkout,7,Mercimeklerin ıslatılması neden gerekebilir?,747,5355
+qwen,shared evaluation queue,current,development checkout,9,Bir orkestra şefinin görevini bir cümleyle anlat.,736,4191
+qwen,serial control,baseline,9d98c04,0,Explain how a sundial works in one sentence.,315,2261
+qwen,serial control,baseline,9d98c04,2,Give one advantage of using a notebook.,274,2792
+qwen,serial control,baseline,9d98c04,4,What is the difference between a prism and a lens?,689,4961
+qwen,serial control,baseline,9d98c04,6,Suggest a short title for a journal about pottery.,673,4934
+qwen,serial control,baseline,9d98c04,8,Why is the sky darker at night?,646,4888
+qwen,serial control,baseline,9d98c04,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,269,4532
+qwen,serial control,baseline,9d98c04,3,Bir serada nemi nasıl ölçeriz?,699,4955
+qwen,serial control,baseline,9d98c04,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,250,4489
+qwen,serial control,baseline,9d98c04,7,Mercimeklerin ıslatılması neden gerekebilir?,727,4988
+qwen,serial control,baseline,9d98c04,9,Bir orkestra şefinin görevini bir cümleyle anlat.,240,3411
+qwen,serial control,current,239b4d8,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,239,4454
+qwen,serial control,current,239b4d8,3,Bir serada nemi nasıl ölçeriz?,710,4953
+qwen,serial control,current,239b4d8,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,222,4472
+qwen,serial control,current,239b4d8,7,Mercimeklerin ıslatılması neden gerekebilir?,713,4955
+qwen,serial control,current,239b4d8,9,Bir orkestra şefinin görevini bir cümleyle anlat.,226,3395
+qwen,serial control,current,239b4d8,0,Explain how a sundial works in one sentence.,266,2200
+qwen,serial control,current,239b4d8,2,Give one advantage of using a notebook.,269,2775
+qwen,serial control,current,239b4d8,4,What is the difference between a prism and a lens?,700,4934
+qwen,serial control,current,239b4d8,6,Suggest a short title for a journal about pottery.,666,4917
+qwen,serial control,current,239b4d8,8,Why is the sky darker at night?,634,4872
+gemma,shared evaluation queue,baseline,9d98c04,0,Explain how a sundial works in one sentence.,100009,103233
+gemma,shared evaluation queue,baseline,9d98c04,2,Give one advantage of using a notebook.,91366,95544
+gemma,shared evaluation queue,baseline,9d98c04,4,What is the difference between a prism and a lens?,52672,62340
+gemma,shared evaluation queue,baseline,9d98c04,6,Suggest a short title for a journal about pottery.,114076,123007
+gemma,shared evaluation queue,baseline,9d98c04,8,Why is the sky darker at night?,76702,86044
+gemma,shared evaluation queue,baseline,9d98c04,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,91398,96893
+gemma,shared evaluation queue,baseline,9d98c04,3,Bir serada nemi nasıl ölçeriz?,92181,102499
+gemma,shared evaluation queue,baseline,9d98c04,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,109256,121450
+gemma,shared evaluation queue,baseline,9d98c04,7,Mercimeklerin ıslatılması neden gerekebilir?,82382,91214
+gemma,shared evaluation queue,baseline,9d98c04,9,Bir orkestra şefinin görevini bir cümleyle anlat.,77512,82230
+gemma,shared evaluation queue,current,development checkout,0,Explain how a sundial works in one sentence.,105012,108531
+gemma,shared evaluation queue,current,development checkout,2,Give one advantage of using a notebook.,98960,102974
+gemma,shared evaluation queue,current,development checkout,4,What is the difference between a prism and a lens?,78233,86964
+gemma,shared evaluation queue,current,development checkout,6,Suggest a short title for a journal about pottery.,102514,111587
+gemma,shared evaluation queue,current,development checkout,8,Why is the sky darker at night?,66817,75465
+gemma,shared evaluation queue,current,development checkout,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,112443,117285
+gemma,shared evaluation queue,current,development checkout,3,Bir serada nemi nasıl ölçeriz?,116749,126246
+gemma,shared evaluation queue,current,development checkout,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,119054,126286
+gemma,shared evaluation queue,current,development checkout,7,Mercimeklerin ıslatılması neden gerekebilir?,40084,49814
+gemma,shared evaluation queue,current,development checkout,9,Bir orkestra şefinin görevini bir cümleyle anlat.,88714,93871
+gemma,serial control,baseline,9d98c04,0,Explain how a sundial works in one sentence.,580,3709
+gemma,serial control,baseline,9d98c04,2,Give one advantage of using a notebook.,445,4197
+gemma,serial control,baseline,9d98c04,4,What is the difference between a prism and a lens?,663,10347
+gemma,serial control,baseline,9d98c04,6,Suggest a short title for a journal about pottery.,748,10758
+gemma,serial control,baseline,9d98c04,8,Why is the sky darker at night?,617,10668
+gemma,serial control,baseline,9d98c04,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,321,6179
+gemma,serial control,baseline,9d98c04,3,Bir serada nemi nasıl ölçeriz?,754,10793
+gemma,serial control,baseline,9d98c04,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,377,10445
+gemma,serial control,baseline,9d98c04,7,Mercimeklerin ıslatılması neden gerekebilir?,773,10793
+gemma,serial control,baseline,9d98c04,9,Bir orkestra şefinin görevini bir cümleyle anlat.,371,5626
+gemma,serial control,current,239b4d8,1,Bir pusulanın nasıl çalıştığını bir cümlede anlat.,533,6361
+gemma,serial control,current,239b4d8,3,Bir serada nemi nasıl ölçeriz?,761,10927
+gemma,serial control,current,239b4d8,5,Mavi ile sarı boyayı karıştırırsam hangi renk olur?,784,10935
+gemma,serial control,current,239b4d8,7,Mercimeklerin ıslatılması neden gerekebilir?,767,10818
+gemma,serial control,current,239b4d8,9,Bir orkestra şefinin görevini bir cümleyle anlat.,739,5908
+gemma,serial control,current,239b4d8,0,Explain how a sundial works in one sentence.,266,4384
+gemma,serial control,current,239b4d8,2,Give one advantage of using a notebook.,381,5047
+gemma,serial control,current,239b4d8,4,What is the difference between a prism and a lens?,760,10952
+gemma,serial control,current,239b4d8,6,Suggest a short title for a journal about pottery.,750,11301
+gemma,serial control,current,239b4d8,8,Why is the sky darker at night?,671,11967

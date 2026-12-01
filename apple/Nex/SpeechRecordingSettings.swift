@@ -16,7 +16,7 @@ struct SpeechRecordingSettings: View {
             }
             Toggle("On-device transcription fallback", isOn: $model.useDeviceTranscription)
             if model.useDeviceTranscription {
-                Text("Choose English or Turkish for Apple’s offline recognizer. Excalibur uses Whisper when configured.")
+                Text("Use Whisper on this device when Excalibur has no transcription model.")
                     .foregroundStyle(.secondary)
             }
             Toggle("Respond without a wake word", isOn: $model.automaticVoice)
@@ -35,6 +35,26 @@ struct SpeechRecordingSettings: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        }
+        AppleRecoverySettings()
+    }
+}
+
+private struct AppleRecoverySettings: View {
+    @AppStorage(AppleModelRecovery.preferenceKey) private var enabled = false
+
+    var body: some View {
+        Section {
+            Toggle("Allow Apple on-device AI recovery", isOn: $enabled)
+        } footer: {
+            #if os(macOS)
+            Text("Use Apple’s offline speech and screen text recognition and system voice when Nex’s local engines are unavailable. For Apple speech recognition, select English or Turkish.")
+            if !enabled && ScreenOCR.installed() == nil {
+                Text("Screen text recognition needs Tesseract with its English and Turkish language data on this Mac.")
+            }
+            #else
+            Text("Use Apple’s offline speech recognition and system voice when Nex’s local engines are unavailable. For Apple speech recognition, select English or Turkish.")
+            #endif
         }
     }
 }

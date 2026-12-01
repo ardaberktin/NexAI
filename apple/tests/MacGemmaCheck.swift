@@ -41,7 +41,8 @@ enum MacGemmaCheck {
     private static func checkShutdown(_ relay: MacGemmaRelay, screen: Process, unrelated: Process) async throws {
         let control = MacGemmaControl(relay: relay)
         await control.setEnabled(true)
-        try await wait { try relay.processes.running().count == 2 }
+        try require(control.phase == .enabled, "Could not enable the fixture relay: \(control.phase)")
+        try await wait("both fixture model processes to start") { try relay.processes.running().count == 2 }
         let managed = try relay.processes.running()
         let actual = try MacGemmaProcesses().running()
         try require(managed.isSubset(of: actual) && !actual.contains(unrelated.processIdentifier),
@@ -57,7 +58,7 @@ enum MacGemmaCheck {
                     "The login service must be removed and disabled across logins.")
 
         let relaunched = MacGemmaControl(relay: relay)
-        try await wait { relaunched.phase == .disabled }
+        try await wait("the saved disabled setting to take effect") { relaunched.phase == .disabled }
         do {
             try await ScreenVision(relay: relay).warm()
             throw Failure("Screen vision loaded while disabled.")
@@ -69,7 +70,7 @@ enum MacGemmaCheck {
     @MainActor
     private static func checkRecovery(_ relay: MacGemmaRelay, plist: Data) async throws {
         let control = MacGemmaControl(relay: relay)
-        try await wait { control.phase == .disabled }
+        try await wait("the disabled fixture to finish unloading") { control.phase == .disabled }
         try Data("invalid plist".utf8).write(to: relay.agent)
         await control.setEnabled(true)
         guard case .failed(enabling: true, _) = control.phase, !relay.isEnabled else {
@@ -77,7 +78,8 @@ enum MacGemmaCheck {
         }
         try plist.write(to: relay.agent)
         await control.setEnabled(true)
-        try await wait { try relay.processes.running().count == 1 }
+        try require(control.phase == .enabled, "Could not recover the fixture relay: \(control.phase)")
+        try await wait("the recovered fixture to start") { try relay.processes.running().count == 1 }
         let first = try relay.processes.running()
         await control.setEnabled(true)
         try require(try relay.processes.running() == first && relay.isEnabled, "Repeated enable restarted a healthy model.")
@@ -101,12 +103,12 @@ enum MacGemmaCheck {
     }
 
     @MainActor
-    private static func wait(_ condition: () throws -> Bool) async throws {
+    private static func wait(_ description: String, until condition: () throws -> Bool) async throws {
         for _ in 0..<60 {
             if try condition() { return }
             try await Task.sleep(for: .milliseconds(100))
         }
-        throw Failure("Timed out waiting for the test relay.")
+        throw Failure("Timed out waiting for \(description).")
     }
 
     private static func require(_ result: Bool, _ message: String) throws {

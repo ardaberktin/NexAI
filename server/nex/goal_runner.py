@@ -1,66 +1,52 @@
 """Use the local model to select read-only tools and carry out a saved prompt."""
 
-import json
-import re
 from dataclasses import dataclass, field
 
 from .accounts.agenda import agenda_evidence
 from .accounts.http import AccountError
 from .accounts.intent import AccountIntent, mail_variants, search_topic, validate_scope
 from .accounts.read import prepare_account
+from .accounts.task_fields import bind_scheduled_fields
 from .active_memory import ActiveMemory
 from .browser_tool import inspect_page
-from .conversation.agent import (
-    GOAL_STATE_PROMPT,
-    GOAL_STATE_SCHEMA,
-    sanitize_goal_state,
+from .goal_action_receipts import (
+    APPROVAL_REQUEST,
+    action_issue,
+    current_action_receipts,
 )
-from .conversation.calendar_scope import (
-    CALENDAR_READS,
-    RESOLVE_SCOPE,
-    resolved_scope,
-    scope_prompt,
-    weekday_selector,
-    with_weekday,
-)
+from .goal_action_receipts import GUIDANCE as ACTION_GUIDANCE
 from .goal_checks import check_watch
+from .goal_definition import plan_state
+from .goal_inline_report import inline_context
+from .goal_progress import compare_observations, progress_after_run
+from .goal_web_verification import verify_web_update
 from .goal_writing import (
     MAIL_GUIDANCE,
     ask,
-    mail_context,
+    format_evidence,
     prioritize_mail,
+    write_update,
     yes_no,
 )
 from .mcp import MCPError
-from .mcp.call_intent import review_messages, reviewed_operation
 from .mcp.connections import catalog
-from .mcp.execution import (
-    account_write_already_attempted,
-    call_profile,
-    review_arguments,
-)
-from .mcp.execution import execute as execute_mcp
 from .mcp.goal_writes import GoalWrites
-from .mcp.permissions import CallApproval
+from .mcp.scheduled_execution import scheduled_mcp
 from .mcp.tool import is_alias
 from .news_sources import news_date
 from .pdf.document import PDFError
 from .pdf.render import ValidatedPDF
 from .pdf.scheduled import VERIFY_SKIP_PDF, prepare_pdf
 from .recall_dates import recall_dates, time_key, time_zone
+from .scheduled_account_scope import scoped_tool
+from .scheduled_mail import scope_report_mail
 from .scheduled_plan import plan_for
-from .sentinel import (
-    PendingActions,
-    TurnTaint,
-    parse_sentinel_verdict,
-    sentinel_review_messages,
-)
+from .sentinel import TurnTaint
 from .store import excerpt
 from .tool_dates import date_selection, local_bounds
 from .weather import Weather
 from .weather_intent import WeatherRequest, weather_city
 from .web_answers import news_pages
-from .web_grounding import VERIFY_WEB
 from .web_intent import web_request
 from .web_search import lookup
 from .web_transport import WebReadError
@@ -93,6 +79,7 @@ class PromptResult:
     pdf: ValidatedPDF | None = None
     pdf_copy: str | None = None
     writes: dict = field(default_factory=dict)
+    plan_state: dict | None = None
 
 
 def account_evidence(store, goal, anchor, name, query, tool):
@@ -163,71 +150,6 @@ def evidence_for(store, goal, anchor, tool):
     return web_evidence(goal, anchor, tool)
 
 
-def format_evidence(name, value):
-    if name in {"agenda", "new_calendar"}:
-        return value
-    if name in {"gmail", "new_mail"} and isinstance(value, list):
-        limit = 1_250 if name == "new_mail" else 750
-        return [mail_context(email, limit) for email in value]
-    return excerpt(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), 1_450)
-
-
-def scoped_tool(tool, goal, anchor, generate):
-    if tool["name"] in CALENDAR_READS:
-        if weekday := weekday_selector(tool):
-            return with_weekday(tool, weekday, goal["zone"], anchor)
-        try:
-            validate_scope(tool, goal["zone"], anchor)
-        except ValueError:
-            data = scope_prompt(goal["prompt"], goal["zone"], anchor, tool.get("query", ""))
-            return resolved_scope(tool, ask(generate, RESOLVE_SCOPE, data, 80), goal["zone"], anchor)
-    return tool
-
-
-def scheduled_mcp(store, goal, call, generate, write_run, evidence, *, taint=None):
-    alias = call["name"]
-    server, tool, access = call_profile(store, alias, scheduled=True)
-    approval = None
-    if not tool.read_only:
-        if write_run is None:
-            raise MCPError("A saved run is required for this MCP write.")
-        receipts = write_run.receipts()
-        if (saved := receipts.get(alias)) is not None:
-            return saved
-        if account_write_already_attempted(alias, receipts):
-            return {"status": "skipped", "tool": tool.name, "server": server,
-                    "detail": "This connected account already had a write attempt for this goal run."}
-        pending_mgr = PendingActions(store)
-        if taint and taint.tainted and not pending_mgr.has_goal_grant(goal["id"], alias):
-            args = review_arguments(call)
-            message = sentinel_review_messages(goal["prompt"], server, tool, args, access, tainted=True)
-            verdict = parse_sentinel_verdict(generate(message, 12) if generate else None, access, tainted=True)
-            if verdict == "APPROVE":
-                pending = pending_mgr.create(
-                    source_type="goal", source_id=goal["id"], goal_id=goal["id"],
-                    tool_alias=alias, server_name=server, tool_name=tool.name, operation="write",
-                    arguments=args, summary=f"{server}: {tool.name}",
-                    tainted=True, reason="Scheduled goal read external untrusted content before writing.",
-                )
-                return {"status": "approval_required", "tool": tool.name, "server": server, "pending_action": pending}
-            if verdict != "READ":
-                raise MCPError("Sentinel blocked this scheduled write after reading untrusted external content.")
-            approval = CallApproval(tool, access.READ)
-        else:
-            context = {name: format_evidence(name, value) for name, value in evidence.items()}
-            message = review_messages(goal["prompt"], server, tool, review_arguments(call), access, evidence=context)
-            operation = reviewed_operation(generate(message, 12) if generate else None, access)
-            if operation is None:
-                raise MCPError("Nex could not authorize this operation for the goal and tool access.")
-            approval = CallApproval(tool, operation)
-    result = execute_mcp(store, call, scheduled=True, approval=approval, write_run=write_run)
-    if taint and tool.read_only:
-        taint.mark(alias, read_only_mcp=True)
-    if tool.read_only and result["status"] != "ok":
-        raise MCPError(f'The MCP tool {tool.name} could not supply data for this goal.')
-    return result
-
-
 def run_prompt(store, row, anchor, generate, classify, *, epoch=None):
     goal = dict(row)
     write_run = GoalWrites(store, goal["id"], goal["next_run"], goal["revision"], epoch) if epoch is not None else None
@@ -237,7 +159,7 @@ def run_prompt(store, row, anchor, generate, classify, *, epoch=None):
         result = PromptResult(error=str(exc))
     if write_run is not None:
         result.writes = write_run.receipts()
-        if result.writes and any(outcome["status"] != "ok" for outcome in result.writes.values()):
+        if any(outcome["status"] not in {"ok", "approval_required", "denied"} for outcome in result.writes.values()):
             result.error = result.error or "The connected service could not confirm every MCP operation."
     return result
 
@@ -246,16 +168,24 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     data = {"goal": goal["prompt"], "original_request": goal.get("original_request") or goal["prompt"],
             "language": goal.get("reply_language"), "time_zone": goal["zone"],
             "local_time": anchor.astimezone(time_zone(goal["zone"])).isoformat()}
+    pdf_copy = goal.get("pdf_instruction")
+    pdf_disabled = goal.get("pdf_disabled") and not pdf_copy
+    if pdf_disabled:
+        data["pdf_attachments_enabled"] = False
     available = catalog(store, scheduled=True)
     tools = write_run.plan() if write_run is not None else None
     if tools is None:
         tools = plan_for(generate, data, available)
+        if tools:
+            try:
+                tools = bind_scheduled_fields(tools, data, generate)
+            except ValueError:
+                return PromptResult(error=MODEL_ERROR)
     changes = {alias for alias, (_, tool) in available.items() if not tool.read_only}
     if write_run is not None and any(tool["name"] in changes for tool in tools or ()):
         tools = write_run.prepare(sorted(tools, key=lambda tool: tool["name"] in changes))
     pdf_tool = next((tool for tool in tools or () if tool["name"] == "create_pdf"), None)
-    pdf_copy = goal.get("pdf_instruction")
-    if pdf_copy:
+    if pdf_copy or pdf_disabled:
         pdf_tool = None
     if goal.get("watch_provider") == "gmail":
         watch = next((tool for tool in tools or () if tool["name"] == "new_mail"), {"name": "new_mail"})
@@ -269,69 +199,97 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         return PromptResult(error=str(exc))
     if result.watches and not any(watch.matches for watch in result.watches.values()):
         return result
-    evidence, unavailable = collect_evidence(store, goal, anchor, generate, tools, result.watches, write_run, data)
+    evidence, unavailable = collect_evidence(store, goal, anchor, generate, tools, result.watches, write_run, data,
+                                             writes_available=bool(changes))
+    scope_report_mail(evidence, unavailable, tools, changes, data, generate)
     if unavailable and not evidence:
         return PromptResult(error=" ".join(unavailable.values()))
     has_mail = bool(evidence.keys() & {"gmail", "new_mail"})
-    goal_state = None
-    if raw_state := goal.get("plan_state"):
-        try:
-            parsed = json.loads(raw_state) if isinstance(raw_state, str) else raw_state
-            if isinstance(parsed, dict):
-                goal_state = parsed
-        except ValueError:
-            goal_state = None
-    context = data | {
-        "evidence": {key: format_evidence(key, value) for key, value in evidence.items()},
-        "unavailable": unavailable,
-        "previous_update": excerpt(goal["latest"] or "", 550),
-    }
+    goal_state = plan_state(goal)
+    context = data.copy()
+    instructions = MAIL_EXECUTE if has_mail else EXECUTE
+    if pdf_disabled:
+        instructions += "\nWrite the report itself. Facts stated by the owner in the saved task are evidence."
+    if receipts := current_action_receipts(evidence, changes):
+        context["current_action_receipts"] = receipts
+        if all(item["current_outcome"] == "awaiting_owner" for item in receipts):
+            instructions = APPROVAL_REQUEST
+        else:
+            instructions += "\n" + ACTION_GUIDANCE
+    context.update(evidence={key: format_evidence(key, value) for key, value in evidence.items()},
+                   unavailable=unavailable, previous_update=excerpt(goal["latest"] or "", 550))
     if goal_state:
         context["goal_state"] = goal_state
+        if evidence.get("web") and (pair := compare_observations(generate, goal["prompt"], goal_state, evidence["web"])):
+            context["observed_values"] = pair
     if active_mem := ActiveMemory(store).context_bundle(goal["prompt"], limit=4):
         context["active_memory"] = active_mem
-    instructions = MAIL_EXECUTE if has_mail else EXECUTE
-    if pdf_tool:
-        instructions += ("\nWrite the content for the requested PDF now. The scheduler has already evaluated "
-                         "any trigger. Use the saved task's supplied facts and requested sources.")
-    text = ask(generate, instructions, context, 900 if has_mail or "agenda" in evidence or pdf_tool else 425)
-    if not text:
+    if evidence.get("web"):
+        context["retrieved_source_urls"] = [page["url"] for page in evidence["web"]]
+        instructions += ("\nCite web facts using the URL of the page actually retrieved. Links mentioned "
+                         "inside its text are not independently read sources. Attribute other facts to "
+                         "the tool that supplied them.")
+    if goal_state:
+        instructions += ("\nThe saved goal_state and previous_update describe the previous run. For a "
+                         "change alert, compare the relevant value from that run with the value in this "
+                         "run's evidence. When they differ, report both values and which one is current.")
+    if pdf_copy or pdf_tool:
+        context["delivery"] = {"format": "PDF", "content_source": "this report", "renderer": "Nex"}
+        instructions += ("\nWhen this occurrence calls for an update, write the report body for the reader. "
+                         "Nex renders it into a PDF. Keep commentary about file generation out of the report. "
+                         "Honor the saved task's conditions, supplied facts and requested sources.")
+    def verify(draft):
+        if issue := action_issue(generate, receipts, draft):
+            return issue
+        if evidence.get("web") and not verify_web_update(generate, context, evidence, draft):
+            return ("Revise web claims using the supplied page excerpts for current observations "
+                    "and saved goal_state only for prior observations.")
+        return None
+
+    budget = 900 if has_mail or "agenda" in evidence or pdf_tool else 425
+    writer = inline_context(generate, context) if pdf_disabled else context
+    if writer is None:
         return PromptResult(error=MODEL_ERROR)
-    lines = (line for line in text.splitlines() if line.strip().upper().rstrip(".") != "NO_UPDATE")
-    update = "\n".join(lines).strip()[:5000]
-    if update and evidence.get("web") and not verify_web_update(generate, data, evidence, update):
-        return PromptResult(error="Nex couldn’t verify the web findings for this goal.")
+    update, unverified = write_update(generate, instructions, writer, budget, verify if receipts or evidence.get("web") else None)
+    if unverified:
+        return PromptResult(error="Nex couldn’t verify the update against this occurrence's receipts."
+                            if receipts else "Nex couldn’t verify the web findings for this goal.")
+    if update is None:
+        return PromptResult(error=MODEL_ERROR)
     result.text = update
-    if update and goal_state is not None and generate is not None:
-        state_payload = {"goal": goal["prompt"], "previous_state": goal_state, "latest_update": excerpt(update, 900)}
-        updated = sanitize_goal_state(ask(generate, GOAL_STATE_PROMPT, state_payload, 260, schema=GOAL_STATE_SCHEMA),
-                                      goal_state)
-        if updated and updated != goal_state:
-            from .goals import Goals
-            Goals.save_plan_state(store, goal["id"], updated)
     if update and pdf_copy:
         result.pdf_copy = pdf_copy
     if pdf_tool:
-        if not update:
-            skip = yes_no(ask(generate, VERIFY_SKIP_PDF, context, 8))
-            if skip is None:
-                return PromptResult(error=MODEL_ERROR)
-            if skip:
-                return result
-        draft_context = context | {"verified_update": update, "document_brief": pdf_tool.get("query", "")}
-
-        def verify(text):
-            return verify_web_update(generate, data, evidence, text)
-
-        try:
-            result.pdf, note = prepare_pdf(generate, draft_context, verify if evidence.get("web") else None)
-        except PDFError as error:
-            return PromptResult(error=str(error))
-        result.text = f"{update}\n\n{note}" if update else note
+        result = attach_scheduled_pdf(result, generate, context, evidence, pdf_tool)
+    if result.error:
+        return result
+    if (goal.get("interval_minutes") or goal_state) and (evidence or update):
+        result.plan_state = progress_after_run(generate, data, goal_state, context["evidence"], update)
     return result
 
 
-def collect_evidence(store, goal, anchor, generate, tools, watches, write_run, data):
+def attach_scheduled_pdf(result, generate, context, evidence, pdf_tool):
+    update = result.text
+    if not update:
+        skip = yes_no(ask(generate, VERIFY_SKIP_PDF, context, 8))
+        if skip is None:
+            return PromptResult(error=MODEL_ERROR)
+        if skip:
+            return result
+    draft_context = context | {"verified_update": update, "document_brief": pdf_tool.get("query", "")}
+
+    def verify(text):
+        return verify_web_update(generate, context, evidence, text)
+
+    try:
+        result.pdf, note = prepare_pdf(generate, draft_context, verify if evidence.get("web") else None)
+    except PDFError as error:
+        return PromptResult(error=str(error))
+    result.text = f"{update}\n\n{note}" if update else note
+    return result
+
+
+def collect_evidence(store, goal, anchor, generate, tools, watches, write_run, data, *, writes_available):
     evidence = {name: list(watch.evidence) for name, watch in watches.items()}
     unavailable = {}
     taint = TurnTaint()
@@ -343,9 +301,15 @@ def collect_evidence(store, goal, anchor, generate, tools, watches, write_run, d
             continue
         try:
             if is_alias(name):
-                value = scheduled_mcp(store, goal, tool, generate, write_run, evidence, taint=taint)
+                value = scheduled_mcp(store, goal, tool, generate, write_run, evidence,
+                                      local_time=data["local_time"], taint=taint)
             else:
-                value = evidence_for(store, goal, anchor, scoped_tool(tool, goal, anchor, generate))
+                scoped = scoped_tool(tool, goal, anchor, generate, writes_available=writes_available)
+                if scoped is None:
+                    evidence[name] = {"operation": "change", "status": "unavailable", "reason": "no_authorized_write_tool",
+                                      "account_read": False, "dispatched": False}
+                    continue
+                value = evidence_for(store, goal, anchor, scoped)
                 taint.mark(name)
             if name == "gmail" and tool.get("priority") and isinstance(value, list):
                 value = prioritize_mail(value, data, generate)
@@ -355,16 +319,6 @@ def collect_evidence(store, goal, anchor, generate, tools, watches, write_run, d
         except (AccountError, WebReadError, ValueError) as exc:
             unavailable[name] = str(exc)
     return evidence, unavailable
-
-
-def verify_web_update(generate, data, evidence, update):
-    urls = {url.rstrip(".,;!?") for url in re.findall(r"https?://[^\s<>)\]]+", update)}
-    if not urls.issubset(page["url"] for page in evidence["web"]):
-        return False
-    other_tools = {key: format_evidence(key, value) for key, value in evidence.items() if key != "web"}
-    payload = {"question": data["goal"], "reply": update, "cited_pages": evidence["web"], "other_tools": other_tools}
-    verdict = ask(generate, VERIFY_WEB, payload, 12)
-    return yes_no(verdict) is True
 
 
 def watch_evidence(store, goal, anchor, tools, classify):

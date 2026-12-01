@@ -27,7 +27,7 @@ from nex.mcp.permissions import Access, CallApproval
 from nex.privacy.public import answer
 from nex.store import Store
 from test_hosted_accounts import PASSWORD, HostedAccountFixture
-from test_mcp_connections import NOW
+from test_mcp_connections import IMMEDIATE_SCOPE, NOW
 
 
 def write_grant(vault, provider, settings):
@@ -124,6 +124,10 @@ class AccountWriteEntryPoints(HostedAccountFixture):
 
     def generate(self, messages, *_args, **_kwargs):
         data = json.loads(messages[1]["content"])
+        if "draft_to_classify" in data:
+            return "NO"
+        if data.keys() == {"request", "history"}:
+            return json.dumps(IMMEDIATE_SCOPE)
         if candidates := data.get("mcp_candidates"):
             self.questions.append(data["latest_message"])
             names = {ACTIONS[call["name"]].tool.name for call in self.proposals}
@@ -218,9 +222,14 @@ class AccountWriteEntryPoints(HostedAccountFixture):
 
         def goal_model(messages, _tokens):
             data = json.loads(messages[1]["content"])
+            if data.keys() == {"request", "history"}:
+                return json.dumps(IMMEDIATE_SCOPE)
             if "latest_request" in data:
                 self.assertEqual(data["latest_request"], prompt)
                 return "WRITE"
+            if "proposed_update" in data:
+                claim = "completed" if data["operation"] == "create_task" else "omitted"
+                return json.dumps({"claim": claim})
             if "evidence" in data:
                 self.assertIn("task-1", data["evidence"][self.alias])
                 self.assertIn("skipped", data["evidence"][extra["name"]])

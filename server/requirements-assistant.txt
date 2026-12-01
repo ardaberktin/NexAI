@@ -1,0 +1,8 @@
+babel==2.19.0
+feedparser==6.0.14
+markdown-it-py==4.3.0
+mcp-types==2.3.0
+num2words==0.5.14
+pydantic-ai-slim==1.107.11
+sseclient-py==2.1.0
+turkic-suffix-library==1.0.4

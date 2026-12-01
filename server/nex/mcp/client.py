@@ -4,12 +4,16 @@ from contextlib import ExitStack, contextmanager, suppress
 from threading import BoundedSemaphore
 from time import monotonic
 
+from mcp_types import ListToolsResult
+from mcp_types.version import HANDSHAKE_PROTOCOL_VERSIONS, LATEST_MODERN_VERSION
+from pydantic import ValidationError
+
 from . import MCPError
 from .endpoint import Endpoint
 from .http import HTTP, strict_json
 
-MODERN = "2026-07-28"
-LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+MODERN = LATEST_MODERN_VERSION
+LEGACY = tuple(reversed(HANDSHAKE_PROTOCOL_VERSIONS))
 CLIENT = {"name": "Nex", "version": "1.0"}
 SLOTS = BoundedSemaphore(6)
 TRANSPORTS = {"http", "sse"}
@@ -127,7 +131,7 @@ class Client:
         result = envelope.get("result")
         if not isinstance(result, dict):
             raise MCPError("The MCP server returned an invalid result.")
-        if result.get("resultType") == "inputRequired":
+        if result.get("resultType") in ("inputRequired", "input_required"):
             raise MCPError("The MCP tool requires additional interaction that Nex cannot provide.")
         return result
 
@@ -135,13 +139,14 @@ class Client:
         cursor, seen, tools = None, set(), []
         for _ in range(20):
             result = self.call("tools/list", {"cursor": cursor} if cursor else {})
-            page = result.get("tools")
-            if not isinstance(page, list) or any(not isinstance(tool, dict) for tool in page):
-                raise MCPError("The MCP server returned an invalid tool list.")
-            tools.extend(page)
-            if len(tools) > MAX_TOOLS:
+            try:
+                page = ListToolsResult.model_validate(result, strict=True)
+            except ValidationError:
+                raise MCPError("The MCP server returned an invalid tool list.") from None
+            if len(tools) + len(page.tools) > MAX_TOOLS:
                 raise MCPError("This MCP server provides more tools than Nex can load.")
-            cursor = result.get("nextCursor")
+            tools.extend(tool.model_dump(by_alias=True, exclude_unset=True) for tool in page.tools)
+            cursor = page.next_cursor
             if cursor is None:
                 return tools
             if not isinstance(cursor, str) or not cursor or len(cursor) > 2048 or cursor in seen:

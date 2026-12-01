@@ -3,6 +3,7 @@
 import logging
 import threading
 
+from .active_memory import ActiveMemory
 from .clock_alerts import ClockAlerts
 from .feed import Feed
 from .goal_follow_up_jobs import GoalFollowUpJobs
@@ -10,6 +11,7 @@ from .goal_follow_up_notices import GoalFollowUpNotices
 from .goal_follow_up_pdfs import deliver_pdfs
 from .goal_update_pdfs import deliver_update_pdfs
 from .goals import Goals
+from .memory_encoder import model_folder
 from .push_queue import PushQueue
 from .workspace_ideas import WorkspaceIdeas
 
@@ -27,6 +29,9 @@ def run_until_stopped(job, label, interval, stop, enabled):
 
 
 def start_workspace_jobs(store, engines, settings, stop, *, enabled=lambda: True):
+    if model_folder(store).is_dir():
+        threading.Thread(target=ActiveMemory(store).backfill, args=(stop, enabled),
+                         name="private-memory-index", daemon=True).start()
     feed = Feed(store)
     goals = Goals(store, engines.classify_background, generate=engines.generate_background)
     follow_ups = GoalFollowUpJobs(store, engines.generate_background)

@@ -61,6 +61,26 @@ class GoalWrites:
             entry = self.entry(db)
             return json.loads(entry["receipts"]) if entry else {}
 
+    def bind_arguments(self, original, grounded):
+        """Publish resolved arguments before review, preserving any already-reserved call."""
+        alias = original["name"]
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self.current(db)
+            entry = self.entry(db)
+            if entry is None or entry["revision"] != self.revision or grounded["name"] != alias:
+                raise MCPError("The scheduled operation changed before its arguments could be resolved.")
+            plan = json.loads(entry["plan"])
+            for index, call in enumerate(plan):
+                if call["name"] == alias:
+                    if call != original or call == grounded or alias in json.loads(entry["receipts"]):
+                        return call
+                    plan[index] = grounded
+                    db.execute("UPDATE mcp_goal_runs SET plan=? WHERE goal_id=? AND due=?",
+                               (json.dumps(plan), self.goal_id, self.due))
+                    return grounded
+        raise MCPError("The scheduled operation is absent from the saved plan.")
+
     def receipt(self, alias):
         return self.receipts().get(alias)
 

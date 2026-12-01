@@ -29,11 +29,14 @@ class ChatFollowups:
     def clear(self, device):
         self.latest.pop(device, None)
 
-    def remember(self, device, token, identifier, question, result):
+    def remember(self, device, token, identifier, question, result, *, tools=()):
         previous = self.previous(device, token)
         if previous and previous[-1].get("private"):
             previous = ()
-        self.save(device, token, previous, identifier, question, result["text"], engine=result["engine"])
+        metadata = {"sources": result["sources"]} if result.get("sources") else {}
+        if tools:
+            metadata["selected_tools"] = [tool["name"] for tool in tools]
+        self.save(device, token, previous, identifier, question, result["text"], engine=result["engine"], **metadata)
 
     def remember_private(self, state, device, token, identifier, question, tools):
         if not token:

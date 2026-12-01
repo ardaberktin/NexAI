@@ -5,6 +5,8 @@ import json
 from contextlib import contextmanager
 from time import monotonic
 
+from sseclient import SSEClient
+
 from . import MCPError
 
 MAX_BODY = 512_000
@@ -91,20 +93,14 @@ class HTTP:
     def events(self, response):
         if response.headers.get_content_type() != "text/event-stream":
             raise MCPError("The MCP server did not open an event stream.")
-        pending, event, data = bytearray(), "message", []
-        for chunk in self.chunks(response):
-            pending.extend(chunk)
-            while (index := pending.find(b"\n")) != -1:
-                line = bytes(pending[:index]).rstrip(b"\r")
-                del pending[:index + 1]
-                if not line:
-                    if data:
-                        yield event, b"\n".join(data)
-                    event, data = "message", []
-                    continue
-                field, _, value = line.partition(b":")
-                value = value.removeprefix(b" ")
-                if field == b"event":
-                    event = value.decode("ascii", errors="replace")
-                elif field == b"data":
-                    data.append(value)
+
+        def stream():
+            yield from self.chunks(response)
+            # A disconnect before the event delimiter is an unconfirmed operation.
+            raise MCPError("The MCP event stream ended before Nex received a result.")
+
+        try:
+            for event in SSEClient(stream()).events():
+                yield event.event, event.data.encode("utf-8")
+        except UnicodeError:
+            raise MCPError("The MCP event stream contained invalid UTF-8.") from None

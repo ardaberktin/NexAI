@@ -22,15 +22,18 @@ from nex.conversation.goal_authorization import CHECK_REQUEST
 from nex.conversation.goal_management_prompts import GOAL_INTENT
 from nex.conversation.mail_watch_plan import CHOOSE_MAIL_ACTION, PLAN_MAIL_WATCH
 from nex.conversation.plan import Plan, choose, validated
-from nex.conversation.reply import REVIEW_REPLY, VERIFY_WEB, compose, run
+from nex.conversation.reply import REVIEW_REPLY, compose, run
 from nex.conversation.schedule_pattern import READ_PATTERN
 from nex.conversation.sync import make_turn
 from nex.conversation.tools import Evidence
 from nex.conversation.weather import hourly
+from nex.conversation.web_citations import cited_answer, followup_issue, merge_pages
 from nex.live.public_reply import public_reply
 from nex.privacy import public, requests
+from nex.privacy.planned import approved_reply
 from nex.store import Store
 from nex.weather import Place
+from nex.web_grounding import VERIFY_WEB
 from nex.web_html import Page
 
 QUESTION = "How was the weather outside today?"
@@ -69,31 +72,56 @@ class ModelConversationTests(unittest.TestCase):
         self.assertEqual(self.turn.language, "en")
         self.assertEqual(generate.await_count, 2)
 
+    def test_unsupported_schedule_preserves_the_resolved_reply_language(self):
+        self.turn.preference = "auto"
+        self.turn.text = "İki haftada bir pazartesi beni uyar."
+        pattern = {"pattern": "interval", "count": 2, "unit": "week", "first_start": "implicit",
+                   "weekdays": ["Monday"], "clock": None}
+        generate = AsyncMock(side_effect=['{"capabilities":["recurring"],"language":"tr"}', json.dumps(pattern), "tr"])
+        plan = asyncio.run(choose(self.turn, generate))
+        self.assertEqual((plan.error, plan.requested_interval_minutes, self.turn.language),
+                         ("unsupported_goal_schedule", 20160, "tr"))
+
+    def test_private_replay_preserves_requested_interval_and_accepts_old_payloads(self):
+        plan = Plan((), "unsupported_goal_schedule", requested_interval_minutes=20160)
+        state = self.store.privacy
+        requests.queue(state, self.id, "mac", "İki haftada bir hatırlat.", "tr", ZONE, plan=plan)
+        with state.transaction() as db:
+            payload = json.loads(db.execute("SELECT payload FROM requests WHERE id=?", (self.id,)).fetchone()[0])
+        self.assertEqual(payload["requested_interval_minutes"], 20160)
+        for expected in (20160, None):
+            with patch("nex.privacy.planned.execute") as execute:
+                approved_reply(self.assistant, self.id, "mac", payload, ANCHOR, None)
+            restored = execute.call_args.args[2]
+            self.assertEqual((restored.error, restored.requested_interval_minutes), (plan.error, expected))
+            payload.pop("requested_interval_minutes", None)
+
     def test_selected_capability_gets_its_schema_and_normalizes_a_relative_date_in_one_pass(self):
         question = "Is it likely to rain tomorrow?"
         self.turn.text = question
         generate = AsyncMock(side_effect=[
-            '{"capabilities":["weather"],"language":"en"}', '{"when":"now","delivery_words":null}',
-            tools({"name": "weather", "period": "forecast", "date": "tomorrow"}),
+            '{"capabilities":["weather"],"language":"en"}', json.dumps({"tool_calls": [{"id": "weather",
+                "function": {"name": "weather_on_day", "arguments": {"period": "forecast", "day": "tomorrow"}}}]}),
         ])
         plan = asyncio.run(choose(self.turn, generate))
         self.assertEqual(plan.tools, ({"name": "weather", "period": "forecast", "date": "2026-11-23"},))
-        self.assertEqual(generate.await_count, 3)
+        self.assertEqual(generate.await_count, 2)
         messages = generate.await_args.args[0]
-        schema = messages.response_format["json_schema"]["schema"]
-        variants = schema["properties"]["tools"]["items"]["anyOf"]
-        self.assertEqual([tool["properties"]["name"]["const"] for tool in variants], ["weather"])
+        functions = {tool["function"]["name"]: tool["function"] for tool in messages.tools}
+        self.assertEqual(set(functions["weather_on_day"]["parameters"]["required"]), {"period", "day"})
+        self.assertNotIn("read_calendar_events", functions)
         self.assertEqual(json.loads(messages[1]["content"])["question"], question)
 
     def test_equivalent_calendar_timestamp_and_repeated_call_need_no_model_retry(self):
-        args = {"name": "calendar", "start_date": "2026-11-22 00:00:00-08:00"}
+        def calendar(identifier, value):
+            return {"id": identifier, "function": {"name": "read_calendar_events", "arguments": {"start_date": value}}}
         generate = AsyncMock(side_effect=[
-            '{"capabilities":["calendar"],"language":"en"}', '{"when":"now","delivery_words":null}',
-            tools(args, {"name": "calendar", "start_date": "2026-11-22"}),
+            '{"capabilities":["calendar"],"language":"en"}', json.dumps({"tool_calls": [
+                calendar("first", "2026-11-22 00:00:00-08:00"), calendar("second", "2026-11-22")]}),
         ])
         self.assertEqual(asyncio.run(choose(self.turn, generate)).tools,
                          ({"name": "calendar", "start_date": "2026-11-22"},))
-        self.assertEqual(generate.await_count, 3)
+        self.assertEqual(generate.await_count, 2)
 
     def test_long_pasted_python_has_an_explicit_preview_and_keeps_the_original_source(self):
         program = "# synthetic program\n" * 350 + 'print("done")'
@@ -174,6 +202,32 @@ class ModelConversationTests(unittest.TestCase):
         self.assertEqual(len(reviews), 2)
         self.assertEqual(json.loads(reviews[0][1]["content"])["cited_pages"], [page])
 
+    def test_search_retry_keeps_original_failure_until_a_page_is_retrieved(self):
+        initial = Evidence({"unavailable": "The search provider timed out."}, engine="web_lookup")
+        denied = Evidence({"unavailable": "A public topic is required."})
+        combined = merge_pages(initial, denied)
+        self.assertEqual(combined.data, {**initial.data, "followup_failures": [denied.data["unavailable"]]})
+        self.assertEqual(combined.engine, "web_lookup")
+        self.assertIs(merge_pages(combined, denied), combined)
+        self.assertIs(merge_pages(combined, initial), combined)
+        page = Evidence([{"number": 1, "excerpt": "The door opens at 9."}], ["schedule"], "web_lookup")
+        self.assertIs(merge_pages(combined, page), page)
+        self.assertIs(merge_pages(page, denied), page)
+
+    def test_citations_keep_the_source_verified_after_a_second_search(self):
+        first = {"number": 1, "title": "Welcome", "excerpt": "Consult the schedule."}
+        second = {"number": 1, "title": "Schedule", "excerpt": "The door opens at 9."}
+        combined = merge_pages(Evidence([first], ["welcome"]), Evidence([second], ["schedule"]))
+        self.assertEqual(combined.data[1]["number"], 2)
+        self.assertIsNone(followup_issue(Evidence([first], ["welcome"]), Evidence([second], ["schedule"])))
+        self.assertTrue(followup_issue(combined, Evidence([first], ["welcome"])))
+        self.assertEqual(merge_pages(combined, Evidence([first], ["welcome"])).sources, ["welcome", "schedule"])
+        claims = [{"sentence": "It opens at 9.", "page": 2, "quotation": "opens at 9"}]
+        response = AsyncMock(return_value=json.dumps({"claims": claims}))
+        self.assertEqual(asyncio.run(cited_answer(self.turn, combined, response)), "It opens at 9. [2]")
+        claims[0]["page"] = 1
+        self.assertIsNone(asyncio.run(cited_answer(self.turn, combined, AsyncMock(return_value=json.dumps({"claims": claims})))))
+
     def test_schedule_review_can_discard_an_unsolicited_goal(self):
         self.turn.text = "My friend is going to be late."
         proposed = {"name": "goal", "query": "Check if my friend arrived", "start": "2026-11-22T13:00"}
@@ -238,7 +292,7 @@ class ModelConversationTests(unittest.TestCase):
                                    ("Can you repeat the weather recap?", weather)):
             with self.subTest(question=question):
                 self.turn.text = question
-                generate = AsyncMock(side_effect=[weather, expected])
+                generate = AsyncMock(side_effect=['{"mode":"follow_up"}', weather, expected])
                 self.assertEqual(asyncio.run(compose(self.turn, {}, generate)), expected)
                 self.assertIn(REVIEW_REPLY, generate.await_args.args[0][0]["content"])
 
@@ -382,6 +436,7 @@ class ModelConversationTests(unittest.TestCase):
                 "timing": None,
                 "frequency": None,
             }),
+            "YES",
         ])
         plan = asyncio.run(choose(self.turn, generate))
         self.assertEqual(plan.error, "")
@@ -390,12 +445,16 @@ class ModelConversationTests(unittest.TestCase):
             "query": "Ask whether the Walmart credit card arrived",
             "check_in": True,
         },))
-        self.assertEqual(generate.await_count, 4)
-        messages = generate.await_args.args[0]
+        self.assertEqual(generate.await_count, 5)
+        review = json.loads(generate.await_args.args[0][1]["content"])
+        self.assertEqual(review["owner_request"], self.turn.text)
+        self.assertEqual(review["proposed_follow_up"], plan.tools[0]["query"])
+        messages = generate.await_args_list[-2].args[0]
         self.assertEqual(messages[0]["content"], PLAN_CHECK_IN)
         variants = messages.response_format["json_schema"]["schema"]["properties"]["tools"]["items"]["anyOf"]
         self.assertEqual([tool["properties"]["name"]["const"] for tool in variants], ["goal"])
         self.assertEqual(variants[0]["properties"]["check_in"], {"const": True})
+        self.assertTrue({"target", "start", "timing"}.isdisjoint(variants[0]["properties"]))
 
     def test_goal_start_normalizes_iso_seconds_and_guides_untimed_retry(self):
         self.turn.text = "Remind me tomorrow at 2 pm to send an email"
@@ -428,6 +487,7 @@ class ModelConversationTests(unittest.TestCase):
                 "query": "Ask whether the credit card arrived",
                 "check_in": True,
             }),
+            "YES",
         ])
         recovered = asyncio.run(choose(self.turn, retry))
         self.assertEqual(recovered.error, "")
@@ -436,8 +496,36 @@ class ModelConversationTests(unittest.TestCase):
             "query": "Ask whether the credit card arrived",
             "check_in": True,
         },))
-        feedback = retry.await_args.args[0][-1]["content"]
+        feedback = retry.await_args_list[-2].args[0][-1]["content"]
         self.assertIn("omit both start and timing", feedback)
+
+    def test_check_in_rejects_a_substituted_subject_before_a_goal_can_be_saved(self):
+        self.turn.text = "My amplifier is at the shop. Please ask me later whether it works."
+        self.turn.started = datetime.now(UTC)
+        wrong = tools({"name": "goal", "query": "Ask whether my letter arrived", "check_in": True})
+        generate = AsyncMock(side_effect=[
+            '{"capabilities":["check_in"],"language":"en"}', UNSPECIFIED_PATTERN, self.authorized_request(),
+            wrong, "NO", wrong, "NO",
+        ])
+        plan = asyncio.run(choose(self.turn, generate))
+        self.assertFalse(plan.tools)
+        for index in (4, 6):
+            review = json.loads(generate.await_args_list[index].args[0][1]["content"])
+            self.assertEqual(review["owner_request"], self.turn.text)
+            self.assertEqual(review["proposed_follow_up"], "Ask whether my letter arrived")
+
+    def test_unconstrained_relay_cannot_attach_a_clock_to_an_undated_check_in(self):
+        self.turn.started = datetime.now(UTC)
+        self.turn.text = "My amplifier is at the shop. Afterwards ask me if it works."
+        tomorrow = self.turn.started.astimezone(ZoneInfo(ZONE)).date() + timedelta(days=1)
+        proposal = tools({"name": "goal", "query": self.turn.text, "check_in": True,
+                          "start": f"{tomorrow}T23:00", "timing": "Afterwards"})
+        generate = AsyncMock(side_effect=[
+            '{"capabilities":["check_in"],"language":"en"}', UNSPECIFIED_PATTERN, self.authorized_request(),
+            proposal, proposal,
+        ])
+        self.assertFalse(asyncio.run(choose(self.turn, generate)).tools)
+        self.assertIn("omit both start and timing", generate.await_args.args[0][-1]["content"])
 
     def test_invalid_goal_plan_asks_for_clarification_instead_of_failing_silently(self):
         self.turn.text = "remind me that i'm waiting for my walmart credit card to arrive in the mail"

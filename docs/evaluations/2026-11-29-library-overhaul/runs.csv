@@ -1,0 +1,384 @@
+model,run,implementation,observations,selected_matrix_rows,server_nex_py_sha256,matching_commit,source_capture
+qwen,accept-device,Pydantic AI,19,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,accept-interactive,Pydantic AI,141,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,accept-linux,Pydantic AI,6,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,accept-native,minimal native,17,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,accept-native-skill,minimal native,1,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,accept-room,Pydantic AI,1,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,accept-variants,Pydantic AI,9,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,accept-workers,Pydantic AI,39,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,acceptance-check-chat,Pydantic AI,12,0,9016bb3986a89b315601b5fb21479403bd3b9a51fcc4d333653863af54591e52,,frozen files
+qwen,acceptance-check-variants,Pydantic AI,8,0,9016bb3986a89b315601b5fb21479403bd3b9a51fcc4d333653863af54591e52,,frozen files
+qwen,affected-product-interactive,Pydantic AI,39,0,,,development checkout at process startup
+qwen,anchored-chat,Pydantic AI,2,0,a5d05ae45de6474465266196741a04c95c4d63249e47cad5a5eab3226d2f3fa4,93a9da2,frozen files
+qwen,baseline-skill,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+qwen,before-extra,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+qwen,before,branch point,16,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+qwen,before-short-1,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+qwen,before-short-2,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+qwen,binding-chat,Pydantic AI,7,0,b09caeeba49f82f9bfcf49d768252874a96e3acfe4562f2d4d54269468323ab5,,frozen files
+qwen,binding-workers,Pydantic AI,1,0,b09caeeba49f82f9bfcf49d768252874a96e3acfe4562f2d4d54269468323ab5,,frozen files
+qwen,bound-chat,Pydantic AI,1,0,6e11a17447997c47bf82ddf55e862d7a88c9941644aeef645862e8ab2e6c1df7,a6b579f,frozen files
+qwen,bound-workers,Pydantic AI,5,0,6e11a17447997c47bf82ddf55e862d7a88c9941644aeef645862e8ab2e6c1df7,a6b579f,frozen files
+qwen,calendar-chat,Pydantic AI,5,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,calendar-workers,Pydantic AI,2,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+qwen,candidate-device,Pydantic AI,19,0,05728d47f15db0e436a73f9da17b4f01c90eb7ff71d5f4239f26ec0fa5de6e2e,30f8673,frozen files
+qwen,candidate-interactive,Pydantic AI,141,0,05728d47f15db0e436a73f9da17b4f01c90eb7ff71d5f4239f26ec0fa5de6e2e,30f8673,frozen files
+qwen,candidate-linux,Pydantic AI,6,0,05728d47f15db0e436a73f9da17b4f01c90eb7ff71d5f4239f26ec0fa5de6e2e,30f8673,frozen files
+qwen,candidate-room,Pydantic AI,1,0,05728d47f15db0e436a73f9da17b4f01c90eb7ff71d5f4239f26ec0fa5de6e2e,30f8673,frozen files
+qwen,candidate-variants,Pydantic AI,2,0,6ccc98b792b6428cdde6123da80d67e96ad9cfe57b042bfb9d9b1f796db4bbe3,eda5089,frozen files
+qwen,candidate-workers,Pydantic AI,39,0,05728d47f15db0e436a73f9da17b4f01c90eb7ff71d5f4239f26ec0fa5de6e2e,30f8673,frozen files
+qwen,cited-chat,Pydantic AI,7,0,be20be25e6e0c180affe6a461300ec1aa347b1511614eca4b5f6edd3529b1751,,frozen files
+qwen,cited-workers,Pydantic AI,3,0,be20be25e6e0c180affe6a461300ec1aa347b1511614eca4b5f6edd3529b1751,,frozen files
+qwen,clock-reading-order,Pydantic AI,10,0,,,development checkout at process startup
+qwen,clock-reading-quote,Pydantic AI,13,0,,,development checkout at process startup
+qwen,clock-reading-source,Pydantic AI,6,0,,,development checkout at process startup
+qwen,clock-timing-preflight,Pydantic AI,12,0,,,development checkout at process startup
+qwen,clock-timing-reviewed,Pydantic AI,17,0,,,development checkout at process startup
+qwen,clock-timing-verified,Pydantic AI,12,0,,,development checkout at process startup
+qwen,clocks,Pydantic AI,9,0,,,development checkout at process startup
+qwen,combined-check-chat,Pydantic AI,16,0,3b6fda58ba6621bd76732ed1df4ffaa7441be60953ce095c797f22adf54153f6,,frozen files
+qwen,combined-check-variants,Pydantic AI,4,0,3b6fda58ba6621bd76732ed1df4ffaa7441be60953ce095c797f22adf54153f6,,frozen files
+qwen,combined-grounding-variants,Pydantic AI,4,0,3b6fda58ba6621bd76732ed1df4ffaa7441be60953ce095c797f22adf54153f6,,frozen files
+qwen,confirmed-notice-device,Pydantic AI,19,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-interactive,Pydantic AI,141,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-native,minimal native,17,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-native-short,minimal native,1,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-native-skill,minimal native,1,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-repeat-native,minimal native,9,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-repeat-native-skill,minimal native,1,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-repeat-typed,Pydantic AI,9,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-repeat-typed-skill,Pydantic AI,1,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-room,Pydantic AI,1,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-ubuntu,Pydantic AI,6,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,confirmed-notice-workers,Pydantic AI,39,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+qwen,connected-arguments-trial,Pydantic AI,7,0,,,development checkout at process startup
+qwen,connected-final,Pydantic AI,16,0,,,development checkout at process startup
+qwen,connected-origin-trial,Pydantic AI,6,0,,,development checkout at process startup
+qwen,connected-workers,Pydantic AI,7,0,,,development checkout at process startup
+qwen,conversation-release-voice,Pydantic AI,3,0,ef1176b701bac13e7d9a1225e6352e6312204f3fb1a016362c4edbe241af5ffc,5f64037,frozen files
+qwen,delivery-check-interactive,Pydantic AI,25,0,fbf7a1a08badbafa294fb1cf6d66a994f4043c133ac1cd6f0904aabf78c24bb8,a05f134,frozen files
+qwen,delivery-check-workers,Pydantic AI,4,0,fbf7a1a08badbafa294fb1cf6d66a994f4043c133ac1cd6f0904aabf78c24bb8,a05f134,frozen files
+qwen,delivery-recall,Pydantic AI,2,0,3d39e3bd9798da132589c4fa03720af2ee4eaa2413db4420306691886904ff26,27bdf82,frozen files
+qwen,device,Pydantic AI,19,0,,,development checkout at process startup
+qwen,direct-action-chat,Pydantic AI,3,0,972f063694fb697ce0e44ba9bbf748adc1c9724ddfe15e1a64226ea3cb4b1707,59dc63c,frozen files
+qwen,extended,Pydantic AI,42,0,,,development checkout at process startup
+qwen,extended-workers,Pydantic AI,12,0,,,development checkout at process startup
+qwen,final-dialogue-device,Pydantic AI,19,0,,,development checkout at process startup
+qwen,final-dialogue-interactive,Pydantic AI,141,0,,,development checkout at process startup
+qwen,final-dialogue-workers,Pydantic AI,10,0,,,development checkout at process startup
+qwen,final-dialogue-writing,Pydantic AI,10,0,,,development checkout at process startup
+qwen,final-interactive,Pydantic AI,147,0,,,development checkout at process startup
+qwen,final-variants,Pydantic AI,9,0,,,development checkout at process startup
+qwen,frozen-chat,Pydantic AI,141,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+qwen,frozen-device,Pydantic AI,19,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+qwen,frozen-linux,Pydantic AI,6,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+qwen,frozen-native,minimal native,17,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+qwen,frozen-native-skill,minimal native,1,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+qwen,frozen-room,Pydantic AI,1,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+qwen,frozen-variants,Pydantic AI,9,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+qwen,frozen-workers,Pydantic AI,39,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+qwen,grounded-chat,Pydantic AI,10,0,56afb14ae222b763631dee46f6c0f1c0857f3882ab7ed6f1160faeb39be7e429,8309138,frozen files
+qwen,integration-chat,Pydantic AI,11,0,b9ede7accf8dec6f25ac6069b86e87cc3afed962b51f1b001f6f0d9f645121a7,,frozen files
+qwen,integration-signoff-device,Pydantic AI,19,0,a94ae72d571489c0aa1e9d7e7cc86d2c4d01f3736793a4819d513cdad003bc45,5c73c87,frozen files
+qwen,integration-signoff-interactive,Pydantic AI,141,0,a94ae72d571489c0aa1e9d7e7cc86d2c4d01f3736793a4819d513cdad003bc45,5c73c87,frozen files
+qwen,integration-signoff-linux,Pydantic AI,6,0,a94ae72d571489c0aa1e9d7e7cc86d2c4d01f3736793a4819d513cdad003bc45,5c73c87,frozen files
+qwen,integration-signoff-room,Pydantic AI,1,0,a94ae72d571489c0aa1e9d7e7cc86d2c4d01f3736793a4819d513cdad003bc45,5c73c87,frozen files
+qwen,integration-signoff-variants,Pydantic AI,18,0,a94ae72d571489c0aa1e9d7e7cc86d2c4d01f3736793a4819d513cdad003bc45,5c73c87,frozen files
+qwen,integration-signoff-workers,Pydantic AI,39,0,a94ae72d571489c0aa1e9d7e7cc86d2c4d01f3736793a4819d513cdad003bc45,5c73c87,frozen files
+qwen,interactive,Pydantic AI,90,0,,,development checkout at process startup
+qwen,inventory-239,Pydantic AI,8,0,,,development checkout at process startup
+qwen,inventory-attested,Pydantic AI,6,0,,,development checkout at process startup
+qwen,inventory-blind,Pydantic AI,10,0,,,development checkout at process startup
+qwen,inventory-boundaries-239,Pydantic AI,3,0,,,development checkout at process startup
+qwen,local-comparison-chat,Pydantic AI,4,0,a88a9c22b6b030d835d26a0edb1dc45db685f4474cd0364ce40d7ba69916cdac,,frozen files
+qwen,local-comparison-variants,Pydantic AI,8,0,a88a9c22b6b030d835d26a0edb1dc45db685f4474cd0364ce40d7ba69916cdac,,frozen files
+qwen,mail-final,Pydantic AI,1,0,,,development checkout at process startup
+qwen,mail-variants,Pydantic AI,4,0,,,development checkout at process startup
+qwen,milestone-revision-trial,Pydantic AI,2,0,,,development checkout at process startup
+qwen,morphology-variants,Pydantic AI,2,0,4fc235cf664a73614912a552ef7c8e31c0a1b8e5dba94e1b3de739f36dc47d11,d8b1925,frozen files
+qwen,native-clocks,minimal native,5,0,,,development checkout at process startup
+qwen,native-control,minimal native,17,0,,,development checkout at process startup
+qwen,native-skill,minimal native,1,0,,,development checkout at process startup
+qwen,notice-retry-device,Pydantic AI,19,18,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-interactive,Pydantic AI,141,141,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-native,minimal native,17,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-native-short,minimal native,1,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-native-skill,minimal native,1,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-repeat-native,minimal native,9,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-repeat-native-skill,minimal native,1,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-repeat-typed,Pydantic AI,9,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-repeat-typed-skill,Pydantic AI,1,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-room,Pydantic AI,1,1,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-ubuntu,Pydantic AI,6,6,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-variants,Pydantic AI,18,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,notice-retry-workers,Pydantic AI,39,39,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+qwen,numerals-chat,Pydantic AI,8,0,dd80ca050c042ed4a56d1029bd12347d615a88edabb17af01b801bc87137df74,,frozen files
+qwen,occurrence-canonical,Pydantic AI,6,0,,,development checkout at process startup
+qwen,occurrence-evidence,Pydantic AI,12,0,,,development checkout at process startup
+qwen,occurrence-intent,Pydantic AI,6,0,,,development checkout at process startup
+qwen,occurrence-local-calendar,Pydantic AI,8,0,,,development checkout at process startup
+qwen,occurrence-time,Pydantic AI,7,0,,,development checkout at process startup
+qwen,operation-chat,Pydantic AI,6,0,1bde3d3b3d0b5b631aca175fe52e967911822043095595e7c1d0cf0fb563ec94,,frozen files
+qwen,operation-workers,Pydantic AI,9,0,1bde3d3b3d0b5b631aca175fe52e967911822043095595e7c1d0cf0fb563ec94,,frozen files
+qwen,origin-workers,Pydantic AI,4,0,d902215cf5932137e92497de6e2ad7c74dc0390b666f28ebb4a8bfaa786d6f2f,befe25e,frozen files
+qwen,overhaul-final-variants,Pydantic AI,18,0,ed34adcc83951f9f33f964f1693133c636e58c23f1cb20dc0f138ef1ea20d080,164544b,frozen files
+qwen,owner-activity-chat,Pydantic AI,4,0,70a523fb2032fd69539dd2b1d1b5ccbe7f4eddda4cbc477677864e50e0568fd5,,frozen files
+qwen,owner-activity-variants,Pydantic AI,4,0,70a523fb2032fd69539dd2b1d1b5ccbe7f4eddda4cbc477677864e50e0568fd5,,frozen files
+qwen,owner-chat,Pydantic AI,16,0,ba37fffd45e80137713c7bcce3928ca3db72328e3a7075b5eec98212743edf53,7a78c9c,frozen files
+qwen,owner-native,minimal native,4,0,ba37fffd45e80137713c7bcce3928ca3db72328e3a7075b5eec98212743edf53,7a78c9c,frozen files
+qwen,owner-workers,Pydantic AI,11,0,ba37fffd45e80137713c7bcce3928ca3db72328e3a7075b5eec98212743edf53,7a78c9c,frozen files
+qwen,patch-chat,Pydantic AI,11,0,,,development checkout at process startup
+qwen,patch-workers,Pydantic AI,11,0,,,development checkout at process startup
+qwen,pdf-preference-chat,Pydantic AI,2,0,54fefda9c4c111b9c8f764bdfc2ee1bb8d811c258037fa1d2679d9c3b285027b,a0e5a1b,frozen files
+qwen,post2-chat,Pydantic AI,141,0,d781f77a3f80ecf02e5a43d6e76d3b12d0299de4a909c5dcefeb83d579845823,,frozen files
+qwen,post2-device,Pydantic AI,19,0,d781f77a3f80ecf02e5a43d6e76d3b12d0299de4a909c5dcefeb83d579845823,,frozen files
+qwen,post2-linux,Pydantic AI,6,0,d781f77a3f80ecf02e5a43d6e76d3b12d0299de4a909c5dcefeb83d579845823,,frozen files
+qwen,post2-room,Pydantic AI,1,0,d781f77a3f80ecf02e5a43d6e76d3b12d0299de4a909c5dcefeb83d579845823,,frozen files
+qwen,post2-workers,Pydantic AI,39,0,d781f77a3f80ecf02e5a43d6e76d3b12d0299de4a909c5dcefeb83d579845823,,frozen files
+qwen,product-final-device,Pydantic AI,19,0,306ef3adc42de6efcee00ef561fb01b39209136418729af019c5ab5a884bfff9,839d250,frozen files
+qwen,product-final-interactive,Pydantic AI,141,0,306ef3adc42de6efcee00ef561fb01b39209136418729af019c5ab5a884bfff9,839d250,frozen files
+qwen,product-final-linux,Pydantic AI,6,0,306ef3adc42de6efcee00ef561fb01b39209136418729af019c5ab5a884bfff9,839d250,frozen files
+qwen,product-final-room,Pydantic AI,1,0,306ef3adc42de6efcee00ef561fb01b39209136418729af019c5ab5a884bfff9,839d250,frozen files
+qwen,product-final-variants,Pydantic AI,18,0,306ef3adc42de6efcee00ef561fb01b39209136418729af019c5ab5a884bfff9,839d250,frozen files
+qwen,product-final-workers,Pydantic AI,39,0,306ef3adc42de6efcee00ef561fb01b39209136418729af019c5ab5a884bfff9,839d250,frozen files
+qwen,production-control,Pydantic AI,11,0,,,development checkout at process startup
+qwen,proposal-chat,Pydantic AI,4,0,ebe53535c37fb65ff405d4fd7011ec0fee0263e7bb7188fc9bab26fa9ead214f,5fe18f1,frozen files
+qwen,public-continuation-grounded,Pydantic AI,10,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+qwen,public-continuation-trial,Pydantic AI,16,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+qwen,public-quantity-evidence,Pydantic AI,10,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+qwen,public-quantity-pairs,Pydantic AI,10,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+qwen,public-revision-device,Pydantic AI,5,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+qwen,public-revision-mode,Pydantic AI,28,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+qwen,public-revision-variants,Pydantic AI,8,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+qwen,quoted-measurements,Pydantic AI,2,0,,,development checkout at process startup
+qwen,receipt-matrix-device,Pydantic AI,19,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+qwen,receipt-matrix-interactive,Pydantic AI,141,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+qwen,receipt-matrix-linux,Pydantic AI,6,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+qwen,receipt-matrix-native,minimal native,17,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+qwen,receipt-matrix-native-skill,minimal native,1,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+qwen,receipt-matrix-room,Pydantic AI,1,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+qwen,receipt-matrix-variants,Pydantic AI,18,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+qwen,receipt-matrix-workers,Pydantic AI,39,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+qwen,receipt-review-chat,Pydantic AI,3,0,0ade5281da9aed460afc6eb13a4db06c68c11b2ab5428ce68083f0bcc74632d4,9c3da4a,frozen files
+qwen,receipt-review-workers,Pydantic AI,2,0,0ade5281da9aed460afc6eb13a4db06c68c11b2ab5428ce68083f0bcc74632d4,9c3da4a,frozen files
+qwen,recurring-task-chat,Pydantic AI,4,0,61dcc3bfcacae04f724db7ebf362813f83c4df4dc828359d3a936efc074b69c6,2a5afd5,frozen files
+qwen,recurring-task-variants,Pydantic AI,4,0,61dcc3bfcacae04f724db7ebf362813f83c4df4dc828359d3a936efc074b69c6,2a5afd5,frozen files
+qwen,release-chat,Pydantic AI,14,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-connected-followup,Pydantic AI,4,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-connected,Pydantic AI,4,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-device,Pydantic AI,19,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-interactive,Pydantic AI,141,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-locality,Pydantic AI,10,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-locality-variants,Pydantic AI,4,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-milestone-retry,Pydantic AI,2,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-native,Pydantic AI,17,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-native-short,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-native-skill,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-repeat-native,Pydantic AI,9,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-repeat-native-skill,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-repeat-typed,Pydantic AI,9,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-repeat-typed-skill,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-room,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-timing,Pydantic AI,17,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-ttft-baseline,Pydantic AI,10,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-ttft-release,Pydantic AI,10,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-ubuntu,Pydantic AI,6,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-variants,Pydantic AI,8,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-workers,Pydantic AI,39,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-clock-writing,Pydantic AI,10,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,release-workers,Pydantic AI,39,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+qwen,repairs-last,Pydantic AI,21,0,,,development checkout at process startup
+qwen,repairs,Pydantic AI,26,0,,,development checkout at process startup
+qwen,repairs-variants,Pydantic AI,3,0,,,development checkout at process startup
+qwen,repeat-before,branch point,17,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+qwen,repeat-before-skill,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+qwen,report-content-brief,Pydantic AI,2,0,,,development checkout at process startup
+qwen,report-content-probe,Pydantic AI,4,0,,,development checkout at process startup
+qwen,report-content-spans,Pydantic AI,2,0,,,development checkout at process startup
+qwen,report-format-choice,Pydantic AI,9,0,,,development checkout at process startup
+qwen,report-format-clock,Pydantic AI,13,0,,,development checkout at process startup
+qwen,report-format-decision,Pydantic AI,9,0,,,development checkout at process startup
+qwen,report-format-document,Pydantic AI,9,0,,,development checkout at process startup
+qwen,report-format-fields,Pydantic AI,9,0,,,development checkout at process startup
+qwen,report-format-scope,Pydantic AI,13,0,,,development checkout at process startup
+qwen,report-release-interactive,Pydantic AI,139,0,1dc4ab061a8907b8f6f7b816da878400de7fd517389a3211132e825b27a2b5c2,7acec00,frozen files
+qwen,review-core,Pydantic AI,25,0,,,development checkout at process startup
+qwen,review-native,minimal native,6,0,,,development checkout at process startup
+qwen,review-workers,Pydantic AI,5,0,,,development checkout at process startup
+qwen,reviewed-chat,Pydantic AI,4,0,72fc82730a8b78da411236535fc7c2445e5065e167108fb90888f7def48ac582,,frozen files
+qwen,reviewed-product-device,Pydantic AI,19,0,ef1176b701bac13e7d9a1225e6352e6312204f3fb1a016362c4edbe241af5ffc,5f64037,frozen files
+qwen,reviewed-product-interactive,Pydantic AI,141,0,ef1176b701bac13e7d9a1225e6352e6312204f3fb1a016362c4edbe241af5ffc,5f64037,frozen files
+qwen,reviewed-product-linux,Pydantic AI,6,0,ef1176b701bac13e7d9a1225e6352e6312204f3fb1a016362c4edbe241af5ffc,5f64037,frozen files
+qwen,reviewed-product-quantities,Pydantic AI,2,0,42d69c2407a57d72be387364f923897a55503eca8f11c07bd663b88d976be99c,8684a0e,frozen files
+qwen,reviewed-product-room,Pydantic AI,1,0,ef1176b701bac13e7d9a1225e6352e6312204f3fb1a016362c4edbe241af5ffc,5f64037,frozen files
+qwen,reviewed-product-variants,Pydantic AI,18,0,ef1176b701bac13e7d9a1225e6352e6312204f3fb1a016362c4edbe241af5ffc,5f64037,frozen files
+qwen,reviewed-product-workers,Pydantic AI,39,0,ef1176b701bac13e7d9a1225e6352e6312204f3fb1a016362c4edbe241af5ffc,5f64037,frozen files
+qwen,reviewed-workers,Pydantic AI,7,0,72fc82730a8b78da411236535fc7c2445e5065e167108fb90888f7def48ac582,,frozen files
+qwen,revised,Pydantic AI,2,0,,,development checkout at process startup
+qwen,room-worker,Pydantic AI,1,0,,,development checkout at process startup
+qwen,sample-final-dialogue-device,Pydantic AI,5,0,,,development checkout at process startup
+qwen,sample-final-dialogue-variants,Pydantic AI,8,0,,,development checkout at process startup
+qwen,scope-release-interactive,Pydantic AI,79,0,cce9db1c53f8e234e9e911da8c48ac2c78c8bec7a8fb6caf4aab2bd2af98f48a,0cbc33d,frozen files
+qwen,scoped-interactive,Pydantic AI,3,0,8c76d647eb25ef85158ea5f905e365c162ca29258ed6950b0fbc700ecaf1c8c3,,frozen files
+qwen,scoped-workers,Pydantic AI,15,0,8c76d647eb25ef85158ea5f905e365c162ca29258ed6950b0fbc700ecaf1c8c3,,frozen files
+qwen,search-chat,Pydantic AI,3,0,6e3d164f1d67bbebc4ab5e4d44f4b72ba655a545d906ee1f8d39718b5213a82a,b0d8ed9,frozen files
+qwen,shipping-device,Pydantic AI,19,0,948611759eb4279bf60b140ad56d79750de651474f08605932108b94b4f38de7,dda3714,frozen files
+qwen,shipping-interactive,Pydantic AI,141,0,948611759eb4279bf60b140ad56d79750de651474f08605932108b94b4f38de7,dda3714,frozen files
+qwen,shipping-linux,Pydantic AI,6,0,948611759eb4279bf60b140ad56d79750de651474f08605932108b94b4f38de7,dda3714,frozen files
+qwen,shipping-room,Pydantic AI,1,0,948611759eb4279bf60b140ad56d79750de651474f08605932108b94b4f38de7,dda3714,frozen files
+qwen,shipping-workers,Pydantic AI,39,0,948611759eb4279bf60b140ad56d79750de651474f08605932108b94b4f38de7,dda3714,frozen files
+qwen,signoff-other,Pydantic AI,41,0,,,development checkout at process startup
+qwen,signoff-primary,Pydantic AI,11,0,,,development checkout at process startup
+qwen,signoff-variants,Pydantic AI,9,0,,,development checkout at process startup
+qwen,spelling-variants,Pydantic AI,2,0,4a5eacef5a1d5a31de968d8dca201f131d56b3273ef39cb5620cca365f40e9e9,6cbe4e2,frozen files
+qwen,trial,Pydantic AI,1,0,,,development checkout at process startup
+qwen,validation-interactive,Pydantic AI,46,0,b9b71eca0a3a7d2bc196743b330ca55bcdac3f697466955b7d74615887921b07,4cfe24b,frozen files
+qwen,variants,Pydantic AI,9,0,,,development checkout at process startup
+qwen,verification-chat,Pydantic AI,12,0,6876dd7f6b00adf0febcc6bb4e2d2937cd0b8ee79bd8c3b83e0fc6aa95571c13,3243a35,frozen files
+qwen,verified-interactive,Pydantic AI,86,0,3586a5bf83de88ca296e4e60084eebe9c9a722bcd36b752b5ac3660681ce3dfb,4f9a74c,frozen files
+qwen,verified-linux,Pydantic AI,6,0,,,development checkout at process startup
+qwen,verified-skill,Pydantic AI,1,0,,,development checkout at process startup
+qwen,verified-targeted,Pydantic AI,3,0,,,development checkout at process startup
+qwen,workers-last,Pydantic AI,3,0,,,development checkout at process startup
+qwen,workers,Pydantic AI,39,0,,,development checkout at process startup
+gemma,anchored-chat,Pydantic AI,2,0,a5d05ae45de6474465266196741a04c95c4d63249e47cad5a5eab3226d2f3fa4,93a9da2,frozen files
+gemma,archive-locality-5f64037,Pydantic AI,10,0,,,development checkout at process startup
+gemma,baseline-skill,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+gemma,before-extra,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+gemma,before,branch point,16,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+gemma,before-short-1,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+gemma,before-short-2,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+gemma,binding-chat,Pydantic AI,7,0,b09caeeba49f82f9bfcf49d768252874a96e3acfe4562f2d4d54269468323ab5,,frozen files
+gemma,binding-workers,Pydantic AI,1,0,b09caeeba49f82f9bfcf49d768252874a96e3acfe4562f2d4d54269468323ab5,,frozen files
+gemma,bound-chat,Pydantic AI,1,0,6e11a17447997c47bf82ddf55e862d7a88c9941644aeef645862e8ab2e6c1df7,a6b579f,frozen files
+gemma,bound-workers,Pydantic AI,5,0,6e11a17447997c47bf82ddf55e862d7a88c9941644aeef645862e8ab2e6c1df7,a6b579f,frozen files
+gemma,calendar-chat,Pydantic AI,5,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+gemma,calendar-workers,Pydantic AI,2,0,d3f3077ce7b9b161e612748742d96670c76979e75baa88bc831862ac4917c54c,fea9da9,frozen files
+gemma,candidate-variants,Pydantic AI,2,0,05728d47f15db0e436a73f9da17b4f01c90eb7ff71d5f4239f26ec0fa5de6e2e,30f8673,frozen files
+gemma,cited-chat,Pydantic AI,7,0,be20be25e6e0c180affe6a461300ec1aa347b1511614eca4b5f6edd3529b1751,,frozen files
+gemma,cited-workers,Pydantic AI,3,0,be20be25e6e0c180affe6a461300ec1aa347b1511614eca4b5f6edd3529b1751,,frozen files
+gemma,clock-reading-order,Pydantic AI,10,0,,,development checkout at process startup
+gemma,clock-reading-quote,Pydantic AI,13,0,,,development checkout at process startup
+gemma,clock-reading-source,Pydantic AI,6,0,,,development checkout at process startup
+gemma,clock-timing-preflight,Pydantic AI,12,0,,,development checkout at process startup
+gemma,clock-timing-reviewed,Pydantic AI,17,0,,,development checkout at process startup
+gemma,clock-timing-verified,Pydantic AI,12,0,,,development checkout at process startup
+gemma,clocks,Pydantic AI,9,0,,,development checkout at process startup
+gemma,confirmed-notice-interactive,Pydantic AI,141,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+gemma,confirmed-notice-workers,Pydantic AI,26,0,511fb65bc9f467643e294c0e79d90bcd72a06c6b6934d421e1ab1fc90817b08a,bb3f3b6,frozen files
+gemma,connected-arguments-trial,Pydantic AI,7,0,,,development checkout at process startup
+gemma,connected-final,Pydantic AI,16,0,,,development checkout at process startup
+gemma,connected-origin-trial,Pydantic AI,6,0,,,development checkout at process startup
+gemma,connected-workers,Pydantic AI,5,0,,,development checkout at process startup
+gemma,delivery-check-interactive,Pydantic AI,8,0,fbf7a1a08badbafa294fb1cf6d66a994f4043c133ac1cd6f0904aabf78c24bb8,a05f134,frozen files
+gemma,delivery-check-workers,Pydantic AI,4,0,fbf7a1a08badbafa294fb1cf6d66a994f4043c133ac1cd6f0904aabf78c24bb8,a05f134,frozen files
+gemma,delivery-recall,Pydantic AI,2,0,3d39e3bd9798da132589c4fa03720af2ee4eaa2413db4420306691886904ff26,27bdf82,frozen files
+gemma,device,Pydantic AI,19,0,,,development checkout at process startup
+gemma,extended,Pydantic AI,42,0,,,development checkout at process startup
+gemma,extended-workers,Pydantic AI,12,0,,,development checkout at process startup
+gemma,final-interactive,Pydantic AI,147,0,,,development checkout at process startup
+gemma,final-variants,Pydantic AI,9,0,,,development checkout at process startup
+gemma,frozen-chat,Pydantic AI,141,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+gemma,frozen-device,Pydantic AI,10,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+gemma,frozen-workers,Pydantic AI,39,0,18e4f5c3a6643ac3ca0bea6d177286bad93af8b266e0d7275021f88c5f34255c,,frozen files
+gemma,grounded-chat,Pydantic AI,10,0,56afb14ae222b763631dee46f6c0f1c0857f3882ab7ed6f1160faeb39be7e429,8309138,frozen files
+gemma,integration-chat,Pydantic AI,11,0,b9ede7accf8dec6f25ac6069b86e87cc3afed962b51f1b001f6f0d9f645121a7,,frozen files
+gemma,integration-signoff-interactive,Pydantic AI,141,0,a94ae72d571489c0aa1e9d7e7cc86d2c4d01f3736793a4819d513cdad003bc45,5c73c87,frozen files
+gemma,integration-signoff-workers,Pydantic AI,16,0,a94ae72d571489c0aa1e9d7e7cc86d2c4d01f3736793a4819d513cdad003bc45,5c73c87,frozen files
+gemma,interactive,Pydantic AI,25,0,,,development checkout at process startup
+gemma,inventory-239,Pydantic AI,8,0,,,development checkout at process startup
+gemma,inventory-attested,Pydantic AI,6,0,,,development checkout at process startup
+gemma,inventory-blind,Pydantic AI,10,0,,,development checkout at process startup
+gemma,inventory-boundaries-239,Pydantic AI,3,0,,,development checkout at process startup
+gemma,mail-final,Pydantic AI,1,0,,,development checkout at process startup
+gemma,mail-route,Pydantic AI,1,0,,,development checkout at process startup
+gemma,morphology-variants,Pydantic AI,2,0,4fc235cf664a73614912a552ef7c8e31c0a1b8e5dba94e1b3de739f36dc47d11,d8b1925,frozen files
+gemma,native-clocks,minimal native,5,0,,,development checkout at process startup
+gemma,native-control,minimal native,17,0,,,development checkout at process startup
+gemma,notice-retry-device,Pydantic AI,19,18,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-interactive,Pydantic AI,141,141,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-native,minimal native,17,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-native-short,minimal native,1,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-native-skill,minimal native,1,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-repeat-native,minimal native,9,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-repeat-native-skill,minimal native,1,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-repeat-typed,Pydantic AI,9,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-repeat-typed-skill,Pydantic AI,1,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-room,Pydantic AI,1,1,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-ubuntu,Pydantic AI,6,6,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-variants,Pydantic AI,18,0,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,notice-retry-workers,Pydantic AI,39,39,d17aadf4455b5323cdaa68a6a3f08f19f7069865f442d492b8138b4dc1d740e6,239b4d8,frozen files
+gemma,numerals-chat,Pydantic AI,8,0,dd80ca050c042ed4a56d1029bd12347d615a88edabb17af01b801bc87137df74,,frozen files
+gemma,occurrence-local-calendar,Pydantic AI,8,0,,,development checkout at process startup
+gemma,operation-chat,Pydantic AI,6,0,1bde3d3b3d0b5b631aca175fe52e967911822043095595e7c1d0cf0fb563ec94,,frozen files
+gemma,operation-workers,Pydantic AI,9,0,1bde3d3b3d0b5b631aca175fe52e967911822043095595e7c1d0cf0fb563ec94,,frozen files
+gemma,origin-workers,Pydantic AI,4,0,d902215cf5932137e92497de6e2ad7c74dc0390b666f28ebb4a8bfaa786d6f2f,befe25e,frozen files
+gemma,owner-chat,Pydantic AI,16,0,ba37fffd45e80137713c7bcce3928ca3db72328e3a7075b5eec98212743edf53,7a78c9c,frozen files
+gemma,owner-native,minimal native,4,0,ba37fffd45e80137713c7bcce3928ca3db72328e3a7075b5eec98212743edf53,7a78c9c,frozen files
+gemma,owner-workers,Pydantic AI,11,0,ba37fffd45e80137713c7bcce3928ca3db72328e3a7075b5eec98212743edf53,7a78c9c,frozen files
+gemma,patch-chat,Pydantic AI,11,0,,,development checkout at process startup
+gemma,patch-workers,Pydantic AI,11,0,,,development checkout at process startup
+gemma,post2-chat,Pydantic AI,140,0,d781f77a3f80ecf02e5a43d6e76d3b12d0299de4a909c5dcefeb83d579845823,,frozen files
+gemma,post2-workers,Pydantic AI,39,0,d781f77a3f80ecf02e5a43d6e76d3b12d0299de4a909c5dcefeb83d579845823,,frozen files
+gemma,production-control,Pydantic AI,11,0,,,development checkout at process startup
+gemma,proposal-chat,Pydantic AI,4,0,ebe53535c37fb65ff405d4fd7011ec0fee0263e7bb7188fc9bab26fa9ead214f,5fe18f1,frozen files
+gemma,public-continuation-grounded,Pydantic AI,10,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+gemma,public-continuation-trial,Pydantic AI,16,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+gemma,public-quantity-evidence,Pydantic AI,10,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+gemma,public-quantity-pairs,Pydantic AI,10,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+gemma,public-revision-device,Pydantic AI,5,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+gemma,public-revision-mode,Pydantic AI,28,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+gemma,public-revision-variants,Pydantic AI,8,0,ec4b8a552b8b9c8b9c9c5b9d446286b0f200edc817651d86b9f4e30df36dc936,8658720,frozen files
+gemma,receipt-matrix-interactive,Pydantic AI,141,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+gemma,receipt-matrix-workers,Pydantic AI,39,0,dcd11f31c101c8b2155f1eb35d0144a59875d4e604819ca4ca6e24382c724f11,7e34425,frozen files
+gemma,release-chat,Pydantic AI,14,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-device,Pydantic AI,19,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-interactive,Pydantic AI,141,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-locality,Pydantic AI,10,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-locality-variants,Pydantic AI,4,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-native,Pydantic AI,17,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-native-short,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-native-skill,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-repeat-native,Pydantic AI,9,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-repeat-native-skill,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-repeat-typed,Pydantic AI,9,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-repeat-typed-skill,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-room,Pydantic AI,1,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-timing,Pydantic AI,15,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-ubuntu,Pydantic AI,6,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-variants,Pydantic AI,8,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-clock-workers,Pydantic AI,39,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,release-workers,Pydantic AI,39,0,418a76b31c4313bbd1307942b8fcefba1d95636e8622e91c0e74a2f24e6fe82e,,frozen files
+gemma,repairs,Pydantic AI,26,0,,,development checkout at process startup
+gemma,repairs-last,Pydantic AI,21,0,,,development checkout at process startup
+gemma,repairs-variants,Pydantic AI,3,0,,,development checkout at process startup
+gemma,repeat-before,branch point,17,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+gemma,repeat-before-skill,branch point,1,0,903579fca0b708e4c5750178b5c4ea3a9cd206e2f259b4d46eb9c0c3f8e158eb,9d98c04,frozen files
+gemma,report-content-brief,Pydantic AI,2,0,,,development checkout at process startup
+gemma,report-content-probe,Pydantic AI,4,0,,,development checkout at process startup
+gemma,report-content-spans,Pydantic AI,2,0,,,development checkout at process startup
+gemma,report-format-choice,Pydantic AI,9,0,,,development checkout at process startup
+gemma,report-format-decision,Pydantic AI,9,0,,,development checkout at process startup
+gemma,report-release-interactive,Pydantic AI,51,0,1dc4ab061a8907b8f6f7b816da878400de7fd517389a3211132e825b27a2b5c2,7acec00,frozen files
+gemma,reviewed-chat,Pydantic AI,4,0,72fc82730a8b78da411236535fc7c2445e5065e167108fb90888f7def48ac582,,frozen files
+gemma,reviewed-product-interactive,Pydantic AI,53,0,ef1176b701bac13e7d9a1225e6352e6312204f3fb1a016362c4edbe241af5ffc,5f64037,frozen files
+gemma,reviewed-workers,Pydantic AI,7,0,72fc82730a8b78da411236535fc7c2445e5065e167108fb90888f7def48ac582,,frozen files
+gemma,revised,Pydantic AI,2,0,,,development checkout at process startup
+gemma,sample-final-dialogue-device,Pydantic AI,5,0,,,development checkout at process startup
+gemma,sample-final-dialogue-variants,Pydantic AI,8,0,,,development checkout at process startup
+gemma,scoped-interactive,Pydantic AI,3,0,8c76d647eb25ef85158ea5f905e365c162ca29258ed6950b0fbc700ecaf1c8c3,,frozen files
+gemma,scoped-workers,Pydantic AI,15,0,8c76d647eb25ef85158ea5f905e365c162ca29258ed6950b0fbc700ecaf1c8c3,,frozen files
+gemma,search-chat,Pydantic AI,3,0,6e3d164f1d67bbebc4ab5e4d44f4b72ba655a545d906ee1f8d39718b5213a82a,b0d8ed9,frozen files
+gemma,signoff-other,Pydantic AI,41,0,,,development checkout at process startup
+gemma,signoff-primary,Pydantic AI,11,0,,,development checkout at process startup
+gemma,signoff-variants,Pydantic AI,9,0,,,development checkout at process startup
+gemma,spelling-variants,Pydantic AI,2,0,4a5eacef5a1d5a31de968d8dca201f131d56b3273ef39cb5620cca365f40e9e9,6cbe4e2,frozen files
+gemma,trial,Pydantic AI,1,0,,,development checkout at process startup
+gemma,variants,Pydantic AI,6,0,,,development checkout at process startup
+gemma,verification-chat,Pydantic AI,8,0,6876dd7f6b00adf0febcc6bb4e2d2937cd0b8ee79bd8c3b83e0fc6aa95571c13,3243a35,frozen files
+gemma,verified-linux,Pydantic AI,6,0,,,development checkout at process startup
+gemma,verified-skill,Pydantic AI,1,0,,,development checkout at process startup
+gemma,verified-targeted,Pydantic AI,3,0,,,development checkout at process startup
+gemma,workers,Pydantic AI,39,0,,,development checkout at process startup
+gemma,workers-last,Pydantic AI,3,0,,,development checkout at process startup

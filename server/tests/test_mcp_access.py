@@ -10,7 +10,7 @@ from nex.mcp.execution import execute
 from nex.mcp.tool import Tool
 from nex.privacy.public import answer
 from nex.store import Store
-from test_mcp_connections import READ, WRITE, MCPFixture
+from test_mcp_connections import IMMEDIATE_SCOPE, READ, WRITE, MCPFixture
 
 MIXED = {"name": "order", "description": "Read or update an order using the operation argument.",
          "inputSchema": {"type": "object", "required": ["operation", "id"]}}
@@ -76,6 +76,8 @@ class MCPAccessTests(MCPFixture):
 
         def generate(messages, *_args, **_kwargs):
             data = json.loads(messages[1]["content"])
+            if data.keys() == {"request", "history"}:
+                return json.dumps(IMMEDIATE_SCOPE)
             if "mcp_candidates" in data:
                 return '{"tools":[1],"workflow":"general","language":"en"}'
             if "mcp_tools" in data:
@@ -130,6 +132,8 @@ class MCPAccessTests(MCPFixture):
 
         def generate(messages, *_args, **_kwargs):
             data = json.loads(messages[1]["content"])
+            if data.keys() == {"request", "history"}:
+                return json.dumps(IMMEDIATE_SCOPE)
             if "mcp_candidates" in data:
                 index = next(tool["number"] for tool in data["mcp_candidates"] if tool["tool"] == WRITE["name"])
                 return json.dumps({"tools": [index], "workflow": "general", "language": "en"})

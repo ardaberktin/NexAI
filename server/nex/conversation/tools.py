@@ -1,5 +1,6 @@
 """Execute validated tool calls. Only the approved private path can open owner data."""
 import http.client
+import json
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
@@ -12,13 +13,13 @@ from ..activities.recall import activity_evidence, selected_activity
 from ..age_intent import AgeRequest, age_request, units_in
 from ..browser_tool import inspect_page
 from ..conversation_history import recent_dialogue
-from ..conversation_recall import recent_question_reply, selected_questions
+from ..conversation_recall import selected_questions
 from ..daybook import Daybook, DayContext
 from ..goal_writing import mail_context
 from ..news_sources import news_date
 from ..passages import matching_passage
 from ..personal_age import age_reply
-from ..personal_files import PersonalFiles, context_excerpt, safe_line
+from ..personal_files import PersonalFiles, context_excerpt, preference_notes, safe_line
 from ..recall_dates import recall_dates, time_key, time_zone
 from ..store import excerpt, search_prefixes
 from ..tool_dates import date_selection, local_bounds
@@ -40,6 +41,20 @@ class Evidence:
     goal_id: str | None = None
     attachment: str = ""
     recall_cursor: dict | None = None
+
+
+def bounded(value, limit):
+    if isinstance(value, str):
+        return excerpt(value, limit)
+    if isinstance(value, (dict, list)) and len(json.dumps(value, ensure_ascii=False)) > limit:
+        # Keep keys, units, page numbers and valid JSON even when provider text is very long.
+        if isinstance(value, dict):
+            share = max(20, limit // max(len(value), 1) - 24)
+            return {key: bounded(item, share) for key, item in value.items()}
+        rows = value[:max(1, limit // 260)]
+        share = max(20, limit // max(len(rows), 1) - 4)
+        return [bounded(item, share) for item in rows]
+    return value
 
 
 def weather_result(store, turn, tool, coordinates):
@@ -66,7 +81,7 @@ def change_weather_city(store, turn, tool):
     if place is None:
         return Evidence(status.text, engine="weather_city_needed")
     weather.remember(turn.device, place)
-    return Evidence({"saved_city": place.label}, engine="weather")
+    return Evidence({"saved_city": place.label, "operation": "set", "status": "saved"}, engine="weather")
 
 
 def web_result(store, turn, tool):
@@ -76,7 +91,8 @@ def web_result(store, turn, tool):
         local = turn.device_clock.local_time() if turn.device_clock else turn.started.astimezone(zone)
         day = news_date(tool["date"], local.date())
         pages = news_pages(day, zone, turn.started, query)
-        items = [{"number": index, "title": page.title, "url": page.url, "excerpt": page.text}
+        items = [{"number": index, "title": page.title, "url": page.url, "excerpt": page.text,
+                  "edition_date": day.isoformat(), "device_date": local.date().isoformat()}
                  for index, page in enumerate(pages, start=1)]
         sources = [item["url"] for item in items] if turn.private_chat else save_pages(store, pages)
         return Evidence(items, sources, "web_lookup")
@@ -101,7 +117,8 @@ def account_result(store, turn, tool):
                            date_selection=date_selection(tool),
                            unread=tool.get("unread", False), lists=tool.get("lists", False),
                            priority=tool.get("priority", False), access_check=tool.get("access_check", False), include_body=name == "gmail")
-    _, rows, error = prepare_account(store.root, intent, query, turn.zone, turn.started, describe_empty=name != "gmail")
+    describe_empty = name != "gmail" and not intent.lists
+    _, rows, error = prepare_account(store.root, intent, query, turn.zone, turn.started, describe_empty=describe_empty)
     if name == "gmail":
         data = ({"status": "unavailable", "detail": error} if error else
                 {"status": "ok" if rows else "empty", "messages": [mail_context(row, 480) for row in rows[:6]]})
@@ -110,6 +127,10 @@ def account_result(store, turn, tool):
             if not rows and data["search_scope"]:
                 data["search_result"] = {"matching_messages": 0, "total_messages_in_inbox": "unknown"}
         return Evidence(data, engine="account_read")
+    if name == "ticktick" and intent.lists and not intent.access_check:
+        lists = [row["title"] for row in rows if row.get("title")]
+        return Evidence({"status": "unavailable" if error else "ok", "visible_lists": lists, "detail": error},
+                        engine="account_read")
     return Evidence(error or rows[:12], engine="account_read")
 
 
@@ -126,6 +147,8 @@ def browser_result(store, turn, tool):
         url, action=tool.get("action", "open"), query=tool.get("query", ""),
         max_links=tool.get("max_links", 12),
     )
+    if tool.get("action") == "links":
+        page = {**page, "action": "links"}
     return Evidence(page, [page["url"]], "browser")
 
 
@@ -137,10 +160,13 @@ def memory_result(store, turn, tool):
         with files.locked():
             item = files.current(datetime.now(UTC)) if key == "now" else files.read(key)
         markdown_excerpt = context_excerpt(key, item["markdown"], query)
+        if key == "soul":
+            return Evidence({"markdown": markdown_excerpt, "owner_preferences": preference_notes(item["markdown"])})
         if key == "memory" and active.count() > 0:
-            recalled = active.recall(query or turn.text, limit=8)
-            if recalled:
-                return Evidence({"markdown": markdown_excerpt, "active_facts": recalled})
+            lookup = " ".join([query or turn.text, *tool.get("terms", [])])
+            recalled = active.recall(lookup, limit=8)
+            return Evidence({"markdown": markdown_excerpt, "active_facts": recalled,
+                             "structured_recall": "matched" if recalled else "empty"})
         return Evidence(markdown_excerpt)
     content = safe_line(query, 500)
     if not content:
@@ -169,14 +195,9 @@ def archive_result(store, turn, tool):
     bounds = tuple(map(time_key, local_bounds(selection, turn.zone))) if selection else None
     if name == "past_questions":
         rows = recent_dialogue(store, turn.started)
-        if "count" in tool or "before" in tool or bounds:
-            candidates = selected_questions(store, tool.get("count", 1), bounds, turn.history or rows,
-                                            turn.started, turn.exclude, before="before" in tool, zone=turn.zone)
-            return Evidence(candidates, engine="archive_search")
-        scope = recall_dates(turn.text, turn.zone, turn.started)
-        if recent := recent_question_reply(store, turn.text, turn.language, scope, asked_at=turn.started,
-                                          exclude=turn.exclude, history=turn.history or rows, zone=turn.zone):
-            return Evidence(recent["text"], recent["sources"], "archive_search", recall_cursor=recent.get("recall_cursor"))
+        candidates = selected_questions(store, tool.get("count", 1), bounds, turn.history or rows,
+                                        turn.started, turn.exclude, before="before" in tool, zone=turn.zone)
+        return Evidence(candidates, engine="archive_search")
     elif name == "archive":
         scope = recall_dates(tool.get("date", ""), turn.zone, turn.started)
         filters = {"limit": 5, "bounds": bounds or (scope.bounds if scope else None),
@@ -191,6 +212,8 @@ def archive_result(store, turn, tool):
         require_enabled(store, "activities")
         if "mode" in tool:
             rows = selected_activity(store, tool, turn.zone, turn.started, turn.exclude)
+            if tool["mode"] == "current" and not rows:
+                return Evidence({"status": "no_recent_observation", "observations": []}, engine="archive_search")
         else:
             rows = activity_evidence(store, turn.text, turn.zone, turn.started, exclude=turn.exclude,
                                      scope=recall_dates(tool.get("date", ""), turn.zone, turn.started))
@@ -213,7 +236,18 @@ def agenda_result(store, turn, tool):
     return Evidence(data, engine="account_read")
 
 
+def unavailable_account_action(store, turn, tool):
+    from ..accounts.write_tools import ACTIONS, available
+
+    active = available(store, scheduled=False)
+    operation = tool["operation"]
+    usable = any(entry.tool.name == operation and alias in active for alias, entry in ACTIONS.items())
+    return Evidence({"status": "availability_changed" if usable else "unavailable", "operation": operation,
+                     "provider_writes": 0}, engine="account_write")
+
+
 PRIVATE_TOOLS = {
+    "unavailable_account_action": unavailable_account_action,
     "gmail": account_result, "calendar": account_result, "ticktick": account_result, "agenda": agenda_result,
     "goal": goal_result, "age": age_result, "weather_city": change_weather_city, "save_memory": memory_result, "memory": memory_result,
     "past_questions": archive_result, "archive": archive_result, "daybook": archive_result, "activities": archive_result,

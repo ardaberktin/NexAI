@@ -20,6 +20,7 @@
 		F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
 		D7805CAFAF6342731D691FDB /* VoiceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */; };
 		08C58772F05F901296AB8F37 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB17DEE0831E942DC796E9B /* Types.swift */; };
+		AEAC00000000000000000002 /* AppleModelRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAC00000000000000000001 /* AppleModelRecovery.swift */; };
 		0D562CC3FACD989833E65BCD /* MicrophoneStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE51C5927CC5C22F59BC7EE3 /* MicrophoneStream.swift */; };
 		114EC8CF03725983ADA28E14 /* ArchiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D92014BFCE2B289CA1B415 /* ArchiveView.swift */; };
 		1630094A107233B8EDC46836 /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A393EF8B647B2D45F55A0B36 /* Capture.swift */; };
@@ -36,6 +37,7 @@
 		79A83028086DFA3C7D976126 /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A393EF8B647B2D45F55A0B36 /* Capture.swift */; };
 		7CAF9471BA17177A3379A2CC /* RecordingSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC261451793AF0FFCC2D242F /* RecordingSegments.swift */; };
 		7EEB9A8221EC0496905EDB19 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB17DEE0831E942DC796E9B /* Types.swift */; };
+		AEAC00000000000000000003 /* AppleModelRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAC00000000000000000001 /* AppleModelRecovery.swift */; };
 		8A915428EA83E6D42343296F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7527C652D86FA8745E8B9B4 /* SettingsView.swift */; };
 		7ECA00000000000000000011 /* MCPConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECA00000000000000000010 /* MCPConnections.swift */; };
 		7ECA00000000000000000021 /* MCPSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECA00000000000000000020 /* MCPSettings.swift */; };
@@ -124,6 +126,8 @@
 		7EF000000000000000001902 /* DaybookSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001901; };
 		7EF000000000000000001903 /* DaybookSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001901; };
 		7EF000000000000000002002 /* ScreenVision.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000002001; };
+		9FA000000000000000002002 /* MacVisionAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA000000000000000002001; };
+		9FA000000000000000002004 /* ScreenOCR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA000000000000000002003; };
 		7EF300000000000000000102 /* MacGemmaProcesses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF300000000000000000101; };
 		7EF300000000000000000202 /* MacGemmaRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF300000000000000000201; };
 		7EF300000000000000000302 /* MacGemmaSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF300000000000000000301; };
@@ -274,6 +278,7 @@
 		7EFC00300000000000000010 /* WatchWorkspaceRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC00100000000000000010 /* WatchWorkspaceRequest.swift */; };
 		7EFC00300000000000000012 /* WatchReplyAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC00100000000000000012 /* WatchReplyAudio.swift */; };
 		C851686304F54AFBDCA6D881 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB17DEE0831E942DC796E9B /* Types.swift */; };
+		AEAC00000000000000000004 /* AppleModelRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAC00000000000000000001 /* AppleModelRecovery.swift */; };
 		3DAF18A8BAE5DE7097BC7091 /* Spool.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD9889CB334F5C4EC02DDBF /* Spool.swift */; };
 		46D0EA0415C38F0C46203D69 /* RecordingSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC261451793AF0FFCC2D242F /* RecordingSegments.swift */; };
 		CF39ED2986F8E1E1BA068CC3 /* AACSegmentEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BC18423FC5643A48CDD94D6 /* AACSegmentEncoder.swift */; };
@@ -350,6 +355,7 @@
 		7EFD00000000000000004101 /* QuestionChime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionChime.swift; sourceTree = "<group>"; };
 		7EFD00000000000000004201 /* question-chime.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "question-chime.wav"; sourceTree = "<group>"; };
 		0BB17DEE0831E942DC796E9B /* Types.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Types.swift; sourceTree = "<group>"; };
+		AEAC00000000000000000001 /* AppleModelRecovery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppleModelRecovery.swift; sourceTree = "<group>"; };
 		0D47FE3984805D0ACF6E3901 /* Connection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Connection.swift; sourceTree = "<group>"; };
 		82CE0DB190A1DBAF0FEDC66B /* OwnerKey.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OwnerKey.swift; sourceTree = "<group>"; };
 		05AF987A4A1BE25D80B2C15C /* AppPrivacy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppPrivacy.swift; sourceTree = "<group>"; };
@@ -411,6 +417,8 @@
 		7EF400000000000000000401 /* ActivityDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityDetailView.swift; sourceTree = "<group>"; };
 		7EF000000000000000001901 /* DaybookSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaybookSheets.swift; sourceTree = "<group>"; };
 		7EF000000000000000002001 /* ScreenVision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenVision.swift; sourceTree = "<group>"; };
+		9FA000000000000000002001 /* MacVisionAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacVisionAssets.swift; sourceTree = "<group>"; };
+		9FA000000000000000002003 /* ScreenOCR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenOCR.swift; sourceTree = "<group>"; };
 		7EF300000000000000000101 /* MacGemmaProcesses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGemmaProcesses.swift; sourceTree = "<group>"; };
 		7EF300000000000000000201 /* MacGemmaRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGemmaRelay.swift; sourceTree = "<group>"; };
 		7EF300000000000000000301 /* MacGemmaSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacGemmaSettings.swift; sourceTree = "<group>"; };
@@ -675,6 +683,8 @@
 				7EF000000000000000002201 /* ScreenSharing.swift */,
 				7EF000000000000000002101 /* ScreenFrames.swift */,
 				7EF000000000000000002001 /* ScreenVision.swift */,
+				9FA000000000000000002001 /* MacVisionAssets.swift */,
+				9FA000000000000000002003 /* ScreenOCR.swift */,
 				7EF300000000000000000101 /* MacGemmaProcesses.swift */,
 				7EF300000000000000000201 /* MacGemmaRelay.swift */,
 				7EF300000000000000000301 /* MacGemmaSettings.swift */,
@@ -694,6 +704,7 @@
 				7EF000000000000000001701 /* DaybookTypes.swift */,
 				7EF000000000000000001601 /* ArchiveAccess.swift */,
 				0BB17DEE0831E942DC796E9B /* Types.swift */,
+				AEAC00000000000000000001 /* AppleModelRecovery.swift */,
 				1FCEDD24D94B779543662729 /* Info-iOS.plist */,
 				4F74B4998DE7D8CC74B1031A /* Assets-iOS.xcassets */,
 				8880C94BFF0EDD923DFE38D3 /* Info-macOS.plist */,
@@ -964,6 +975,7 @@
 				F1B9748DA1B64E27AD3FA432 /* WorkspaceFeatureSettings.swift in Sources */,
 				1C2D0109D75382F1BAB01E10 /* Spool.swift in Sources */,
 				08C58772F05F901296AB8F37 /* Types.swift in Sources */,
+				AEAC00000000000000000002 /* AppleModelRecovery.swift in Sources */,
 				DF1FD1661FD6C400817B8049 /* TranscriptEditor.swift in Sources */,
 				7CAF9471BA17177A3379A2CC /* RecordingSegments.swift in Sources */,
 				0D562CC3FACD989833E65BCD /* MicrophoneStream.swift in Sources */,
@@ -1088,6 +1100,7 @@
 				F1B9748DA1B64E27AD3FA433 /* WorkspaceFeatureSettings.swift in Sources */,
 				B1B5E79E41DF196244A0CA25 /* Spool.swift in Sources */,
 				7EEB9A8221EC0496905EDB19 /* Types.swift in Sources */,
+				AEAC00000000000000000003 /* AppleModelRecovery.swift in Sources */,
 				46D608514C3797ADFD944785 /* TranscriptEditor.swift in Sources */,
 				D0CDF6765AA7CCB108AF2DE7 /* RecordingSegments.swift in Sources */,
 				8FCCD7CEC1E24968EF3209AF /* MicrophoneStream.swift in Sources */,
@@ -1162,6 +1175,8 @@
 				7EF000000000000000002202 /* ScreenSharing.swift in Sources */,
 				7EF000000000000000002102 /* ScreenFrames.swift in Sources */,
 				7EF000000000000000002002 /* ScreenVision.swift in Sources */,
+				9FA000000000000000002002 /* MacVisionAssets.swift in Sources */,
+				9FA000000000000000002004 /* ScreenOCR.swift in Sources */,
 				7EF300000000000000000102 /* MacGemmaProcesses.swift in Sources */,
 				7EF300000000000000000202 /* MacGemmaRelay.swift in Sources */,
 				7EF300000000000000000302 /* MacGemmaSettings.swift in Sources */,
@@ -1221,6 +1236,7 @@
 				7EFC00300000000000000010 /* WatchWorkspaceRequest.swift in Sources */,
 				7EFC00300000000000000012 /* WatchReplyAudio.swift in Sources */,
 				C851686304F54AFBDCA6D881 /* Types.swift in Sources */,
+				AEAC00000000000000000004 /* AppleModelRecovery.swift in Sources */,
 				3DAF18A8BAE5DE7097BC7091 /* Spool.swift in Sources */,
 				46D0EA0415C38F0C46203D69 /* RecordingSegments.swift in Sources */,
 				0CA9359376F045859D5CA003 /* RecordingNotifications.swift in Sources */,

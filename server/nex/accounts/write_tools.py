@@ -49,7 +49,8 @@ def action(account, handler, description, fields, *, optional=()):
     return AccountWrite(account, Tool(handler.__name__, description, schema, False), handler)
 
 
-TASK_FIELDS = {"title": ("Exact task title", 300), "list": ("Exact TickTick list name, default Inbox", 200)}
+TASK_FIELDS = {"title": ("Exact name of the task. Preserve every word of the name and omit the instruction itself.", 300),
+               "list": ("Exact TickTick list name, default Inbox", 200)}
 ACTIONS = {entry.tool.alias("connected-accounts/" + entry.account): entry for entry in (
     action("gmail", send_email, "Send a new plain-text Gmail message to one explicit email address.", {
         "to": ("One recipient email address", 254), "subject": ("Message subject", 300), "body": ("Message text", 6000),

@@ -20,6 +20,7 @@ from nex.conversation.goal_management_prompts import (
     SELECT_PDF_GOAL,
     VERIFY_PDF_CHANGE,
 )
+from nex.conversation.public_dialogue import PUBLIC
 from nex.conversation.reply import (
     VERIFY_GOAL,
     VERIFY_GOAL_FORMAT,
@@ -29,6 +30,7 @@ from nex.conversation.reply import (
     WRITE_GOAL_FORMAT,
 )
 from nex.conversation.routing_prompt import ROUTE_HEADER
+from nex.goal_progress import GOAL_STATE_PROMPT
 from nex.goal_runner import EXECUTE
 from nex.goal_update_pdfs import CHOOSE_COPY_LAYOUT, deliver_update_pdfs
 from nex.goals import Goals
@@ -87,7 +89,7 @@ class PDFRoutingTests(unittest.TestCase):
                         return "NO"
                     if prompt == WRITE_GOAL_CLARIFICATION:
                         return '{"question":"Is there another change you want for the Garden check?"}'
-                    self.assertEqual(prompt, WRITE)
+                    self.assertIn(prompt, (PUBLIC, WRITE))
                     return "The Garden check will continue as text."
 
                 result = self.ask(question, generate)
@@ -249,7 +251,10 @@ class PDFRoutingTests(unittest.TestCase):
             self.assertEqual(data["goal"], task)
             if prompt == PLAN:
                 return '{"sources":["none"]}'
-            self.assertEqual(prompt, EXECUTE)
+            if prompt == GOAL_STATE_PROMPT:
+                return "{}"
+            self.assertTrue(prompt.startswith(EXECUTE))
+            self.assertEqual(data["delivery"], {"format": "PDF", "content_source": "this report", "renderer": "Nex"})
             return "NO_UPDATE" if calls == 0 else update
 
         runner = Goals(self.store, generate=generate)

@@ -15,6 +15,7 @@ from nex.conversation.catalog import CLARITY, INSTRUCTIONS, REVIEW_SCHEDULE
 from nex.conversation.goal_management_prompts import SELECT_GOAL
 from nex.conversation.pdf_tool import save
 from nex.conversation.plan import choose, validated
+from nex.conversation.public_dialogue import PUBLIC
 from nex.conversation.reply import WRITE, run
 from nex.conversation.routing_prompt import ROUTE_HEADER
 from nex.conversation.sync import make_turn
@@ -105,8 +106,8 @@ class PDFWorkflowTests(unittest.TestCase):
                 self.assertEqual(payload["question"], question)
                 self.assertIn("agenda", payload["evidence"])
                 return json.dumps(EDITION)
-            if prompt.startswith(WRITE):
-                outcome = payload["tools"].get("create_pdf")
+            if prompt.startswith((WRITE, PUBLIC)):
+                outcome = payload.get("tools", {}).get("create_pdf")
                 if outcome:
                     self.assertEqual(outcome["status"], "saved")
                     return "The Morning Edition is in Files."
@@ -221,12 +222,12 @@ class PDFWorkflowTests(unittest.TestCase):
         generate = Mock(side_effect=[
             '{"tools":[{"name":"create_pdf","query":"newspaper"},{"name":"agenda","query":"today"}]}',
             "A planning meeting starts at 9:00 a.m.", json.dumps(EDITION),
-            "The Morning Edition is available in Files and this goal’s Artifacts.",
+            "The Morning Edition is available in Files and this goal’s Artifacts.", "{}",
         ])
         runner = Goals(self.store, generate=generate)
         runner.run(due)
         runner.run(due + timedelta(minutes=1))
-        self.assertEqual(generate.call_count, 4)
+        self.assertEqual(generate.call_count, 5)
         context = json.loads(generate.call_args_list[2].args[0][1]["content"])
         self.assertIn("agenda", context["evidence"])
         self.assertEqual(context["document_brief"], "newspaper")

@@ -21,7 +21,13 @@
 
 Interactive requests first select capabilities and a reply language. Ordinary answers move directly to the reply writer. Tool planning loads the selected capabilities and their argument rules. Clocks, scheduled actions, and PDF requests load their detailed planning rules only for the selected workflow. JSON schemas constrain model output where supported. Application validators still check arguments and execution permissions.
 
+Timers, personal reminders with an explicit deadline, and combined mailbox/reminder requests use scoped Pydantic AI function tools over the active local model socket. A native tool result or validation error returns with its original call ID. Older text-only relays can select the same functions through a JSON schema. An approved mailbox workflow binds the reminder to the user's own words before the read. Returned mail can supply evidence for a condition. The saved task and deadline come from the user's instruction. An account operation unavailable on this surface can return a structured status without accessing the provider.
+
 In unlocked typed Chat, the model can request an archive lookup when recent history leaves a reference unresolved. The lookup reads bounded excerpts from completed exchanges in the shared timeline. Nex sees the lookup outcome before choosing how to answer or which tools to use. Public web queries on a turn with recalled exchanges must use a topic supplied in the current request.
+
+When an owner corrects or revises a private answer, the local model can recognize the continuation from the owner's two questions. Nex passes the preceding answer only to the authorized private workflow. The correction and its answer use the same inbox protection, including the owner's history setting. An independent public question can proceed without the private answer.
+
+For recurring work, retain the owner's activity, source restrictions, conditions, and schedule with the saved goal. A follow-up can accept an activity Nex offered in an ordinary public exchange. The scheduling workflow verifies the offered activity and the owner's words of acceptance before saving it. A suggestion in a tool result cannot authorize an action.
 
 The reply writer uses the current request, relevant history, inline image attachments when supplied, and tool outcomes. Authorized private replies can receive a short excerpt of the owner's `SOUL.md` for presentation preferences plus top relevant facts and `NOW.md` signals from Active Memory. The memory tool retrieves hybrid Active Memory and `MEMORY.md`/`NOW.md` excerpts when selected. Interactive Chat turns and scheduled goals can run bounded Observe → Reason → Act follow-up steps on recoverable tool gaps, and stateful goals persist milestones and scratchpad notes across runs. External writes proposed after reading untrusted web, browser, email, or MCP data pass through Nex's decoupled Sentinel gatekeeper and pause as interactive HITL approval cards unless explicitly granted for that goal. Scheduled execution uses the current saved definition, persistent goal state, the original request, the saved language when available, and the goal's local time.
 
@@ -42,3 +48,5 @@ PYTHONPATH=. python3.12 tests/assistant_eval.py /path/to/test-model.sock --execu
 ```
 
 The benchmark reports JSON lines with the selected plan, reply language, token counts, timing, and repair attempts. The execution option uses temporary storage and provider fixtures. It can render PDFs and commit synthetic goals and clock receipts. It simulates the Python sandbox and checks screen handoff without accessing a real screen. Run with `--scheduled` to benchmark saved goals with the same isolation.
+
+For multi-turn Chat, spoken conversations on devices, recordings and worker runs, use the [Nex usage benchmark](../server/tests/usage_benchmark/README.md). Its turn-level matrix includes fixture setup, observable outcomes and scorecards for comparing models or harness builds.

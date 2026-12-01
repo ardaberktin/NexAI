@@ -199,13 +199,15 @@ class SkillsManager:
             raise LookupError("Skill not found.")
         return {"deleted": True}
 
-    async def execute(self, name, arguments=None):
+    async def execute(self, name, arguments=None, *, definition=None):
         skill = self.get(name)
         if skill is None:
             return {"status": "unavailable", "detail": f"Unknown skill: {name}"}
         if not skill["approved"]:
             return {"status": "approval_required", "skill_id": skill["id"], "name": skill["name"],
                     "detail": "This skill requires owner approval before it can run."}
+        if definition is not None and any(skill[key] != definition[key] for key in ("id", "parameters", "source", "description")):
+            return {"status": "definition_changed", "skill": name}
         run = await run_persistent_python(self.store.root, skill["source"], input_data=arguments or {})
         if run.status == "ok":
             with self.store.connect() as db:

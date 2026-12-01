@@ -1,4 +1,4 @@
-import NaturalLanguage
+import NexVoiceCapture
 import SwiftUI
 
 struct WorkspaceChatView: View {
@@ -184,9 +184,7 @@ struct WorkspaceChatView: View {
     }
 
     private func speechLanguage(for message: WorkspaceMessage) -> String {
-        if let language = message.language, language != NexLanguage.auto.rawValue { return language }
-        if model.language != .auto { return model.language.rawValue }
-        return NLLanguageRecognizer.dominantLanguage(for: String(message.text.prefix(1000))) == .turkish ? "tr" : "en"
+        SpokenLanguage.forReadAloud(message.text, replyLanguage: message.language, preference: model.language.rawValue)
     }
 
     private var voiceIssue: String? {

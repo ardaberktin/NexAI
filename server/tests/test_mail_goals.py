@@ -164,7 +164,7 @@ class MailGoalsTests(unittest.TestCase):
         draft_offer = "Want me to draft a quick reply asking where to upload the lab write-up?"
         summary = "Submit the CSC 230 lab write-up by 11:59 pm Friday."
         generate = Mock(side_effect=[WATCH, f"From Courses <courses@uvic.ca>\n{summary}\n{draft_offer}\n{emails['c'][1]}",
-                                     WATCH])
+                                     "{}", WATCH])
         goals = Goals(self.store, classify, generate=generate)
         with self.gmail(gmail):
             checked = self.anchor + timedelta(minutes=2)
@@ -178,7 +178,7 @@ class MailGoalsTests(unittest.TestCase):
         update, = updated
         for expected in ("Courses <courses@uvic.ca>", "11:59 pm Friday", draft_offer, emails["c"][1]):
             self.assertIn(expected, update["text"])
-        self.assertEqual(generate.call_count, 3)
+        self.assertEqual(generate.call_count, 4)
         model_input = json.loads(generate.call_args_list[1].args[0][1]["content"])
         self.assertEqual([email["excerpt"] for email in model_input["evidence"]["new_mail"]],
                          [emails["a"][1], emails["c"][1]])
@@ -194,7 +194,7 @@ class MailGoalsTests(unittest.TestCase):
     def test_partial_model_failure_retries_remaining_email_without_duplicate_alerts(self):
         self.save_goal()
         classifier = Mock(side_effect=["YES", None, "YES", "YES"])
-        generate = Mock(side_effect=[WATCH, WATCH, "You have two matching messages."])
+        generate = Mock(side_effect=[WATCH, WATCH, "You have two matching messages.", "{}"])
         goals = Goals(self.store, classifier, generate=generate)
         received = int((self.anchor + timedelta(seconds=1)).timestamp() * 1000)
         with patch("nex.goal_checks.Credentials") as credential, patch(
@@ -226,7 +226,7 @@ class MailGoalsTests(unittest.TestCase):
 
         classify = Mock()
         generate = Mock(side_effect=['{"tools":[{"name":"new_mail","query":"UVic assignments"}]}',
-                                     "Phrase result. Gmail didn’t provide a readable excerpt."])
+                                     "Phrase result. Gmail didn’t provide a readable excerpt.", "{}"])
         with self.gmail(gmail):
             Goals(self.store, classify, generate=generate).run(self.anchor + timedelta(minutes=2))
         classify.assert_not_called()

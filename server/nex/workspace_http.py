@@ -41,7 +41,8 @@ def workspace_request(api, method, path, query, device, problem):
     if method == "POST" and (pending := re.fullmatch(r"/v1/workspace/pending-actions/(" + IDENTIFIER + ")", path)):
         data = api.object(512)
         try:
-            return PendingActions(store).decide(pending[1], data.get("decision"))
+            return PendingActions(store).decide(pending[1], data.get("decision"),
+                                                generate=api.app.engines.generate_background)
         except LookupError as exc:
             raise problem(404, str(exc)) from exc
     if path == "/v1/workspace/skills":

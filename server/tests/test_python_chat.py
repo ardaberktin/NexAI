@@ -15,8 +15,10 @@ from nex.coding.function_examples import (
     has_examples,
 )
 from nex.coding.intent import ENGINE, PythonRequest, python_request
+from nex.coding.markdown_prose import without_fenced_code
 from nex.coding.sandbox import Run
 from nex.http_api import chat_message
+from nex.privacy.public import chat
 from nex.settings import Settings
 from nex.store import Store
 from nex.voice_lookup import lookup_query
@@ -70,7 +72,22 @@ class PythonChatTests(unittest.TestCase):
         run.assert_awaited_once_with(code)
         self.assertIn("0\n1\nValueError: example", answer["text"])
         self.assertIn("status 1", answer["text"])
-        self.assertEqual(self.engine.generate.call_count, 2)
+        self.assertEqual(self.engine.generate.call_count, 3)
+
+    def test_model_selected_source_lines_run_exactly_once_even_on_an_explicit_error(self):
+        program = "values = []\nprint(values[1])"
+        for wording in ("Try this unchanged", "What happens when you run these lines?"):
+            with self.subTest(wording=wording):
+                def select(data):
+                    self.assertEqual(data["message_lines"]["3"], "print(values[1])")
+                    return [{"name": "python", "source_lines": [2, 3]}]
+
+                self.engine.generate = model(select)
+                with patch("nex.coding.answers.run_python", return_value=Run("error", "IndexError", 1)) as run:
+                    answer = chat(self.assistant, str(uuid4()), "mac", wording + "\n" + program, "en", "UTC",
+                                  agent_loop=True)
+                run.assert_awaited_once_with(program)
+                self.assertIn("IndexError", answer["text"])
 
     def test_long_scripts_are_accepted_and_their_contents_never_become_personal_requests(self):
         source = "# Ask what am I doing today and what's in my inbox?\n" * 85 + "print(42)"
@@ -102,6 +119,30 @@ class PythonChatTests(unittest.TestCase):
         message = repair_prompt(Run("error", "earlier output\n" * 100 + failure, 1))
         self.assertTrue(message.endswith(failure))
         self.assertIn("Keep the failing case", message)
+
+    def test_explanation_after_generated_code_reaches_the_transcript_and_speech(self):
+        question = "Use Python to calculate the sum from one through thirty."
+        explanation = ("Python was unavailable.\n\n### Example\n```python\nprint(99)\n```\n\n"
+                       "### Calculation\nI calculated 465 independently.")
+        expected = "Python was unavailable.\n\n### Calculation\nI calculated 465 independently."
+        self.engine.generate = model([{"name": "python"}], code="print(sum(range(1, 31)))", compose=explanation)
+        speech = Mock()
+        with patch("nex.coding.answers.run_python", return_value=Run("unavailable", "")):
+            reply = self.assistant.answer(question, "en", spoken=True, on_speech=speech)
+        self.assertEqual(reply["text"], expected)
+        speech.assert_called_once_with(expected, "en")
+
+    def test_fenced_programs_preserve_inline_markup_and_their_surrounding_prose(self):
+        cases = (
+            ("````text\n```py\ncode\n```\n````\nAnswer.", "Answer."),
+            ("İlk.\r\n~~~py\r\ncode\r\n~~~\r\nSon.", "İlk.\nSon."),
+            ("Prefix.\n```python\nunfinished", "Prefix."),
+            ("Inline `` ``` `` stays.", "Inline `` ``` `` stays."),
+            ("# Result\n```py\nx\n```\nProse.", "# Result\nProse."),
+        )
+        for draft, expected in cases:
+            with self.subTest(draft=draft):
+                self.assertEqual(without_fenced_code(draft), expected)
 
     def test_model_unavailability_and_sandbox_failure_have_no_fabricated_result(self):
         self.engine.generate = Mock(return_value=None)

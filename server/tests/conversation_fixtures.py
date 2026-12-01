@@ -3,6 +3,7 @@ import json
 from time import time
 from unittest.mock import Mock
 
+from nex.conversation.agent import NEXT_STEP_PROMPT
 from nex.conversation.catalog import (
     CHOOSE_GOAL_TARGET,
     CHOOSE_LANGUAGE,
@@ -14,29 +15,39 @@ from nex.conversation.catalog import (
     VERIFY_GOAL_PLAN,
     WEATHER_SCOPE,
 )
-from nex.conversation.clock_tool import PLAN_CLOCK
+from nex.conversation.clock_evidence import CHECK_TIMING, CHOOSE_SOURCE, READ_TIMING
+from nex.conversation.clock_planning import PLAN_CLOCK
+from nex.conversation.clock_tool import WRITE_CLOCK
 from nex.conversation.goal_authorization import CHECK_REQUEST
 from nex.conversation.goal_edit_receipt import VERIFY_WATCH, WRITE_WATCH
+from nex.conversation.goal_plans import VERIFY_CHECK_IN_SUBJECT
+from nex.conversation.mail_planning import PLAN_MAIL
 from nex.conversation.mail_watch_plan import (
     CHOOSE_MAIL_ACTION,
+    INBOX_REFERENCE,
     MAIL_WATCH_ROUTES,
     PLAN_MAIL_CHECK_AND_WATCH,
     PLAN_MAIL_WATCH,
 )
-from nex.conversation.question_quotes import SELECT_QUOTES
+from nex.conversation.public_dialogue import CHOOSE_REVISION, FOLLOW_UP, PUBLIC
+from nex.conversation.question_quotes import SELECT_PAGE, SELECT_QUOTES
 from nex.conversation.reply import (
     VERIFY_GOAL,
-    VERIFY_WEB,
     WRITE,
     WRITE_GOAL,
     WRITE_MAIL_WATCH,
 )
+from nex.conversation.reply_instructions import WRITE_UNEXECUTED_PYTHON
 from nex.conversation.routing_prompt import ROUTE_HEADER
 from nex.conversation.schedule_pattern import READ_PATTERN, REVIEW_READ_TIME
 from nex.conversation.verify_tool_reply import VERIFY_TOOL_REPLY
+from nex.conversation.web_citations import CITE_ANSWER
+from nex.conversation.web_planning import PLAN_WEB
+from nex.privacy.continuation import BASIS
 from nex.privacy.state import digest
 from nex.privacy.voice import WRITE_APPROVAL_NOTICE
 from nex.recorded_intent import INSTRUCTIONS as RECORDED_INTENT
+from nex.web_grounding import VERIFY_WEB
 
 
 def tools(*calls):
@@ -55,14 +66,29 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
           goal_intent="OTHER", approval_notice=None, mail_action=None, watch_start="cadence"):
     """Accept a fixed tool list or a callable of the actual turn payload."""
     current_tools = {}
+    clock_timing = {}
+
+    def remember_clock_timing(calls, payload):
+        for call in calls:
+            if call.get("name") == "clock" and call.get("operation") == "create":
+                question = payload["question"]
+                clock_timing[question] = call
 
     def generate(messages, *_args, **_kwargs):
         nonlocal current_tools
         prompt = messages[0]["content"]
         if prompt == CLARITY:
             return "CLEAR"
+        if prompt.startswith(NEXT_STEP_PROMPT):
+            return '{"action":"done"}'
+        if prompt == CITE_ANSWER:
+            return '{"claims":[]}'
         if prompt.startswith(ROUTE_HEADER):
             return goal_intent
+        if prompt == CHOOSE_REVISION:
+            return '{"mode":"follow_up"}'
+        if prompt == BASIS:
+            return '{"basis":"independent"}'
         if prompt == REVIEW_READ_TIME:
             return '{"when":"now","delivery_words":null}'
         if prompt == CHECK_REQUEST:
@@ -73,6 +99,9 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             capabilities = json.loads(goal_intent).get("capabilities", []) if goal_intent.startswith("{") else []
             action = mail_action or next((value for value in capabilities if value in MAIL_WATCH_ROUTES), "other")
             return json.dumps({"action": action, "start": watch_start})
+        if prompt == INBOX_REFERENCE:
+            payload = json.loads(messages[1]["content"])
+            return json.dumps({"inbox_reference": next(iter(payload["earlier_requests"]), None)})
         if prompt == WEATHER_SCOPE:
             return "USE"
         if prompt == CHOOSE_LANGUAGE:
@@ -82,7 +111,7 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             return json.dumps({"notice": text})
         if prompt == VERIFY_WEB:
             return web_verdict
-        if prompt in {VERIFY_GOAL, VERIFY_GOAL_PLAN, VERIFY_WATCH}:
+        if prompt in {VERIFY_GOAL, VERIFY_GOAL_PLAN, VERIFY_CHECK_IN_SUBJECT, VERIFY_WATCH}:
             return "YES"
         if prompt == VERIFY_TOOL_REPLY:
             gmail, goal = current_tools.get("gmail"), current_tools.get("goal", {})
@@ -94,30 +123,82 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             if recorded is None:
                 return "{}"
             return json.dumps(recorded(json.loads(messages[1]["content"])))
+        if prompt == SELECT_PAGE:
+            latest = messages[-1]["content"]
+            if len(messages) == 2:
+                latest = json.loads(latest)["latest_request"]
+            calls = plan({"question": latest}) if callable(plan) else plan
+            tool = next(tool for tool in calls if tool["name"] == "past_questions")
+            options = messages.response_format["json_schema"]["schema"]["properties"]["skip_through"]["enum"]
+            return json.dumps({"count": tool.get("count", 1), "skip_through": options[0] if tool.get("before") else None,
+                               "topic": tool.get("query")})
         if prompt == SELECT_QUOTES:
             payload = json.loads(messages[1]["content"])
-            selected = quotes(payload) if quotes else [item["number"] for item in payload["candidates"][:payload["count"]]]
-            return json.dumps({"indices": selected})
-        if prompt in {REVIEW_GOAL_EDIT, PLAN_MAIL_WATCH, PLAN_MAIL_CHECK_AND_WATCH, PLAN_CLOCK, PLAN_CHECK_IN} or (
+            selected = quotes(payload) if quotes else [item["number"] for item in payload["candidates"]]
+            return json.dumps({"kinds": ["request" if item["number"] in selected else "other" for item in payload["candidates"]]})
+        if prompt == PLAN_MAIL:
+            payload = json.loads(messages[1]["content"])
+            calls = plan(payload) if callable(plan) else plan
+            action = dict(calls[0]) if calls else {}
+            name = {"gmail": "read_existing_mail", "mail_reminder": "read_mail_and_remind_once",
+                    "unavailable_account_action": "report_sending_unavailable"}.get(action.pop("name", None), "answer_directly")
+            function = {"name": name, "arguments": json.dumps(action if name == "read_existing_mail" else {})}
+            return json.dumps({"tool_calls": [{"id": "mail-fixture", "function": function}]})
+        if prompt == PLAN_WEB:
+            payload = json.loads(messages[1]["content"])
+            calls = plan(payload) if callable(plan) else plan
+            action = calls[0]
+            name, args = ("read_news_edition", {"day": action["date"], "topic": action.get("query", "")}) if "date" in action else (
+                "search_public_web", {"query": action["query"]})
+            function = {"name": name, "arguments": json.dumps(args)}
+            return json.dumps({"tool_calls": [{"id": "web-fixture", "function": function}]})
+        if prompt == PLAN_CLOCK:
+            payload = json.loads(messages[1]["content"])
+            calls = plan(payload) if callable(plan) else plan
+            remember_clock_timing(calls, payload)
+            action = dict(calls[0]) if calls else {}
+            action.pop("name", None)
+            operation = action.pop("operation", "")
+            name = {"list": "list_alerts", "cancel": "cancel_alert"}.get(operation, "need_detail")
+            for field, fn in (("duration_seconds", "start_after_interval"), ("local_time", "set_at_clock_time"),
+                              ("local_at", "set_on_date")):
+                if field in action:
+                    name = fn
+                    action["timing_words"] = payload["question"]
+            function = {"name": name, "arguments": json.dumps(action if name != "need_detail" else {})}
+            return json.dumps({"tool_calls": [{"id": "clock-fixture", "function": function}]})
+        if prompt == CHOOSE_SOURCE:
+            return '{"message_number":0}'
+        if prompt == READ_TIMING:
+            question = json.loads(messages[1]["content"])["latest_request"]
+            return json.dumps({"words": question if question in clock_timing else None})
+        if prompt == CHECK_TIMING:
+            data = json.loads(messages[1]["content"])
+            tool = clock_timing[data["latest_request"]]
+            value = next(tool[k] for k in ("duration_seconds", "local_at", "local_time") if k in tool)
+            return json.dumps({"comparison": "same" if value in data["proposal"].values() else "different"})
+        if prompt in {REVIEW_GOAL_EDIT, PLAN_MAIL_WATCH, PLAN_MAIL_CHECK_AND_WATCH, PLAN_CHECK_IN} or (
                 prompt.startswith((REVIEW_SCHEDULE, INSTRUCTIONS, "Fill the arguments for the selected capabilities"))):
             payload = json.loads(messages[1]["content"])
             if len(messages) > 2:
                 payload["plan_feedback"] = messages[-1]["content"]
             calls = plan(payload) if callable(plan) else plan
+            remember_clock_timing(calls, payload)
             return tools(*calls)
-        if prompt.startswith((WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE)):
+        if prompt in {PUBLIC, FOLLOW_UP} or prompt.startswith((
+                WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WRITE)):
             payload = json.loads(messages[1]["content"])
-            current_tools = payload["tools"]
+            current_tools = payload.get("tools", {})
             if compose:
                 text = compose(payload) if callable(compose) else compose
-                schedule = payload["tools"].get("goal", {}).get("schedule_text")
+                schedule = current_tools.get("goal", {}).get("schedule_text")
                 return f"{text} Next run is {schedule}." if schedule and schedule not in text else text
-            if python := payload["tools"].get("python"):
+            if python := current_tools.get("python"):
                 if python["status"] == "ok":
                     return python["output"]
                 status = python["exit_code"] if python["exit_code"] is not None else python["status"]
                 return f"Python status {status}.\n\n{python['output']}".strip()
-            return " ".join(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in payload["tools"].values()) or "Ready."
+            return " ".join(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False) for value in current_tools.values()) or "Ready."
         if code:
             return code(messages) if callable(code) else code
         raise AssertionError("Unexpected generation prompt")

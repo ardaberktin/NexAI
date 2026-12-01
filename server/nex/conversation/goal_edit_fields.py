@@ -1,4 +1,4 @@
-"""Select the settings an edit is allowed to supply before generating field values."""
+"""Identify which saved goal settings the owner authorized changing."""
 
 from ..goal_writing import json_object, model_messages
 
@@ -26,7 +26,6 @@ FIELD_SCHEMA = {
     },
 }
 
-
 async def edit_schema(data, generate):
     request = {"selected_goal": data["selected_goal"], "clarification": data.get("clarification"),
                "latest_edit_request": data["latest_edit_request"]}
@@ -46,7 +45,7 @@ async def edit_schema(data, generate):
             return None
     properties = {field: EDIT_FIELDS[field] for field in fields}
     if "start" in properties:
-        properties["timing"] = EDIT_FIELDS["timing"]
+        properties["timing"] = {"type": "string", "description": "Copy the user's original timing words exactly, including their spelling and spaces."}
         properties["start"] = {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$"}
     if not properties:
         properties["question"] = {"type": "string"}

@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS mcp_connections (
     transport TEXT NOT NULL, tools TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
     allow_goals INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS mcp_data_tools (
+    connection_id TEXT NOT NULL, tool_name TEXT NOT NULL, definition_hash TEXT NOT NULL,
+    PRIMARY KEY(connection_id,tool_name)
+);
 """ + permissions.SCHEMA + GOAL_WRITES_SCHEMA
 MAX_CONNECTIONS = 20
 MAX_WORKSPACE_TOOLS = 128
@@ -173,6 +177,7 @@ def remove(store, identifier):
     with store.connect() as db:
         db.execute("DELETE FROM mcp_connections WHERE id=?", (identifier,))
         db.execute("DELETE FROM mcp_tool_permissions WHERE connection_id=?", (identifier,))
+        db.execute("DELETE FROM mcp_data_tools WHERE connection_id=?", (identifier,))
     return {"removed": True}
 
 
@@ -189,6 +194,8 @@ def refresh(store, identifier):
         encoded = encode_tools(tools)
         db.execute("UPDATE mcp_connections SET tools=? WHERE id=?", (encoded, identifier))
         db.execute("DELETE FROM mcp_tool_permissions WHERE connection_id=? AND access!='off' AND tool_name NOT IN "
+                   "(SELECT json_extract(value,'$.name') FROM json_each(?))", (identifier, encoded))
+        db.execute("DELETE FROM mcp_data_tools WHERE connection_id=? AND tool_name NOT IN "
                    "(SELECT json_extract(value,'$.name') FROM json_each(?))", (identifier, encoded))
         return lookup(db, identifier).display()
 

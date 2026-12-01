@@ -4,24 +4,28 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from ..accounts.intent import validate_scope
-from ..activities.recognition import TITLES
+from ..accounts.task_fields import bind_task_fields
+from ..accounts.write_tools import ACTIONS
 from ..coding.intent import pasted_python
-from ..conversation_history import MAX_EXCHANGES, prompt_history
+from ..conversation_history import last_browser_page, prompt_history
 from ..daybook import DayContext
-from ..goal_schedule import FREQUENCIES
 from ..goal_writing import json_object, model_messages
 from ..mcp.planning import choose_connected
 from ..mcp.tool import PROMPT as MCP_PROMPT
-from ..mcp.tool import catalog_menu, is_alias, planning_context, validate_call
+from ..mcp.tool import catalog_menu, is_alias, planning_context
 from ..model_context import ModelMessages, constrained_messages, direct_generation
-from ..news_sources import validate_news_date
 from ..recall_dates import time_zone
 from ..store import excerpt
-from ..tool_dates import absolute_day, clock_bounds, date_selection
+from ..tool_dates import absolute_day, date_selection
 from ..weather_intent import weather_city
-from ..web_intent import literal_web_topic
+from ..web_intent import (
+    literal_web_topic,
+    named_urls,
+    request_text,
+)
 from .calendar_scope import (
     CALENDAR_READS,
     normalize_calendar_dates,
@@ -30,17 +34,19 @@ from .calendar_scope import (
 from .catalog import (
     CATALOG,
     CHOOSE_LANGUAGE,
-    OPTIONS,
     PLAN_CHECK_IN,
     PLANNING_TOOLS,
-    PUBLIC,
     REVIEW_GOAL_EDIT,
     WEATHER_SCOPE,
     planning_instructions,
     schedule_instructions,
 )
 from .clock import DeviceClock
-from .clock_tool import PLAN_CLOCK
+from .connected_plan import (
+    IncompleteConnectedPlan,
+    InvalidPublicQuery,
+    check_connected_plan,
+)
 from .document_routing import (
     CHOOSE_DOCUMENT_ACTION,
     DOCUMENT_ACTION_SCHEMA,
@@ -53,13 +59,18 @@ from .document_routing import (
     repair_document_search,
 )
 from .goal_authorization import requested_future_action
-from .goal_context import goal_references, pending_management, pending_pdf_action
+from .goal_context import (
+    continues_deletion,
+    goal_references,
+    pending_management,
+    pending_pdf_action,
+)
 from .goal_management_prompts import CHOOSE_DELETION_SCOPE, OPERATIONS
 from .goal_plans import (
     MCP_GOAL_PLAN,
     GoalPlanError,
     choose_goal_target,
-    connected_schedule,
+    preserve_standalone_instruction,
     review_goal_plan,
     validate_goal_action,
 )
@@ -71,9 +82,15 @@ from .mail_watch_plan import (
     prepare_mail_watch,
     review_mail_route,
 )
+from .plan_validation import Plan, validated
 from .planning_schema import plan_schema
+from .question_quotes import question_page
+from .recurring_task import plan_recurring
 from .routing_prompt import Route, route_turn
 from .schedule_pattern import read_delivery, read_pattern
+
+if TYPE_CHECKING:
+    from .clock_evidence import ClockEvidence
 
 LOG = logging.getLogger(__name__)
 SCHEDULE_TOOLS = {"goal", "manage_goal", "agenda", "calendar", "ticktick", "gmail"}
@@ -102,6 +119,7 @@ class Turn:
     agent_loop: bool = False
     goal_titles: tuple = ()
     thinking: bool | None = None
+    clock_timing: "ClockEvidence | None" = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def language(self):
@@ -133,126 +151,11 @@ class Turn:
         return data
 
 
-@dataclass(frozen=True)
-class Plan:
-    tools: tuple
-    error: str = ""
-    clarify: bool = False
-
-    @property
-    def private(self):
-        return any(tool["name"] not in PUBLIC for tool in self.tools)
-
-    @property
-    def location(self):
-        return any(tool["name"] == "weather" and not tool.get("query") for tool in self.tools)
-
-    @property
-    def screen(self):
-        return any(tool["name"] == "screen" for tool in self.tools)
-
-
-def validated(tools):
-    if not isinstance(tools, list) or len(tools) > 4:
-        raise ValueError("Expected up to four tools.")
-    names = set()
-    for tool in tools:
-        name = tool.get("name") if isinstance(tool, dict) else None
-        if not isinstance(name, str) or (name not in CATALOG and not is_alias(name)):
-            raise ValueError('Use objects with a known tool name, such as {"name":"agenda","query":"today"}.')
-        if name in names:
-            raise ValueError(f"Select {name} only once.")
-        names.add(name)
-        if is_alias(name):
-            validate_call(tool)
-            continue
-        allowed = {"name"} | OPTIONS.get(name, set())
-        if name != "clock":
-            allowed.add("query")
-        if tool.keys() - allowed:
-            raise ValueError(f"{name} only accepts these fields: {', '.join(sorted(allowed))}.")
-        for key, value in tool.items():
-            if key in {"unread", "lists", "priority", "access_check", "exact", "check_in", "format_only"}:
-                valid = type(value) is bool
-            elif key == "terms":
-                valid = (isinstance(value, list) and len(value) <= 3
-                         and all(isinstance(term, str) and 1 <= len(term) <= 110 for term in value))
-            elif key == "count":
-                valid = type(value) is int and 1 <= value <= 8
-            elif key == "frequency":
-                valid = type(value) is int and value in FREQUENCIES
-            elif key == "target":
-                valid = type(value) is int and 1 <= value <= MAX_EXCHANGES
-            elif key == "duration_seconds":
-                valid = type(value) is int and 0 < value <= 2**31 - 1
-            elif key == "max_links":
-                valid = type(value) is int and 1 <= value <= 20
-            elif key == "arguments":
-                valid = isinstance(value, dict)
-            elif key == "label":
-                valid = isinstance(value, str) and len(value) <= 120
-            else:
-                valid = isinstance(value, str) and len(value) <= (1200 if name == "goal" else 420)
-            if not valid:
-                raise ValueError("Invalid tool argument.")
-        if name == "browser":
-            if not tool.get("url", "").strip().startswith("https://"):
-                raise ValueError("browser requires an explicit https:// URL.")
-            if "action" in tool and tool["action"] not in {"open", "links", "search_page"}:
-                raise ValueError("Unknown browser action.")
-        if name == "skill" and not tool.get("skill", "").strip():
-            raise ValueError("skill requires a nonempty skill name.")
-        if name == "weather" and tool.get("period", "current") not in {"current", "past", "forecast"}:
-            raise ValueError("Unknown weather period.")
-        if name in {"memory", "save_memory"} and tool.get("file", "memory") not in (
-                {"memory", "soul"} if name == "save_memory" else {"now", "memory", "soul"}):
-            raise ValueError("Unknown memory file.")
-        needs_query = (name == "web" and "date" not in tool) or name == "save_memory" or (
-            name == "goal" and ("target" not in tool or "query" in tool))
-        if needs_query and not tool.get("query", "").strip():
-            raise ValueError(f"{name} requires a nonempty query.")
-        if "goal_query" in tool and not tool["goal_query"].strip():
-            raise ValueError("Name or describe the goal to attach the PDF to, or omit goal_query.")
-        if "watch_provider" in tool and tool["watch_provider"] != "gmail":
-            raise ValueError("Choose a supported watch provider.")
-        if name == "weather_city" and (tool.get("operation") not in {"set", "clear"} or
-                                       bool(tool.get("query")) != (tool["operation"] == "set")):
-            raise ValueError("Choose set with the named city or clear without a city.")
-        if name == "web" and "date" in tool:
-            validate_news_date(tool["date"])
-        if name in {"weather", "daybook", "activities"} and "date" in tool:
-            date.fromisoformat(tool["date"])
-        if "start_date" in tool or "end_date" in tool:
-            date_selection(tool)
-        if name == "past_questions" and "before" in tool and tool["before"] != "last_result":
-            raise ValueError("Set before to last_result for an earlier quote.")
-        if name == "activities":
-            if "category" in tool and tool["category"] not in TITLES:
-                raise ValueError("Choose a supported activity category.")
-            if "mode" in tool and tool["mode"] not in {"current", "range", "latest"}:
-                raise ValueError("Select current, range, or latest for activity scope.")
-            times = clock_bounds(tool, "UTC")
-            dates = date_selection(tool) or tool.get("date")
-            if (times and dates) or (tool.get("mode") == "range" and not (dates or times)):
-                raise ValueError("Select one date or time range for activities.")
-            if tool.get("mode") == "current" and (times or dates):
-                raise ValueError("Current activity uses fresh recordings. Use range for a date or time window.")
-        if name == "manage_goal" and ("query" in tool or
-                ("operation" in tool and tool["operation"] not in OPERATIONS | {"keep_settings"}) or
-                ("format_only" in tool and tool.get("operation") != "edit")):
-            raise ValueError("Use a supported manage_goal operation. format_only applies to an edit.")
-    mail_check_and_watch = names == {"gmail", "goal"} and any(
-        tool.get("watch_provider") == "gmail" and "target" not in tool for tool in tools
-    )
-    exclusive = {"screen", "goal", "manage_goal", "save_memory", "weather_city", "clock"}
-    if len(names) > 1 and names & exclusive and not mail_check_and_watch:
-        raise ValueError("Request a change or a screen inspection on its own.")
-    return Plan(tuple(tools))
-
-
 def validate_context(turn, plan):
     writes_pdf = any(tool["name"] == "create_pdf" for tool in plan.tools)
     for tool in plan.tools:
+        if tool.get("source_lines") and tool["source_lines"][1] > len(turn.text.splitlines()):
+            raise ValueError("Select only source lines present in the latest message.")
         if (writes_pdf and tool["name"] == "web" and (query := tool.get("query", "").strip())
                 and not literal_web_topic(turn.text, query)):
             raise ValueError("Copy a public topic or the supplied public URL verbatim into the web query.")
@@ -280,15 +183,17 @@ def validate_context(turn, plan):
 async def choose(turn, generate, *, recall=None):
     data = turn.prompt(planning=True) | {"language": turn.preference}
     mcp_route = None
-    if turn.mcp_tools and not (not turn.spoken and pasted_python(turn.text)):
-        matches, workflow, language = await choose_connected(generate, turn.mcp_tools, data["question"], data["history"])
+    if turn.mcp_tools:
+        matches, workflow, language, required = await choose_connected(generate, turn.mcp_tools, data["question"], data["history"])
+        if workflow == "model_unavailable":
+            return Plan((), "model_unavailable")
         turn.mcp_tools = matches
-        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document"}:
+        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document", "clarify", "clarify_source"}:
             if turn.preference == "auto" and language in ("en", "tr"):
                 turn.resolved_language = language
-            mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset())
+            mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset(), required_reads=required)
     plan = await select_tools(turn, generate, data, recall=recall, mcp_route=mcp_route)
-    if turn.preference == "auto" and turn.resolved_language is None and not plan.error:
+    if turn.preference == "auto" and turn.resolved_language is None and plan.error != "model_unavailable":
         language_data = {"history": data["history"][-4:], "latest_message": data["question"]}
         raw = await generate(model_messages(CHOOSE_LANGUAGE, language_data), 8)
         selected = raw.strip().lower().rstrip(".") if isinstance(raw, str) else None
@@ -298,7 +203,7 @@ async def choose(turn, generate, *, recall=None):
 
 
 async def route_with_context(turn, generate, data, recall):
-    if turn.journal or (not turn.spoken and pasted_python(turn.text)):
+    if turn.journal:
         return Route("general")
     route = await route_turn(turn, generate, data, allow_recall=recall is not None)
     if route.recall_query is not None:
@@ -320,19 +225,35 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if route is None:
         return Plan((), "invalid_goal_plan")
     label = route.label
+    if label == "mail_reminder" and not turn.journal:
+        return Plan(({"name": "mail_reminder"},))
+    if label == "general" and not turn.journal and mcp_route is None:
+        from .read_planning import scoped_read
+
+        if (scoped := await scoped_read(turn, route.tools, data, generate)) is not None:
+            return scoped
     if (not turn.journal and label == "general" and route.tools and not mcp_route
             and route.tools <= {"agenda", "calendar", "ticktick", "weather"}):
         label = await read_delivery(turn.text, generate) or label
+    if label == "clarify_source":
+        return Plan((), clarify=True, clarification_tool="connected_source")
     if label in {"answer", "clarify"}:
         return Plan((), clarify=label == "clarify")
     if label == "manage" and pending_pdf_action(turn.history):
         return await select_document(turn, generate, data)
     if label == "manage" and (previous := pending_management(turn.history).get("operation")) in OPERATIONS:
         label = previous
+    elif label == "keep" and pending_management(turn.history).get("operation") == "delete":
+        if await continues_deletion(turn, generate):
+            label = "delete"
     elif label == "delete" and not turn.journal:
-        request = {"latest_message": turn.text, "history": data["history"][-4:]}
-        raw = await generate(model_messages(CHOOSE_DELETION_SCOPE, request), 8)
-        scope = raw.strip().upper().rstrip(".") if isinstance(raw, str) else ""
+        request = {"history": data["history"][-4:], "recent_goal_receipts": data.get("goal_references", ()),
+                   "saved_goal_titles": turn.goal_titles,
+                   "latest_message": turn.text}
+        schema = {"type": "object", "properties": {"item_type": {"enum": ["GOAL", "PDF", "OTHER"]}},
+                  "required": ["item_type"], "additionalProperties": False}
+        raw = await generate(model_messages(CHOOSE_DELETION_SCOPE, request, schema=schema), 25)
+        scope = json_object(raw or "").get("item_type") or (raw.strip().upper().rstrip(".") if isinstance(raw, str) else "")
         if scope == "PDF":
             return Plan(({"name": "manage_goal", "operation": "remove_pdf"},))
         if scope == "OTHER":
@@ -347,7 +268,9 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if not turn.journal and label in MAIL_WATCH_ROUTES:
         return await select_mail_watch(turn, generate, data, route)
     if not turn.journal and label == "clock":
-        return await generate_plan(turn, generate, model_messages(PLAN_CLOCK, data), available={"clock"})
+        from .clock_planning import plan_clock
+
+        return await plan_clock(turn, data, generate)
     if label == "document" and not turn.journal:
         return await select_document(turn, generate, data)
     names = {"daybook", "create_pdf"} if turn.journal else route.tools or PLANNING_TOOLS | turn.mcp_tools.keys()
@@ -355,35 +278,58 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if setting_change:
         names = names | PREFERENCE_TOOLS
     direct_mcp = mcp_route is not None and label in {"general", "mixed"}
-    if label == "mixed":
+    source_for_write = direct_mcp and any(not tool.read_only for _, tool in turn.mcp_tools.values())
+    if source_for_write and "web" in route.required_reads and not request_text(turn.text) and not named_urls(turn.text):
+        return Plan((), clarify=True, clarification_tool="connected_public_source")
+    if route.required_reads:
+        names = names | route.required_reads
+    elif label == "mixed":
         names = names | (PLANNING_TOOLS - PREFERENCE_TOOLS - {"screen"})
-    instructions = planning_instructions(names, selected=bool(route.tools) and label != "mixed")
+    elif source_for_write:
+        names = names | {"gmail", "ticktick", "calendar", "archive", "web"}
+    instructions = planning_instructions(names, selected=bool(route.tools) and not source_for_write and label != "mixed")
+    if label == "general" and route.tools and route.tools <= {"calendar", "ticktick"}:
+        unavailable = [entry.tool.name for alias, entry in ACTIONS.items()
+                       if entry.account in names and alias not in turn.mcp_tools]
+        if unavailable:
+            names = names | {"unavailable_account_action"}
+            data = data | {"unavailable_account_writes": unavailable}
+            instructions = planning_instructions(names) + ("\nChoose the read tool for a lookup. If the user requests one of unavailable_account_writes, "
+                             "return unavailable_account_action with that operation alone. A write request alone "
+                             "does not request a search through account data.")
     if direct_mcp:
         instructions += ("\nThe request requires the selected MCP source. The connected server name identifies "
                          "the provider. Use the specific values in the request and history to fill its arguments. "
                          "Changes require the connected write tool. The built-in gmail, calendar and ticktick tools "
-                         "only retrieve existing data. Omit optional arguments that the user did not supply or use JSON null. "
+                         "only retrieve existing data. Include a lookup when the user requests source material for the action. "
+                         "Omit optional arguments that the user did not supply or use JSON null. "
                          "Use an empty tools array only when an essential argument is missing.")
     if label == "mixed":
-        instructions += "\nUse a built-in tool only for another independent part of the request."
+        instructions += "\nInclude each requested lookup, including the source of data for a subsequent action. Put the read first."
+        if source_for_write and "web" in route.required_reads:
+            instructions += ("\nCopy the exact public source URL or authorized public search topic from the request into "
+                             "the web query. Keep the private destination and its fields out of the web query.")
+        if route.required_reads:
+            data = data | {"required_source_reads": sorted(route.required_reads)}
     if setting_change:
-        instructions += ("\nChoose at most one change. Personal facts and preferences go to save_memory. "
+        instructions += ("\nChoose at most one change. Use save_memory with file=soul for reply style, file=memory for personal facts. "
                          "Changing or forgetting the forecast city goes to weather_city. Act only on an explicit request.")
     if turn.journal:
         instructions += "\nThe user selected a journal entry. Use only daybook for facts about this selection."
         data["selected_highlight"] = turn.journal.focus
-    schema = plan_schema(names, minimum=1 if route.tools and not (setting_change or direct_mcp) else 0,
+    source_lines = []
+    if "python" in names and not turn.spoken and "pasted_program" not in data and "\n" in turn.text:
+        source_lines = turn.text.splitlines()
+        data = data | {"message_lines": dict(enumerate(source_lines, 1))}
+        instructions += ("\nFor Python, decide whether the user supplied the program to run or asked you to author it. "
+                         "For a supplied program, select its exact inclusive line numbers in source_lines, excluding "
+                         "prose and delimiters. Use null when the request requires a new program.")
+    schema = plan_schema(names, source_line_count=len(source_lines), minimum=1 if route.tools and not (setting_change or direct_mcp) else 0,
                          maximum=1 if setting_change else None)
     plan = await generate_plan(turn, generate, plan_messages(turn, instructions, data, names, schema),
                                available=names if route.tools else None,
-                               required_mcp=direct_mcp)
-    if plan.error and direct_mcp and label == "mixed":
-        names = turn.mcp_tools.keys()
-        repair = planning_instructions(names, selected=True)
-        repair += "\nUse the connected tool for the user's explicit request. Omit optional fields or use JSON null."
-        plan = await generate_plan(turn, generate, plan_messages(turn, repair, data, names, plan_schema(names)),
-                                   available=names)
-    if direct_mcp and not plan.tools and not plan.error:
+                               required_mcp=direct_mcp, mixed=direct_mcp and label == "mixed", required_reads=route.required_reads)
+    if direct_mcp and not plan.tools and not plan.error and not plan.clarify:
         return Plan((), clarify=True)
     names = {tool["name"] for tool in plan.tools}
     if data["history"] and "weather" in names and "agenda" not in names:
@@ -396,6 +342,13 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
             fallback = PLANNING_TOOLS | turn.mcp_tools.keys()
             messages = plan_messages(turn, planning_instructions(fallback), data, fallback, plan_schema(fallback))
             plan = await generate_plan(turn, generate, messages)
+            names = {tool["name"] for tool in plan.tools}
+    if names == {"weather_city"}:
+        from .weather_planning import plan_weather
+
+        # A broader capability selection or a replan can also propose saving a
+        # location. Apply the same owner check as the dedicated weather workflow.
+        return await plan_weather(turn, data, generate)
     proposal = next((tool for tool in plan.tools if tool["name"] in {"agenda", "goal"}), None)
     if (proposal and (proposal["name"] == "goal" or not label)
             and "create_pdf" not in names and not turn.journal):
@@ -407,6 +360,10 @@ def plan_messages(turn, instructions, data, names, schema):
     context = planning_context(data, turn.mcp_tools, names)
     if context is not data:
         instructions += MCP_PROMPT + "Use the MCP tool identifier as name and put its inputs in arguments."
+    if "browser" in names and (page := last_browser_page(turn.history)):
+        context = context | {"last_page_inspected": page}
+        instructions += ("\nUse last_page_inspected for a reference to the page itself. "
+                         "A hyperlink displayed on it is a destination to visit when the user asks to follow it.")
     return model_messages(instructions, context, schema=schema)
 
 
@@ -440,7 +397,7 @@ async def select_document(turn, generate, data):
     if action in {"REPEAT", "ONCE"}:
         context["document_delivery"] = action
         instructions = PLAN_PDF_GOAL + f"\nThe selected delivery mode is {action}."
-        schema = plan_schema({"goal"}, goal_type="recurring" if action == "REPEAT" else None)
+        schema = plan_schema({"goal"}, goal_type="recurring" if action == "REPEAT" else "once")
         plan = await generate_plan(turn, generate, model_messages(instructions, context, schema=schema),
                                    available={"goal"}, goal_review=context)
         if not plan.error:
@@ -466,15 +423,15 @@ async def requested_schedule(context, generate, *, check_in=False):
     if pattern is None:
         return None, Plan((), "model_unavailable")
     if pattern.kind == "no_request":
-        return None, Plan((), clarify=True)
+        return None, Plan(())
     if check_in or pattern.kind in {"once", "unspecified"}:
-        authorized = await requested_future_action(context, generate)
+        authorized = await requested_future_action(context, generate, check_in=check_in)
         if authorized is None:
             return None, Plan((), "model_unavailable")
         if not authorized:
-            return None, Plan((), clarify=True)
+            return None, Plan(())
     if pattern.unsupported:
-        return None, Plan((), "unsupported_goal_schedule")
+        return None, Plan((), "unsupported_goal_schedule", requested_interval_minutes=pattern.minutes)
     return pattern, None
 
 
@@ -509,27 +466,38 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
     names = SCHEDULE_TOOLS | {tool["name"] for tool in tools}
     available = None
     frequency = pattern = None
+    check_in_start = None
     if not connected and "edit_target" not in context and (goal_type or (proposal and proposal["name"] == "goal")):
         pattern, problem = await requested_schedule(context, generate, check_in=goal_type == "check_in")
         if problem:
             return problem
+        if (goal_type in {"schedule", "check_in"} and pattern.kind == "once"
+                and (pattern.clock or pattern.first_start in {"date", "delay"}) and not context["goal_references"]
+                and proposal is None and not tools):
+            from .one_time_reminder import plan_personal_reminder
+
+            return await plan_personal_reminder(turn, context, generate, clock=pattern.clock)
         if goal_type == "check_in":
+            check_in_start = pattern.first_start if not pattern.clock else "clock"
             # A check-in is conditional on the user's answer. Its requested delivery clock is not a fixed recurrence.
             pattern = None
         elif pattern.kind == "interval":
-            selected_type, frequency = "recurring", pattern.minutes
-            names = available = {"goal"}
-            instructions = ("Plan the requested repeating task in one goal. Preserve the source, subject and "
-                            "constraints in query. Supply its first future occurrence in local time as start. "
-                            "Use the supplied calendar dates for weekday references. Return only JSON.")
+            return await plan_recurring(turn, context, pattern, generate)
     if connected and "edit_target" not in context:
-        frequency, weekday = await connected_schedule(context, generate)
-        if frequency is None:
+        connected_pattern = await read_pattern(context, generate)
+        if connected_pattern is None:
+            return Plan((), "model_unavailable")
+        if connected_pattern.unsupported:
+            return Plan((), "unsupported_goal_schedule", requested_interval_minutes=connected_pattern.minutes)
+        if connected_pattern.kind not in {"once", "interval"}:
             return Plan((), clarify=True)
+        frequency = connected_pattern.minutes or 0
         context["mcp_frequency"] = frequency
-        context["mcp_weekday"] = weekday
+        context["mcp_weekday"] = connected_pattern.days[0] if frequency and len(connected_pattern.days) == 1 else None
+        if first := connected_pattern.next_clock_occurrence(turn):
+            context["first_clock_occurrence"] = first.isoformat(timespec="minutes")
         context["mcp_sources"] = sorted({server for server, _ in turn.mcp_tools.values()})
-        selected_type = "recurring" if frequency else "schedule"
+        selected_type = "recurring" if frequency else "once"
         names, instructions, available = {"goal"}, MCP_GOAL_PLAN, {"goal"}
     elif selected_type == "check_in" and proposal is None:
         names, instructions, available = {"goal"}, PLAN_CHECK_IN, {"goal"}
@@ -539,7 +507,9 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
     }
     if proposal and proposal["name"] == "agenda" and date_selection(proposal):
         review["agenda_dates"] = {key: proposal[key] for key in ("start_date", "end_date") if key in proposal}
-    schema = plan_schema(names, goal_type=selected_type, goal_frequency=frequency)
+    schema = plan_schema(names, goal_type=selected_type, goal_frequency=frequency, goal_start_mode=check_in_start)
+    if check_in_start:
+        context["new_check_in_start"] = check_in_start
     if "mcp_tools" in context:
         instructions += MCP_PROMPT + "For a saved goal, preserve named MCP sources and their purpose in query."
     return await generate_plan(turn, generate, plan_messages(turn, instructions, review, names, schema),
@@ -561,12 +531,14 @@ def schedule_context(turn, data):
 
 
 async def generate_plan(turn, generate, base, *, goal_review=None, available=None, required=None,
-                        required_mcp=False, pattern=None):
+                        required_mcp=False, mixed=False, required_reads=frozenset(), pattern=None):
     if available is not None and not getattr(base, "response_format", None):
         base = constrained_messages(base, plan_schema(available))
     messages = base
     invalid_goal = False
-    for _ in range(2):
+    invalid_public_query = False
+    incomplete_connected = 0
+    for attempt in range(2):
         raw = await generate(messages, 510 if turn.mcp_tools else 260)
         if not isinstance(raw, str) or not raw.strip():
             break
@@ -574,6 +546,8 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
             tools = json_object(raw).get("tools")
             if isinstance(tools, list) and len(tools) <= 4:
                 tools = [normalize_plan_tool(turn, tool) for tool in tools]
+                tools = [preserve_standalone_instruction(turn, tool, goal_review) if isinstance(tool, dict) else tool
+                         for tool in tools]
                 tools = [tool for index, tool in enumerate(tools) if tool not in tools[:index]]
             if required == "create_pdf":
                 tools = normalize_source_url(tools, turn.text)
@@ -587,13 +561,15 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
                 raise ValueError("Use only MCP tools advertised for this request.")
             if available is not None and any(tool["name"] not in available for tool in plan.tools):
                 raise ValueError("Use one of the tools described in this plan or return an empty tools array.")
-            if required_mcp and plan.tools and not any(is_alias(tool["name"]) for tool in plan.tools):
-                raise ValueError("Include a matching MCP tool to use the connected source.")
+            plan = await check_connected_plan(turn, plan, generate, required_mcp=required_mcp, mixed=mixed,
+                                              required_reads=required_reads, retry=attempt > 0)
             if required and plan.tools and all(tool["name"] != required for tool in plan.tools):
                 raise ValueError(f"Include {required} with the read tools needed to complete the request.")
             validate_goal_action(plan.tools, goal_review)
             tools = await repair_calendar_scopes(turn, plan.tools, generate)
             tools = await repair_document_search(turn, tools, generate)
+            tools = await question_page(turn, tools, generate)
+            tools = await bind_task_fields(turn, tools, generate)
             plan = validated(tools)
             validate_context(turn, plan)
             if goal_review is not None:
@@ -602,7 +578,9 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
                         await review_goal_plan(turn, tool, generate, goal_review)
             return plan
         except ValueError as error:
+            incomplete_connected += isinstance(error, IncompleteConnectedPlan)
             invalid_goal |= isinstance(error, GoalPlanError) or bool(goal_review and goal_review.get("mail_watch"))
+            invalid_public_query |= isinstance(error, InvalidPublicQuery)
             LOG.debug("Nex tool plan failed validation (%s)", type(error).__name__)
             messages = ModelMessages(
                 [*base, {"role": "assistant", "content": excerpt(raw, 400)},
@@ -611,6 +589,10 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
             )
     if invalid_goal:
         return Plan((), "invalid_goal_plan")
+    if invalid_public_query:
+        return Plan((), clarify=True, clarification_tool="connected_public_source")
+    if incomplete_connected == 2 and required_mcp and required_reads:
+        return Plan((), clarify=True, clarification_tool="connected_prerequisite")
     return Plan((), "model_unavailable")
 
 

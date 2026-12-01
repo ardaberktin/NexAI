@@ -6,14 +6,19 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 from conversation_fixtures import action_claims, unlock
+from nex.conversation.agent import NEXT_STEP_PROMPT
+from nex.conversation.public_dialogue import CHOOSE_REVISION, PUBLIC
 from nex.conversation.reply import WRITE, WRITE_MATCHED
 from nex.conversation.routing_prompt import OFFER_RECALL
 from nex.conversation.sync import make_turn
 from nex.conversation.verify_tool_reply import VERIFY_TOOL_REPLY
+from nex.conversation.web_planning import PLAN_WEB
+from nex.conversation.word_order import CRITERION
 from nex.conversation_history import time_key
 from nex.privacy import public
 from nex.privacy.chat_history import ChatFollowups
 from nex.privacy.chat_recall import RECENT_LIMIT, recall_chat
+from nex.privacy.continuation import BASIS
 from nex.privacy.requests import inbox
 from nex.privacy.state import AccessDenied
 from nex.store import Store
@@ -60,7 +65,14 @@ class ChatHistoryRecallTests(unittest.TestCase):
                 return '{"capabilities":["answer"],"language":"en"}'
             if instructions == VERIFY_TOOL_REPLY:
                 return action_claims()
-            if instructions.startswith((WRITE, WRITE_MATCHED)):
+            if instructions == PLAN_WEB:
+                return json.dumps({"tool_calls": [{"id": "web", "function": {
+                    "name": "search_public_web", "arguments": json.dumps({"query": tools[0]["query"]})}}]})
+            if instructions.startswith(NEXT_STEP_PROMPT):
+                return '{"action":"done"}'
+            if instructions == CHOOSE_REVISION:
+                return '{"mode":"follow_up"}'
+            if instructions.startswith((WRITE, WRITE_MATCHED, PUBLIC)):
                 return compose(data)
             self.assertTrue(tools, instructions)
             observed.append(data)
@@ -191,6 +203,42 @@ class ChatHistoryRecallTests(unittest.TestCase):
         reply = self.ask("What about the cover we chose for the photo book?", force=True)
         self.assertEqual(reply["engine"], "private_request")
         self.assertEqual(inbox(self.store.privacy, self.store)["items"][0]["answer"], "Use the island photos.")
+
+    def test_immediate_private_revision_is_delivered_only_inside_the_same_signed_in_session(self):
+        question = "Which material suited the order?"
+        answer = "The private material was KESTREL-52."
+        observed = []
+
+        def generate(messages, *_args, **_kwargs):
+            prompt = messages[0]["content"]
+            data = json.loads(messages[1]["content"])
+            if prompt.startswith("Select capabilities"):
+                return '{"capabilities":["answer"],"language":"en"}'
+            if prompt == BASIS:
+                self.assertEqual(data, {"prior_owner_question": question, "latest_owner_message": "Summarize that choice."})
+                return '{"basis":"previous_exchange"}'
+            if prompt == CRITERION:
+                return '{"operation":"none"}'
+            if prompt == VERIFY_TOOL_REPLY:
+                return action_claims()
+            observed.append(data)
+            if data.get("previous_answer") == answer:
+                return "We chose KESTREL-52."
+            return answer if data["question"] == question else "An independent answer."
+
+        self.assistant.generate_conversation.side_effect = generate
+        self.assertEqual(self.ask(question, force=True)["engine"], "private_request")
+        request = str(uuid4())
+        self.assertEqual(self.ask("Summarize that choice.", identifier=request)["engine"], "private_request")
+        calls = len(observed)
+        self.assertEqual(self.ask("Summarize that choice.", identifier=request)["engine"], "private_request")
+        self.assertEqual(len(observed), calls)
+        self.assertEqual(inbox(self.store.privacy, self.store)["items"][0]["answer"], "We chose KESTREL-52.")
+        self.assertEqual(self.ask("Summarize that choice.", standard=True)["text"], "An independent answer.")
+        self.assertEqual(observed[-1]["history"], [])
+        self.assertNotIn("KESTREL", json.dumps(observed[-1]))
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM memory WHERE body LIKE '%KESTREL%'").fetchone()[0], 0)
 
     def test_public_replan_discards_recall_based_on_private_followup_history(self):
         self.add_exchange("How should we lay out the kiosk?", "Put the Kestrel banner beside the entrance.")

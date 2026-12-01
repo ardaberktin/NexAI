@@ -38,3 +38,29 @@ Use **Reset My Data** in **Settings → Nex Account** to erase your workspace da
 Run `./fetch-wake-model.sh` before building if you want local **Hey Nex** detection on Mac and iPhone. The script downloads the pinned upstream keyword-spotting model and verifies its checksum before copying the necessary files. The normal build works without the weights. Manual voice actions are available when the server is configured. See the [wake model provenance](NexVoiceCapture/Sources/NexVoiceCapture/Models/SOURCE.md) for upstream details.
 
 Keep Apple signing profiles, server credentials, and downloaded model weights in local storage. The source release contains the buildable project and its setup materials.
+
+## Offline recording transcription
+
+When device transcription is enabled and the archive has no configured transcription model, Mac and iPhone can transcribe recordings with multilingual Whisper Base through the existing Sherpa-ONNX frameworks. Run `python3 stage-whisper.py` from the Apple source directory before building to bundle the verified model. For an existing Mac build, use `python3 stage-whisper.py --destination "$HOME/Library/Application Support/Nex/Models/Whisper"`. Use `--source DIRECTORY` to install from previously downloaded files without network access. The three assets total about 153 MiB. [Pinned ONNX files](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/tree/bb53ee204431c90d314c1cc08d28d23e5b7927cc) · [Whisper weights and license](https://github.com/openai/whisper#license)
+
+Whisper runs on the device CPU with automatic language detection or an English or Turkish hint. Excalibur uses its configured transcriber when present and retains uploaded audio if device transcription is unavailable. Read-aloud uses the reply’s stored language. The bundled LanguageDetector identifies English and Turkish in older messages that lack language metadata when the speech language is Automatic. Mac and iPhone can use a configured archive voice or the Kokoro and EMA voices from the paired Excalibur Live service. The Watch requests audio for its saved reply through the paired iPhone. [LanguageDetector](https://github.com/Al00X/LanguageDetector/tree/043b819f803038f73e5542250f514a7a0d1a3dc9)
+
+Apple model recovery is off by default on each device, including after an upgrade. In Nex’s speech settings on Mac or iPhone, turn on **Allow Apple on-device AI recovery** to permit the system voice for recorded replies and Apple’s offline recognizer for transcription when Nex’s engines are unavailable. Full Chat read-aloud uses the paired archive or Live voice. Apple speech recognition also requires an explicit English or Turkish selection. On Mac, the switch also permits Vision to recover missing screen text. On the Watch, **Settings → Allow Apple voice recovery** controls that Watch’s system voice. A saved text reply can be replayed when its paired voice becomes available.
+
+## Standalone Mac screen model
+
+For local screen summaries, place a compatible Apple Silicon `llama-server` and its sibling libraries in `~/Library/Application Support/Nex/Models/Gemma4/`. Place the two Gemma 4 12B files from the pinned revision in the same folder and verify them before use. Nex starts the model on a private Unix socket in its existing offline sandbox. An existing LM Studio installation with the same assets also works. [llama.cpp](https://github.com/ggml-org/llama.cpp) · [Pinned GGUF and projector](https://huggingface.co/lmstudio-community/gemma-4-12B-it-GGUF/tree/40b870babe39398ce917bbf4b4ff9b5a1f12710e) · [Upstream model license](https://huggingface.co/google/gemma-4-12B-it)
+
+| File | SHA-256 |
+| --- | --- |
+| `gemma-4-12B-it-Q4_K_M.gguf` | `95d83ba36642b1f385fb906b5962a71763361be3bac930a709945f72d97473f8` |
+| `mmproj-gemma-4-12B-it-BF16.gguf` | `7fd884a5f7d9ee60f6b88e5b51287151e547454b2b60a4a6270bb5434310ad0e` |
+
+## English and Turkish screen text
+
+To use Tesseract for screen text, install Tesseract 5 on the Mac with Homebrew, or place its executable and required libraries in `~/Library/Application Support/Nex/Models/Tesseract/`. Copy the two files below into its `tessdata/` subdirectory and check their SHA-256 digests. Nex uses local pipes for the screenshot and recognized text. If OCR is unavailable, Nex can still track visual changes and pass the shared frame to the local vision model. [Pinned language data](https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd) · [Tesseract](https://github.com/tesseract-ocr/tesseract)
+
+| File | SHA-256 |
+| --- | --- |
+| `eng.traineddata` | `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2` |
+| `tur.traineddata` | `7393381111e1152420fc4092cb44eef4237580d21b92bf30d7d221aad192c6b7` |

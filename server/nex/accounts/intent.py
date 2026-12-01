@@ -67,9 +67,13 @@ def search_topic(text):
 
 
 def mail_variants(tool, request):
-    query = tool.get("query", "")
-    exact = tool.get("exact", False) and query and f'"{query}"'.casefold() in request.casefold()
-    if exact:
+    query = tool.get("query", "").strip()
+    pairs = (('"', '"'), ("“", "”"))
+    quoted = len(query) > 2 and (query[0], query[-1]) in pairs
+    phrase = query[1:-1] if quoted else query
+    if phrase and (tool.get("exact") or quoted) and any(
+        (left + phrase + right).casefold() in request.casefold() for left, right in pairs
+    ):
         return ()
     return tuple(dict.fromkeys(value for item in (query, *tool.get("terms", ())) if (value := search_topic(item))))
 

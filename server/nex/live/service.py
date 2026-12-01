@@ -28,7 +28,7 @@ from .speech import Speech
 from .standby import install_standby
 from .verify import Verifier
 from .voice_enrollment import install_voice_enrollment
-from .watch_reply_voice import install_watch_reply_voice
+from .watch_reply_voice import install_reply_voice
 from .workspaces import LiveWorkspaces
 
 PORT = 8767
@@ -83,7 +83,7 @@ app.add_middleware(LiveAccess, workspaces=lambda: app.state.workspaces, loopback
 install_model_api(app, authenticate)
 install_standby(app, authenticate)
 install_voice_enrollment(app, lambda request: request.scope.get("nex.client"))
-install_watch_reply_voice(app, authenticate)
+install_reply_voice(app, authenticate)
 
 
 @app.get("/v2/privacy/version")

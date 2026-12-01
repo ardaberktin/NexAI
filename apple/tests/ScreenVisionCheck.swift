@@ -5,12 +5,16 @@ import Foundation
 enum ScreenVisionCheck {
     @MainActor
     static func main() async throws {
-        let model = ScreenVision()
+        let relay = CommandLine.arguments.dropFirst().first.map {
+            MacGemmaRelay(home: URL(fileURLWithPath: $0, isDirectory: true))
+        } ?? .local
+        let model = ScreenVision(relay: relay)
         defer { model.stop() }
         try await model.warm()
         let earlierFrame = fixture(build: "5482", circle: .systemOrange)
         let currentFrame = fixture(build: "6193", circle: .systemPurple)
-        guard let earlier = await ScreenReader.read(earlierFrame), let current = await ScreenReader.read(currentFrame) else {
+        guard let earlier = await ScreenReader.read(earlierFrame, modelHome: relay.home),
+              let current = await ScreenReader.read(currentFrame, modelHome: relay.home) else {
             preconditionFailure("Generated frames could not be read.")
         }
         precondition(earlier.text.contains("5482") && current.text.contains("6193"), "Screen OCR missed the build numbers.")

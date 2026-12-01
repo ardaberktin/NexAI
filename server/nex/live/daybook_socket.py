@@ -21,7 +21,7 @@ async def daybook_socket(path, dialogue):
                     writer.write(json.dumps({"embeddings": vectors}).encode() + b"\n")
                     await writer.drain()
                     return
-                messages = ModelMessages(body["messages"], body.get("response_format"))
+                messages = ModelMessages(body["messages"], body.get("response_format"), tools=body.get("tools"))
                 if body.get("decision") is True:
                     async with asyncio.timeout(4.5):
                         await dialogue.idle.wait()

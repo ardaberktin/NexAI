@@ -16,7 +16,7 @@ class WatchReplyVoiceTests(unittest.IsolatedAsyncioTestCase):
         import httpx
         from fastapi import FastAPI
 
-        from nex.live.watch_reply_voice import install_watch_reply_voice
+        from nex.live.watch_reply_voice import install_reply_voice
 
         app = FastAPI()
         self.reply = {"text": "A short answer.", "public_voice": True, "language": "en"}
@@ -26,7 +26,7 @@ class WatchReplyVoiceTests(unittest.IsolatedAsyncioTestCase):
         app.state.dialogue = SimpleNamespace(memory=self.memory)
         self.speech = app.state.speech = Mock()
         self.speech.speak.return_value = [b"\x00\x10" * 12000]
-        install_watch_reply_voice(app, lambda r: r.headers.get("x-test-device"))
+        install_reply_voice(app, lambda r: r.headers.get("x-test-device"))
         self.path = "/v2/watch/recordings/" + str(uuid4()) + "/voice"
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test",
                                         headers={"x-test-device": "iphone"})
@@ -53,6 +53,27 @@ class WatchReplyVoiceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await self.client.get(self.path)).status_code, 404)
         self.speech.speak.assert_not_called()
 
+    async def test_read_aloud_uses_local_voices_without_reading_any_recording(self):
+        for device, language in (("mac", "tr"), ("iphone", "en")):
+            response = await self.client.post("/v2/speech", json={"text": "Nex.", "language": language},
+                                              headers={"x-test-device": device})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["content-type"], "audio/mpeg")
+            self.assertEqual(response.headers["cache-control"], "no-store")
+            self.speech.speak.assert_called_with("Nex.", language)
+        self.memory.recording.assert_not_called()
+
+    async def test_read_aloud_checks_the_device_and_bounds_the_payload_before_rendering(self):
+        valid = {"text": "Nex.", "language": "en"}
+        for device, status in (("", 401), ("watch", 403)):
+            response = await self.client.post("/v2/speech", json=valid, headers={"x-test-device": device})
+            self.assertEqual(response.status_code, status)
+        for payload in (valid | {"text": " "}, valid | {"text": "x" * 1801}, valid | {"language": "auto"}):
+            self.assertEqual((await self.client.post("/v2/speech", json=payload)).status_code, 422)
+        response = await self.client.post("/v2/speech", content=b"x" * 24_001)
+        self.assertEqual(response.status_code, 413)
+        self.speech.speak.assert_not_called()
+
     async def test_private_recording_can_play_only_the_approval_notice(self):
         self.reply.update(engine="private_request", text="Previously stored reply text")
         self.assertEqual((await self.client.get(self.path)).status_code, 404)
@@ -74,6 +95,8 @@ class WatchReplyVoiceTests(unittest.IsolatedAsyncioTestCase):
         try:
             self.assertTrue(await asyncio.to_thread(entered.wait, 2))
             self.assertEqual((await self.client.get(self.path)).status_code, 429)
+            response = await self.client.post("/v2/speech", json={"text": "Nex.", "language": "en"})
+            self.assertEqual(response.status_code, 429)
         finally:
             release.set()
         self.assertEqual((await first).status_code, 200)

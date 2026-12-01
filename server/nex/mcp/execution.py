@@ -1,7 +1,7 @@
 """Recheck MCP tool metadata and workspace permissions at dispatch."""
 
 from ..accounts import write_tools
-from . import MCPError, client
+from . import MCPError, client, processing
 from .client import MODERN
 from .connections import discovered_tool, listed, redact
 from .tool import validate_arguments, validate_call
@@ -17,10 +17,11 @@ def current_tool(db, alias, *, scheduled=False):
 
 def call_profile(store, alias, *, scheduled=False):
     if entry := write_tools.ACTIONS.get(alias):
-        return write_tools.profile(store.root, entry, scheduled=scheduled)
+        return (*write_tools.profile(store.root, entry, scheduled=scheduled), None)
     with store.connect() as db:
         connection, tool = current_tool(db, alias, scheduled=scheduled)
-        return connection.name, tool, connection.permission(tool).access
+        review = processing.needed(db, store.root, connection, tool)
+        return connection.name, tool, connection.permission(tool).access, review
 
 
 def review_arguments(call):
@@ -45,8 +46,8 @@ def live_tool(client, advertised, secrets):
     tool = discovered_tool(current, secrets)
     if tool.read_only != advertised.read_only:
         raise MCPError("The MCP server changed this tool’s read/write capabilities. Refresh its tools in Settings.")
-    if not tool.read_only and tool != advertised:
-        raise MCPError("The MCP server changed this write tool. Refresh its tools in Settings.")
+    if tool != advertised:
+        raise MCPError("The MCP server changed this tool's definition. Refresh its tools in Settings.")
     return tool
 
 
@@ -57,6 +58,7 @@ def execute(store, call, *, scheduled=False, approval=None, write_run=None):
         return write_tools.execute(store.root, entry, call, scheduled=scheduled, approval=approval, write_run=write_run)
     with store.connect() as db:
         connection, advertised = current_tool(db, alias, scheduled=scheduled)
+        review = processing.needed(db, store.root, connection, advertised)
     if not advertised.read_only:
         if approval is None or not approval.matches(advertised, connection.permission(advertised)):
             raise MCPError("This MCP tool requires authorization for the requested operation.")
@@ -64,6 +66,8 @@ def execute(store, call, *, scheduled=False, approval=None, write_run=None):
             raise MCPError("A saved run is required for this MCP tool.")
         if write_run is not None and (saved := write_run.receipt(alias)) is not None:
             return saved
+    if review:
+        raise MCPError("Nex needs a local processing check before it can use this external tool.")
     with client.connect(store.root, connection.url, connection.headers, connection.transport) as session:
         tool = live_tool(session, advertised, connection.redactions())
         validate_arguments(tool, arguments)
@@ -71,15 +75,17 @@ def execute(store, call, *, scheduled=False, approval=None, write_run=None):
 
         def authorized(db):
             saved_connection, saved_tool = current_tool(db, alias, scheduled=scheduled)
-            if saved_tool != advertised:
+            if saved_tool != advertised or saved_connection.url != connection.url:
                 raise MCPError("The MCP tool changed before it could run.")
+            if processing.needed(db, store.root, saved_connection, saved_tool):
+                raise MCPError("This MCP tool's processing permission changed before it could run.")
             if approval is not None and not approval.matches(saved_tool, saved_connection.permission(saved_tool)):
                 raise MCPError("The MCP tool’s permissions changed before it could run.")
 
         def invoke():
             result = session.call("tools/call", {"name": tool.name, "arguments": arguments}, argument_headers=headers)
             data = outcome(connection, tool, result)
-            return data | {"operation": approval.operation} if approval is not None else data
+            return data | {"operation": approval.operation if approval is not None else "read"}
 
         if not tool.read_only and write_run is not None:
             return write_run.dispatch(call, connection.name, tool.name, approval.operation, authorized, invoke)

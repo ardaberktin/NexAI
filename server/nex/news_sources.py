@@ -4,10 +4,11 @@ import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
-from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
+from io import BytesIO
 from urllib.parse import parse_qs, urlencode, urlsplit
-from xml.etree import ElementTree
+
+import feedparser
 
 from .web_transport import WebReadError, fetch, public_url
 
@@ -37,7 +38,6 @@ NEWS_SEARCH = "https://www.bing.com/news/search"
 DEFAULT_TOPICS = ("Canada", "World", "Technology", "Science")
 RELATIVE_DAYS = {"today": 0, "yesterday": 1}
 PHOTO_HOSTS = {"i.cbc.ca", "ichef.bbci.co.uk", "media.guim.co.uk", "i.guim.co.uk"}
-MEDIA = "{http://search.yahoo.com/mrss/}"
 
 
 class TextOnly(HTMLParser):
@@ -79,13 +79,12 @@ def https(value):
 
 def photo(item):
     choices = []
-    for element in item.iter():
-        if element.tag not in {MEDIA + "content", MEDIA + "thumbnail", "enclosure"}:
-            continue
+    enclosures = [link for link in item.get("links", ()) if link.get("rel") == "enclosure"]
+    for element in (*item.get("media_thumbnail", ()), *item.get("media_content", ()), *enclosures):
         kind = element.get("type", "")
         if kind and not kind.startswith("image/"):
             continue
-        raw = element.get("url", "")
+        raw = element.get("url") or element.get("href", "")
         url = https(raw)
         if url and urlsplit(url).hostname in PHOTO_HOSTS:
             # Approved publisher CDNs may sign the image's query parameters.
@@ -104,31 +103,36 @@ def indexed_story(item, link):
         url = https(link)
     except ValueError:
         return None, ""
-    provider = next((child.text for child in item if child.tag.rsplit("}", 1)[-1].lower() == "source"), "")
+    detail = item.get("source")
+    provider = item.get("news_source") or (detail.get("title") if isinstance(detail, dict) else "")
     return url, plain(provider or "", 80) or (urlsplit(url).hostname if url else "")
 
 
-def parse_stories(body, topic, source, anchor):
-    if re.search(r"<!\s*(?:DOCTYPE|ENTITY)", body, re.IGNORECASE):
+def parse_stories(body, topic, source, anchor, *, charset=None):
+    if isinstance(body, str):
+        body, charset = body.encode("utf-8"), "utf-8"
+    if re.search(br"<!\s*(?:DOCTYPE|ENTITY)", body.replace(b"\x00", b""), re.IGNORECASE):
         return []
-    try:
-        root = ElementTree.fromstring(body)
-    except ElementTree.ParseError:
-        return []
+    # A stream is always treated as data. A string can be interpreted as a filename or URL.
+    content_type = f"application/xml; charset={charset}" if charset else "application/xml"
+    feed = feedparser.parse(BytesIO(body), resolve_relative_uris=False, response_headers={"content-type": content_type})
     rows = []
-    for item in root.findall("./channel/item")[:28]:
+    for item in feed.entries[:28]:
+        stamp = item.get("published_parsed") or item.get("updated_parsed")
+        if not stamp:
+            continue
         try:
-            published = parsedate_to_datetime(item.findtext("pubDate", "")).astimezone(UTC)
+            published = datetime(*stamp[:6], tzinfo=UTC)
         except (TypeError, ValueError, OverflowError):
             continue
         if not anchor - timedelta(days=7) <= published <= anchor + timedelta(minutes=15):
             continue
-        link = item.findtext("link", "").strip()
+        link = item.get("link", "").strip()
         url, publisher = (https(link), source) if source else indexed_story(item, link)
-        title = plain(item.findtext("title", ""), 220)
+        title = plain(item.get("title", ""), 220)
         if title and url:
             rows.append({"id": hashlib.sha256(url.encode()).hexdigest()[:24], "title": title,
-                         "summary": plain(item.findtext("description", ""), 300, first_paragraph=True),
+                         "summary": plain(item.get("summary", ""), 300, first_paragraph=True),
                          "url": url, "image": photo(item), "topic": topic, "source": publisher,
                          "published": published.isoformat(timespec="milliseconds")})
     return rows
@@ -144,7 +148,7 @@ def collect(topics, anchor):
         for source, url in providers:
             try:
                 document = fetch(url, feed=True, timeout=8)
-                if rows := parse_stories(document.content, topic, source, anchor):
+                if rows := parse_stories(document.content, topic, source, anchor, charset=document.charset):
                     return rows
             except WebReadError:
                 continue
@@ -162,10 +166,10 @@ def collect(topics, anchor):
 def search_topic(topic, anchor):
     url = NEWS_SEARCH + "?" + urlencode({"q": topic, "format": "rss", "mkt": "en-CA"})
     try:
-        document = fetch(url, search=True, timeout=8)
+        document = fetch(url, search=True, feed=True, timeout=8)
     except WebReadError:
         return []
-    return parse_stories(document.content, topic, None, anchor)
+    return parse_stories(document.content, topic, None, anchor, charset=document.charset)
 
 
 def validate_news_date(value):

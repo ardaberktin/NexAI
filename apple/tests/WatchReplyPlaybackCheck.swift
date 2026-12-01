@@ -14,6 +14,7 @@ enum WatchReplyPlaybackCheck {
         try AVAudioFile(forWriting: file, settings: format.settings).write(from: buffer)
         let fixture = try Data(contentsOf: file)
         try checkPackets()
+        await checkRecoveryPreference()
         try await checkSelection(fixture)
         try await checkLateAudio(fixture)
         print("Nex voice preference, Apple fallback, replay, interruption, and duplicate delivery checks passed.")
@@ -36,10 +37,30 @@ enum WatchReplyPlaybackCheck {
     }
 
     @MainActor
+    private static func checkRecoveryPreference() async {
+        let suite = "nex-watch-recovery-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let speech = SpeechCounter()
+        let playback = WatchSpokenReply(speech: speech, allowAppleRecovery: { AppleModelRecovery.isEnabled(in: defaults) })
+        playback.speak("Saved answer", language: "en", sharingMicrophone: false) { Data() }
+        await settled(playback)
+        precondition(speech.lines.isEmpty && playback.voiceUnavailable && !playback.audible)
+        defaults.set(true, forKey: AppleModelRecovery.preferenceKey)
+        playback.speak("Replay", language: "en", sharingMicrophone: false) { Data() }
+        await settled(playback)
+        precondition(speech.lines.count == 1 && playback.audible && !playback.voiceUnavailable)
+        defaults.set(false, forKey: AppleModelRecovery.preferenceKey)
+        playback.speak("Replay again", language: "en", sharingMicrophone: false) { Data() }
+        await settled(playback)
+        precondition(speech.lines.count == 1 && !playback.audible && playback.voiceUnavailable)
+    }
+
+    @MainActor
     private static func checkSelection(_ fixture: Data) async throws {
         let speech = SpeechCounter()
         var players: [ModelPlayer] = []
-        let playback = WatchSpokenReply(speech: speech) { data in
+        let playback = WatchSpokenReply(speech: speech, allowAppleRecovery: { true }) { data in
             guard data == fixture else { throw URLError(.cannotDecodeContentData) }
             let player = try ModelPlayer(data: data)
             players.append(player)
@@ -76,7 +97,7 @@ enum WatchReplyPlaybackCheck {
     private static func checkLateAudio(_ fixture: Data) async throws {
         let speech = SpeechCounter()
         var starts = 0
-        let playback = WatchSpokenReply(speech: speech, wait: .milliseconds(50)) { data in
+        let playback = WatchSpokenReply(speech: speech, wait: .milliseconds(50), allowAppleRecovery: { true }) { data in
             starts += 1
             return try ModelPlayer(data: data)
         }

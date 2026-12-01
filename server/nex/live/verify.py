@@ -12,6 +12,7 @@ from ..conversation_intent import CLIPPED_GREETING, words
 from ..lookup_topics import current_topic
 from ..transcription import has_spoken_text, read_whisper_transcript
 from . import INPUT_RATE
+from .name_verification import confusable_names, corroborates_name
 
 INCOMPLETE = re.compile(r"^(?:i|we|the|a|an|ben|biz|bir|what|who|when|where|why|how|how are|ne|nasil)$|"
                         r"\b(?:and|or|with|about|the|how|where|why|which|ve|veya|ile|nasil|hangi)$")
@@ -30,9 +31,13 @@ def unclear(text):
 
 async def verify_public_name(verifier, audio, language, text):
     # Acronyms and numbered titles often sound plausible in the first pass even when one letter is wrong.
-    if current_topic(text) and re.search(r"\b[A-Z]{2,}\b", text):
+    acronym = current_topic(text) and re.search(r"\b[A-Z]{2,}\b", text)
+    candidates = confusable_names(text)
+    if acronym or candidates:
         alternative = await verifier.recover(audio, language)
-        if current_topic(alternative) and SequenceMatcher(None, words(text), words(alternative)).ratio() >= 0.65:
+        if corroborates_name(text, alternative, candidates):
+            return alternative
+        if acronym and current_topic(alternative) and SequenceMatcher(None, words(text), words(alternative)).ratio() >= 0.65:
             return alternative
     return text
 

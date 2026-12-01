@@ -40,12 +40,23 @@ class ClockAlerts:
     def __init__(self, store):
         self.store = store
 
+    @staticmethod
+    def _by_request(db, request_id):
+        row = db.execute("SELECT * FROM clock_alerts WHERE request_id=?", (request_id,)).fetchone()
+        return card(row) if row else None
+
+    def by_request(self, request_id):
+        with self.store.connect() as db:
+            db.execute("BEGIN")
+            require(db, "goals")
+            return self._by_request(db, request_id)
+
     def create(self, request_id, kind, label, zone, deadline, *, anchor=None):
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             require(db, "goals")
-            if row := db.execute("SELECT * FROM clock_alerts WHERE request_id=?", (request_id,)).fetchone():
-                return card(row)
+            if existing := self._by_request(db, request_id):
+                return existing
             anchor = anchor or datetime.now(UTC)
             due = deadline(anchor)
             if due <= anchor:

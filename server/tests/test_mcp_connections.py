@@ -12,8 +12,8 @@ from nex.assistant import Assistant
 from nex.goal_runner import run_prompt
 from nex.hosted.auth import insert_user, issue_device
 from nex.live.public_reply import public_reply
-from nex.mcp import MCPError
-from nex.mcp.connections import catalog
+from nex.mcp import MCPError, processing
+from nex.mcp.connections import catalog, lookup
 from nex.mcp.execution import execute
 from nex.mcp.planning import shortlist_goal
 from nex.mcp.tool import Tool
@@ -22,6 +22,8 @@ from test_hosted_accounts import HostedAccountFixture, public_key
 
 ROOT = "/v2/workspace/mcp"
 NOW = datetime(2026, 11, 25, 17, tzinfo=UTC)
+IMMEDIATE_SCOPE = {"time_expression": None, "applies_to": "no_scheduled_invocation", "lookup_words": None,
+                   "lookup_source": "none"}
 SECRET = "fixture-mcp-token"
 READ = {"name": "inventory", "description": "Read available stock for a warehouse",
         "inputSchema": {"type": "object", "properties": {"warehouse": {"type": "string"}}, "required": ["warehouse"]},
@@ -46,11 +48,17 @@ class MCPFixture(HostedAccountFixture):
         return self.request(method, ROOT + suffix, (device or self.device)["token"],
                             body=body, workspace=None if locked else session or self.session, status=status)
 
-    def add(self):
+    def add(self, *, reviewed=True):
         data = {"id": str(uuid4()), "name": "Warehouse", "url": "https://inventory.example/mcp",
                 "headers": {"Authorization": "Bearer " + SECRET}}
         result = self.settings("POST", body=data)
         self.assertEqual(self.settings("POST", body=data), result)
+        if reviewed:
+            with self.store.connect() as db:
+                connection = lookup(db, result["id"])
+                reviews = [processing.needed(db, self.store.root, connection, tool) for tool in connection.tools]
+            for review in reviews:
+                review.record(self.store, '{"processing":"provider_operation"}')
         return result
 
     def permission(self, item, tool, *, status=200, locked=False, **changes):
@@ -84,13 +92,18 @@ class MCPConnectionsTests(MCPFixture):
         self.assertEqual(self.settings(), {"items": []})
 
     def test_chat_and_recorded_voice_receive_tool_schemas_and_respect_approval(self):
-        self.add()
+        self.add(reviewed=False)
         alias = next(name for name, (_, tool) in catalog(self.store).items() if tool.name == READ["name"])
         call = {"name": alias, "arguments": {"warehouse": "West"}}
         questions, composed = [], []
 
         def generate(messages, *_args, **_kwargs):
             data = json.loads(messages[1]["content"])
+            if "external_tool_definition" in data:
+                self.assertEqual(data["external_tool_definition"]["name"], "inventory")
+                return '{"processing":"provider_operation"}'
+            if "draft_to_classify" in data:
+                return "YES" if data["draft_to_classify"] == "I ordered 23 monitors." else "NO"
             if candidates := data.get("mcp_candidates"):
                 questions.append(data["latest_message"])
                 choice = next(tool for tool in candidates if tool["tool"] == "inventory")
@@ -106,9 +119,11 @@ class MCPConnectionsTests(MCPFixture):
             if "tools" in data:
                 composed.append(data["tools"])
                 if alias in data["tools"]:
+                    self.assertEqual(data["tools"][alias]["operation"], "read")
+                    self.assertEqual(data["confirmed_external_changes"], [])
                     self.assertEqual(data["tools"][alias]["structured_content"]["count"], 23)
                     self.assertNotIn(SECRET, messages[1]["content"])
-                    return "West has 23 monitors."
+                    return "West has 23 monitors." if "verification" in data else "I ordered 23 monitors."
             return "Inventory counts are measured per warehouse."
 
         self.host.owner.assistant = Assistant(self.store, None, None)
@@ -148,7 +163,7 @@ class MCPConnectionsTests(MCPFixture):
         self.assertTrue(composed)
 
     def test_scheduled_read_only_tools_require_opt_in_and_are_checked_again(self):
-        item = self.add()
+        item = self.add(reviewed=False)
         self.assertEqual(catalog(self.store, scheduled=True), {})
         self.settings("PUT", "/" + item["id"], body={"allow_goals": True})
         allowed = catalog(self.store, scheduled=True)
@@ -158,6 +173,8 @@ class MCPConnectionsTests(MCPFixture):
 
         def generate(messages, _tokens):
             data = json.loads(messages[1]["content"])
+            if "external_tool_definition" in data:
+                return '{"processing":"provider_operation"}'
             if "evidence" in data:
                 self.assertIn("23 monitors", data["evidence"][alias])
                 return "West has 23 monitors."

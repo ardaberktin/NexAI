@@ -17,18 +17,21 @@ def removal_schema(goals):
     checklist = {"type": "object", "required": list(goals), "additionalProperties": False,
                  "properties": {label: {"type": "boolean"} for label in goals}}
     return {"anyOf": [
-        {"type": "object", "required": ["action", "reason"], "additionalProperties": False,
-         "properties": {"action": {"const": "keep_settings"}, "reason": {"type": "string"}}},
         {"type": "object", "required": ["action", "subject", "goals"], "additionalProperties": False,
          "properties": {"action": {"const": "disable_future_pdfs"}, "subject": {"type": "string"}, "goals": checklist}},
+        {"type": "object", "required": ["action", "reason"], "additionalProperties": False,
+         "properties": {"action": {"const": "keep_settings"}, "reason": {"type": "string"}}},
     ]}
 
 
-def removal_matches(decision, page):
+def removal_matches(decision, page, request):
     """Accept only an explicit decision for every number/title pair on this page."""
     if (decision.keys() == {"action", "reason"} and decision["action"] == "keep_settings"
             and isinstance(decision["reason"], str) and decision["reason"].strip()):
-        return outcome("no_change_requested")
+        if decision["reason"].strip().casefold() not in request.casefold():
+            raise ValueError("Quote the user's actual words that request keeping these attachments or another action.")
+        return outcome("no_change_requested", current_pdf_settings=[
+            {"title": row["title"], "pdf_enabled": bool(row.get("pdf_instruction"))} for row in page])
     if (decision.keys() != {"action", "subject", "goals"} or decision["action"] != "disable_future_pdfs"
             or not isinstance(decision["subject"], str)):
         raise ValueError("Supply keep_settings with a reason or disable_future_pdfs with subject and goals.")
@@ -47,12 +50,14 @@ async def decide_page(page, context, generate):
     if exchange:
         data = {"request": exchange[0]["content"], "goals": goals}
     else:
-        data = {"goals": goals, "latest_message": context["question"]}
+        data = {"goals": goals}
         if history := context.get("history"):
             data["history"] = history
     data["current_settings"] = {numbered_title(row): {"pdf_enabled": bool(row.get("pdf_instruction")),
                                                        "last_discussed": bool(row.get("last_discussed_goal"))}
                                 for row in page}
+    if not exchange:
+        data["latest_message"] = context["question"]
     schema = removal_schema(goals)
     tokens = 180 + sum(len(label.encode()) for label in goals)
     for _ in range(2):
@@ -64,7 +69,7 @@ async def decide_page(page, context, generate):
         if not raw:
             break
         try:
-            return removal_matches(json_object(raw), page)
+            return removal_matches(json_object(raw), page, context["question"])
         except ValueError as error:
             instructions += f"\nCorrect the output format: {error}"
     return outcome("model_unavailable")
@@ -85,6 +90,6 @@ async def remove_pdf(store, goals, candidates, context, generate):
         return clarify_target(matches, goals)
     goal = goals[matches[0]["target"] - 1]
     saved = await asyncio.to_thread(Goals(store).set_pdf_format, goal["id"], goal["revision"], None)
-    receipt = {"action": "pdf_removed", "title": saved["title"], "changed": bool(goal.get("pdf_instruction")),
+    receipt = {"action": "pdf_removed", "title": saved["title"], "changed": saved["revision"] != goal["revision"],
                "schedule_text": None}
     return Evidence(receipt, engine="goal_pdf_removed", goal_id=saved["id"])

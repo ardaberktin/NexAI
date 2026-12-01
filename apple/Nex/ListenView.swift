@@ -73,7 +73,7 @@ struct CaptureWorkspaceControls: View {
                 Text("Recordings are saved. Transcription needs an offline speech model.")
                     .font(.subheadline).foregroundStyle(.secondary)
             } else if model.localSpeechUnavailable {
-                Text("An on-device recognizer was unavailable. Excalibur retains the audio for later transcription.")
+                Text("Transcription is unavailable. Excalibur has saved the audio. Install the local Whisper model to transcribe recordings.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         }

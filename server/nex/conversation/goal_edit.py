@@ -7,7 +7,9 @@ from ..goal_schedule import FREQUENCIES
 from ..goal_writing import json_object, model_messages, yes_no
 from ..store import excerpt
 from .calendar_scope import scope_prompt, weekday_selector, with_weekday
+from .edit_time import read_edit_time
 from .goal_context import clarification_exchange
+from .goal_delivery_scope import inline_delivery_only
 from .goal_edit_fields import edit_schema
 from .goal_lookup import describe
 from .goal_management_prompts import (
@@ -73,6 +75,14 @@ async def plan_edit(turn, goal, context, generate):
     schema = await edit_schema(data, generate)
     if schema is None:
         return None
+    fields = schema["properties"]
+    if "format_instruction" in fields and len(fields) > 1 and await inline_delivery_only(turn.text, generate):
+        return {"pdf_enabled": False}, None
+    expected_time = None
+    if "start" in schema["properties"]:
+        expected_time = await read_edit_time(data, generate)
+        if expected_time is None:
+            return None
     instructions = EDIT_GOAL
     for _ in range(2):
         changes = json_object(await generate(model_messages(instructions, data, schema=schema), 260) or "")
@@ -86,10 +96,13 @@ async def plan_edit(turn, goal, context, generate):
         if "frequency" in changes and (type(changes["frequency"]) is not int or changes["frequency"] not in FREQUENCIES):
             raise UnsupportedSchedule
         try:
-            if (isinstance(start := changes.get("start"), str) and len(start) > 10
-                    and (weekday := weekday_selector({"query": changes.get("timing")}))):
-                day = with_weekday({}, weekday, turn.zone, turn.started)["start_date"]
-                changes = changes | {"start": day + start[10:]}
+            if expected_time:
+                start = changes["start"]
+                if (isinstance(start, str) and len(start) > 10
+                        and (weekday := weekday_selector({"query": expected_time.quote}))):
+                    day = with_weekday({}, weekday, turn.zone, turn.started)["start_date"]
+                    changes["start"] = day + start[10:]
+                changes = expected_time.bind(changes)
             if changes.keys() == {"format_instruction"}:
                 result = await plan_output_edit(turn, data, generate)
                 if result != "other":

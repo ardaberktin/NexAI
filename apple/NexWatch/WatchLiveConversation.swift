@@ -164,7 +164,8 @@ final class WatchLiveConversation: ObservableObject {
     }
 
     private func finishedSpeaking() {
-        if playback.interruptedAudio { issue = "Playback stopped. Tap Hear again to replay the answer." }
+        if playback.voiceUnavailable { issue = "Nex voice is unavailable. Reconnect to your iPhone and tap Hear again." }
+        else if playback.interruptedAudio { issue = "Playback stopped. Tap Hear again to replay the answer." }
         lastActivity = .now
         listenAfter = lastActivity.advanced(by: .milliseconds(350))
         state = microphone == nil || !foregrounded ? .answered : .listening

@@ -36,6 +36,7 @@ class HostedWorkspaces:
         store = Store(root, self.credentials["min_free_bytes"], self.credentials["audio_quota_bytes"],
                       ssd_audio=ssd_audio)
         store.hosted_accounts = self.accounts
+        store.model_assets = self.settings.assets
         if account:
             store.speaker_socket = account.speaker_socket(self.runtime.parent / "nex-live")
         assistant = Assistant(store, engines, self.settings)

@@ -644,12 +644,7 @@ final class Controller: ObservableObject {
     }
 
     private func supplyTranscript(_ clip: Clip, url: URL, connection: NexAPI) async throws {
-        // Apple requires an explicit recognition locale. Automatic server detection uses Whisper.
         let locale = NexLanguage(rawValue: clip.language) ?? .auto
-        guard locale != .auto else {
-            localSpeechUnavailable = true
-            return
-        }
         if lastSpeechLanguage == locale && Date.now.timeIntervalSince(lastSpeechIssue) < 60 { return }
         let transcriber = OfflineRecognition()
         let text: String
@@ -815,9 +810,8 @@ final class Controller: ObservableObject {
         let text = String(answer.voiceText.prefix(1800))
         guard liveConversation == nil, !text.isEmpty else { return }
         let source = api
-        let serverVoice = status?.models.speech.contains(answer.language) == true
         var audio: Data?
-        if serverVoice, let source {
+        if let source {
             audio = try? await serverSpeech(text, language: answer.language, using: source)
         }
         guard api === source, liveConversation == nil, !playing, !capture.voice, !capture.listeningForQuestion else { return }
@@ -829,7 +823,7 @@ final class Controller: ObservableObject {
             } catch { message = error.localizedDescription }
         }
         if !speech.speak(text, language: answer.language, onEnd: { [weak self] in self?.endPlayback() }) {
-            message = "No offline voice for this language is available."
+            message = "Nex voice is unavailable. Check the local voice model for this language on Excalibur."
             endPlayback()
         }
     }
@@ -886,9 +880,14 @@ final class Controller: ObservableObject {
     }
 
     private func serverSpeech(_ text: String, language: String, using api: NexAPI) async throws -> Data {
-        try await api.bytes("/v1/speech", method: "POST", body: JSONEncoder().encode([
-            "text": text, "language": language
-        ]), timeout: 50)
+        let body = try JSONEncoder().encode(["text": text, "language": language])
+        if status?.models.speech.contains(language) != false {
+            do { return try await api.bytes("/v1/speech", method: "POST", body: body, timeout: 50) }
+            catch NexError.api(let code, _) where code == 404 || code == 503 { }
+        }
+        try Task.checkCancellation()
+        try await api.checkPrivacyVersion(live: true)
+        return try await api.bytes("/v1/speech", method: "POST", body: body, timeout: 50, port: 8767)
     }
 
     func stopPlayback() {

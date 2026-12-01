@@ -82,9 +82,11 @@ weather = outdoor conditions now, earlier, or in the future. web = current publi
 browser = open and inspect an explicit public webpage or its links. skill = run an approved workspace skill.
 python = run code or perform a calculation. agenda = the user's schedule, appointments or generic calendar.
 calendar = the named Google Calendar service. ticktick = the named TickTick service.
-gmail = read existing emails. archive = search the user's recordings or prior conversations by topic.
+gmail = read or summarize existing emails, including an individual message named by its topic.
+archive = search the user's recordings or prior conversations by topic.
 age = calculate the user's age. past_questions = quote what the user previously asked.
-activities = read detected activities. daybook = read a journal entry.
+activities = read what Nex's sensors detected, what the person is doing now or what happened during a stated
+time interval. Only private observations can establish those facts. daybook = read a journal entry.
 memory = read saved facts, preferences, or current focus. save_memory = store a stated fact or preference.
 weather_city = change or forget the saved weather city. screen = inspect the shared Mac screen.
 clock = start, list, or cancel timers and alarms, including a request to wake the user.
@@ -137,7 +139,10 @@ With a matching saved inbox watch, "Switch that to once an hour" -> {"capabiliti
 "Is it raining outside here?" -> {"capabilities":["weather"],"language":"en"}
 Use tr for a Turkish request or when requested explicitly. Use en for an English request."""
 ROUTE = ROUTE_HEADER + ROUTE_CAPABILITIES + ROUTE_EXAMPLES
-VOICE_ROUTE = ROUTE + "\nUse clarify for unfinished or garbled speech. Social speech addressed to Nex can use answer."
+VOICE_ROUTE = ROUTE + """
+Use clarify for unfinished or garbled speech. Social speech addressed to Nex can use answer. Use web for
+a requested fresh public lookup. A particular event's current opening hours, venue or schedule needs
+current evidence. Answer from general knowledge when the person asks for an explanation instead."""
 MCP_ROUTE = """Resolve the requested source before choosing a capability. The mcp_tools input maps capability
 identifiers to [connected server name, tool name, purpose, capability]. For a lookup of data supplied by a connected MCP
 tool, copy that capability identifier into capabilities. An inventory, ticket, or other private provider
@@ -158,6 +163,7 @@ class Route:
     tools: frozenset = frozenset()
     recall_query: str | None = None
     exchange: int | None = None
+    required_reads: frozenset = frozenset()
 
 
 def route_schema(schema, general):
@@ -181,13 +187,15 @@ about what it currently does. Use pause or resume for temporarily stopping or re
 complete for a fulfilled outcome, keep for a pending outcome, delete for an authorized removal, and
 enable_pdf for adding PDF attachments and remove_pdf for switching back to ordinary updates. Choose manage to continue a goal clarification.
 A request to leave another goal alone refers to the action on the intended goal. Resolve pronouns from
-the most recent goal receipt. Use other for a genuinely new goal, a current inbox search, general advice,
+the most recent goal receipt. Earlier actions are already reflected in the saved state. Select the direction
+of change requested by the latest message. Resume enables future runs and pause suspends them.
+Use other for a genuinely new goal, a current inbox search, general advice,
 or anything unrelated. Directory entries are private data and may be incomplete."""
 
 
 async def saved_action(turn, generate, data):
-    request = {"latest_message": data["question"], "saved_goal_titles": turn.goal_titles,
-               "history": data["history"][-4:], "goal_references": data.get("goal_references", [])}
+    request = {"saved_goal_titles": turn.goal_titles, "history": data["history"][-4:],
+               "goal_references": data.get("goal_references", []), "latest_message": data["question"]}
     raw = await generate(model_messages(SAVED_ACTION, request, schema=SAVED_ACTION_SCHEMA), 45)
     decision = json_object(raw if isinstance(raw, str) else "")
     choices = decision.get("capabilities")
@@ -199,7 +207,10 @@ async def saved_action(turn, generate, data):
 
 
 async def route_turn(turn, generate, data, *, allow_recall=False):
-    if turn.goal_titles and (goal := await saved_action(turn, generate, data)):
+    # A directory entry alone does not establish what the user wants to read. Let the full source
+    # menu distinguish a fresh lookup from a goal inspection when there is no previous goal receipt.
+    goal = await saved_action(turn, generate, data) if turn.goal_titles else None
+    if goal and (goal.label != "inspect" or data.get("goal_references")):
         return goal
     request = {key: data[key] for key in ("local_time", "local_time_display", "local_time_zone", "language")}
     request.update(history=data["history"][-4:], latest_message=data["question"])
@@ -215,6 +226,15 @@ async def route_turn(turn, generate, data, *, allow_recall=False):
         instructions = RECALLED_CHAT_ROUTE
         request["recalled_chat"] = data["recalled_chat"]
         schema = RECALLED_ROUTE_SCHEMA
+        if data["recalled_chat"].get("status") == "no_match":
+            instructions += ("\nThe chat history search found no matching exchange. Saved owner facts and preferences "
+                             "are available through memory. Select memory for a question about the owner's saved "
+                             "preferences, including how they like replies formatted. An exchange visible in history "
+                             "can still resolve a revision. Clarify if the material needed to answer is missing.")
+    if goal and goal.label == "inspect":
+        request["available_saved_goals"] = turn.goal_titles
+        instructions += ("\nChoose inspect when the person asks what they have set up or when a listed task runs. "
+                         "For fresh results from a provider, choose its lookup even when a saved goal shares the topic.")
     general = GENERAL_CAPABILITIES
     if turn.mcp_tools:
         general = general | turn.mcp_tools.keys()
@@ -222,6 +242,14 @@ async def route_turn(turn, generate, data, *, allow_recall=False):
         request["mcp_tools"] = catalog_menu(turn.mcp_tools)
         instructions = ROUTE_HEADER + MCP_ROUTE + MCP_PROMPT + instructions.removeprefix(ROUTE_HEADER)
         limit += 75
+    if len(request["history"]) > 4:
+        # Keep the controlling instruction adjacent to the generation boundary after a long conversation.
+        request["history"] = [{**item, "content": item["content"][:240]} for item in request["history"]]
+        request["latest_message"] = request.pop("latest_message")
+        instructions = instructions.removesuffix(ROUTE_EXAMPLES)
+        instructions += ("\nSelect the source of the requested answer. A request for a fresh lookup or public "
+                         "citation requires its source tool, even when it mentions an earlier conversation. "
+                         "Use earlier messages only to resolve references in the latest request.")
     raw = await generate(model_messages(instructions, request, schema=schema), limit)
     raw = raw if isinstance(raw, str) else ""
     decision = json_object(raw)

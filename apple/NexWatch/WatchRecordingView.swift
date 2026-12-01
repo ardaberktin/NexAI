@@ -112,6 +112,7 @@ private struct WatchRecordingSettings: View {
     @ObservedObject var capture: WatchCapture
     @ObservedObject var sync: WatchSync
     @ObservedObject var workspace: WatchWorkspace
+    @AppStorage(AppleModelRecovery.preferenceKey) private var appleRecovery = false
 
     var body: some View {
         List {
@@ -119,6 +120,11 @@ private struct WatchRecordingSettings: View {
                 ForEach(NexLanguage.allCases) { Text($0.title).tag($0) }
             }
             .disabled(capture.isRecording)
+            Section {
+                Toggle("Allow Apple voice recovery", isOn: $appleRecovery)
+            } footer: {
+                Text("Use the system voice if this Watch cannot play Nex voice from your iPhone.")
+            }
             LabeledContent("iPhone relay", value: sync.enabled ? "On" : "Off")
             Button("Sync recordings", systemImage: "arrow.clockwise") { sync.retryNow() }
                 .disabled(!sync.enabled)

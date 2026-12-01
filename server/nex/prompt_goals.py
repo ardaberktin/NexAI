@@ -1,5 +1,6 @@
 """Persist prompt goals and commit a run only if its definition is current."""
 
+import json
 from datetime import timedelta
 
 from .feed import stamp
@@ -68,6 +69,7 @@ def save_edit(db, goals, old, fields, prompt_changed, anchor):
         next_run = None
     if prompt_changed or watch != old["watch_provider"]:
         db.execute("DELETE FROM goal_mail_review WHERE goal_id=?", (identifier,))
+        db.execute("UPDATE goals SET plan_state=NULL WHERE id=?", (identifier,))
     checked = None if schedule_changed else old["last_checked"]
     db.execute(
         "UPDATE goals SET title=?,prompt=?,zone=?,interval_minutes=?,scheduled_at=?,updated=?,watch_provider=?,"
@@ -92,7 +94,11 @@ def finish_prompt(goals, row, result, anchor, epoch):
         next_run = following_run(row["scheduled_at"], row["interval_minutes"], row["zone"], anchor)
         latest, checked = current["latest"], current["last_checked"]
         for outcome in result.writes.values():
-            if outcome["status"] != "ok":
+            if outcome["status"] == "approval_required":
+                title = "Tool call awaiting approval"
+            elif outcome["status"] == "denied":
+                title = "Tool call denied"
+            elif outcome["status"] != "ok":
                 title = "MCP tool call needs review"
             else:
                 title = "MCP write call completed" if outcome["operation"] == "write" else "MCP read completed"
@@ -104,6 +110,9 @@ def finish_prompt(goals, row, result, anchor, epoch):
                 next_run = stamp(anchor + timedelta(minutes=5))
             if result.error != current["error"]:
                 goals.record(db, identifier, now, "Run needs attention", result.error)
+        if not result.error and result.plan_state is not None:
+            db.execute("UPDATE goals SET plan_state=? WHERE id=?",
+                       (json.dumps(result.plan_state, ensure_ascii=False), identifier))
         if not result.error or (result.writes and result.text):
             if result.text:
                 latest = result.text

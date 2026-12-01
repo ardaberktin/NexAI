@@ -37,6 +37,25 @@ def ask(generate, system, data, tokens, *, schema=None):
     return result.strip() if isinstance(result, str) else ""
 
 
+def write_update(generate, instructions, context, budget, verify):
+    def draft(data):
+        text = ask(generate, instructions, data, budget)
+        if not text:
+            return None
+        return "\n".join(line for line in text.splitlines()
+                         if line.strip().upper().rstrip(".") != "NO_UPDATE").strip()[:5000]
+
+    update = draft(context)
+    if not update or verify is None or not (issue := verify(update)):
+        return update, False
+    feedback = {"draft": update, "issue": issue}
+    if context.get("retrieved_source_urls"):
+        feedback["available_citations"] = context["retrieved_source_urls"]
+        feedback["link_guidance"] = "Cite the page you read for each claim. Omit secondary links unless the user asked for them."
+    revised = draft(context | {"verification": feedback})
+    return (revised, False) if revised and not verify(revised) else (None, True)
+
+
 def yes_no(result):
     if not isinstance(result, str):
         return None
@@ -66,6 +85,15 @@ def mail_context(email, limit):
     return {"subject": email["subject"], "sender": email.get("sender", ""),
             "sent_at": email.get("sent_at", ""),
             "excerpt": excerpt(mail_excerpt(email), limit)}
+
+
+def format_evidence(name, value):
+    if name in {"agenda", "new_calendar"}:
+        return value
+    if name in {"gmail", "new_mail"} and isinstance(value, list):
+        limit = 1_250 if name == "new_mail" else 750
+        return [mail_context(email, limit) for email in value]
+    return excerpt(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), 1_450)
 
 
 def prioritize_mail(rows, request, generate):

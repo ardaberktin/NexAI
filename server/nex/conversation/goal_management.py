@@ -8,12 +8,14 @@ from ..goals import Goals
 from ..model_context import direct_generation
 from ..workspace_features import FeatureDisabled
 from ..workspace_schema import WorkspaceConflict, WorkspaceMissing
+from .goal_completion import completed_subject, requested_completion
 from .goal_context import clarification_exchange, pdf_removal_history
+from .goal_delivery_scope import inline_delivery_only
 from .goal_edit import plan_edit
 from .goal_edit_receipt import changed_settings
 from .goal_lookup import (
     PAGE_SIZE,
-    clarified_edit_target,
+    clarified_target,
     clarify_target,
     describe,
     exact_title_targets,
@@ -23,6 +25,7 @@ from .goal_lookup import (
     pdf_clarification_targets,
     pdf_target_schema,
     saved_goals,
+    shared_title_candidates,
     shortlist,
 )
 from .goal_management_prompts import (
@@ -131,8 +134,15 @@ async def manage_goal(store, turn, generate, operation=None, *, format_only=Fals
             context.pop("clarification", None)
         if offered:
             candidates = [row for row in descriptions if goals[row["target"] - 1]["id"] in offered]
-        if operation == "remove_pdf":
+        review_delivery = operation == "keep" and not format_only and not offered
+        if operation == "remove_pdf" or (review_delivery and await inline_delivery_only(turn.text, direct_generation(generate))):
             return await remove_pdf(store, goals, candidates, context, generate)
+        if operation == "keep" and not offered and len(descriptions) > 1:
+            direct = direct_generation(generate)
+            if completed := await requested_completion(descriptions, turn.text, direct):
+                selection = context | {"requested_action": "complete", "goals": [completed]}
+                return await decide_change(store, turn, direct, goals, selection, [completed["target"]], [],
+                                           exact_titles=set(), resolved=completed)
         exact_titles = exact_title_targets(turn.text, descriptions) if format_only else set()
         if format_only and not exact_titles:
             exact_titles = set(named_targets(turn.text, descriptions))
@@ -145,12 +155,13 @@ async def manage_goal(store, turn, generate, operation=None, *, format_only=Fals
         named = [] if format_only else named_targets(turn.text, descriptions)
         if operation and not format_only and named:
             descriptions = [row for row in descriptions if row["target"] in named]
+        sole_receipt = len(descriptions) == 1 and descriptions[0].get("last_discussed_goal")
         check_matches = bool(operation and not offered and not format_only and len(named) != 1 and
-                             (len(descriptions) > 1 or operation == "delete"))
+                             (len(descriptions) > 1 or (operation == "delete" and not sole_receipt)))
         check_pdf_matches = format_only and not offered and len(descriptions) > 1
         resolved = None
-        if operation == "edit" and not format_only and offered and len(descriptions) > 1:
-            matches = await clarified_edit_target(descriptions, context, generate)
+        if operation in {"edit", "delete"} and not format_only and offered and len(descriptions) > 1:
+            matches = await clarified_target(descriptions, context, generate)
             if len(matches) != 1:
                 return clarify_target(descriptions, goals)
             resolved = matches[0]
@@ -165,13 +176,21 @@ async def manage_goal(store, turn, generate, operation=None, *, format_only=Fals
                 context["suggested_targets"] = [row["target"] for row in matches]
             matches = descriptions
         if not matches:
+            if operation == "delete" and 1 < len(descriptions) <= PAGE_SIZE and not offered:
+                shared = await shared_title_candidates(descriptions, context, direct_generation(generate))
+                if shared:
+                    return clarify_target(shared, goals)
             return outcome("clarification_needed" if format_only else "no_matching_goal")
         if len(matches) > PAGE_SIZE:
             if format_only:
                 return clarify_target(matches, goals)
             return outcome("ambiguous_goal")
         if check_matches and len(matches) > 1:
-            return clarify_target(matches, goals)
+            subject = (await completed_subject(matches, turn.text, direct_generation(generate))
+                       if operation == "complete" else None)
+            if subject is None:
+                return clarify_target(matches, goals)
+            matches = [subject]
         pdf_candidates = descriptions if format_only and len(descriptions) <= PAGE_SIZE else matches
         return await decide_change(store, turn, direct_generation(generate), goals, context | {"goals": matches},
                                    named, pdf_candidates, exact_titles=exact_titles, resolved=resolved)
@@ -248,7 +267,7 @@ async def decide_change(store, turn, generate, goals, context, named, pdf_candid
             selection = context
             continue
         instructions = f"{guidance}\nThe verifier rejected {result!r}. Correct the action or target, or clarify."
-    return clarify_target(context["goals"], goals) if format_only else outcome("unverified_change")
+    return clarify_target(context["goals"], goals, needs_operation=not format_only)
 
 
 async def verified_pdf_target(context, candidates, target, generate):
@@ -266,6 +285,9 @@ async def authorized_deletion(title, context, generate):
     data = {"goal": title, "user_message": context["question"]}
     if clarification := context.get("clarification"):
         data["preceding_clarification"] = clarification
+    if any(row["title"] == title and row.get("last_discussed_goal") for row in context.get("goals", ())):
+        data["last_discussed_goal"] = title
+        data["recent_conversation"] = context["history"]
     return yes_no(await generate(model_messages(VERIFY_NAMED_DELETE, data), 8)) is True
 
 
@@ -274,7 +296,8 @@ async def confirmed_change(goal, decision, context, generate, named):
     if action == "delete" and (named == [decision["target"]] or context.get("requested_action") == "delete"):
         return await authorized_deletion(goal["title"], context, generate)
     operation = {"edit": decision["changes"]} if action == "edit" else action
-    review = {"saved_goal": {"name": goal["title"], "task": goal["prompt"]}, "proposed_operation": operation,
+    review = {"saved_goal": {"name": goal["title"], "task": goal["prompt"], "current_status": goal["status"]},
+              "proposed_operation": operation,
               "local_time": context["local_time"], "latest_message": context["question"]}
     if context.get("format_only"):
         if not (clarification := context.get("clarification")):

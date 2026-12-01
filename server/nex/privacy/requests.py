@@ -40,6 +40,10 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
         data["agent_loop"] = True
     if plan is not None:
         data.update(tools=list(plan.tools), plan_error=plan.error, clarify=plan.clarify, history=list(history))
+        if plan.clarification_tool:
+            data["clarification_tool"] = plan.clarification_tool
+        if plan.requested_interval_minutes is not None:
+            data["requested_interval_minutes"] = plan.requested_interval_minutes
     if recalled_chat is not None:
         data["recalled_chat"] = recalled_chat
     if mail:

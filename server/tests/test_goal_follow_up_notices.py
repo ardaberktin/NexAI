@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from nex.follow_up_timing import CHOOSE_TIMING
 from nex.goal_follow_up_jobs import GoalFollowUpJobs
-from nex.goal_follow_up_notices import GoalFollowUpNotices
+from nex.goal_follow_up_notices import GoalFollowUpNotices, write_notice
 from nex.goal_follow_ups import answer
 from nex.goals import Goals
 from nex.store import Store
@@ -42,6 +42,37 @@ class GoalFollowUpNoticeTests(unittest.TestCase):
         self.jobs.decide(anchor or self.now)
         return self.goals.detail(self.id)["follow_up"]
 
+    def test_rejected_confirmation_is_revised_and_verified_against_the_saved_card(self):
+        row = {"due": "2026-12-04T20:00:00+00:00", "zone": "America/Phoenix",
+               "language": "en", "question": "Does your lamp work?"}
+        draft = "I will ask if your lamp works on [DAY] at [TIME]."
+        revision = "On [DAY] at [TIME], I will ask if your lamp works."
+        self.generate.side_effect = [
+            json.dumps({"message": draft}), "NO", json.dumps({"message": draft}), "NO",
+            json.dumps({"message": revision}), "YES",
+        ]
+
+        result = write_notice(self.generate, row)
+
+        initial, rejected, retry, rejected_again, correction, accepted = [
+            json.loads(call.args[0][1]["content"]) for call in self.generate.call_args_list
+        ]
+        self.assertEqual(retry, initial)
+        self.assertEqual(rejected_again, rejected)
+        self.assertEqual(correction, initial | {"previous_draft": rejected["draft"]})
+        self.assertEqual(accepted, initial | {"draft": result})
+        self.assertEqual(result, "On December 4 at 1:00 PM, I will ask if your lamp works.")
+
+    def test_an_accepted_independent_retry_finishes_without_another_revision(self):
+        row = {"due": "2026-12-04T20:00:00+00:00", "zone": "America/Phoenix",
+               "language": "en", "question": "Has your pass arrived?"}
+        draft = json.dumps({"message": "On [DAY] at [TIME], I will ask whether your pass arrived."})
+        self.generate.side_effect = [draft, "NO", draft, "YES"]
+        self.assertEqual(write_notice(self.generate, row),
+                         "On December 4 at 1:00 PM, I will ask whether your pass arrived.")
+        independent = json.loads(self.generate.call_args_list[2].args[0][1]["content"])
+        self.assertNotIn("previous_draft", independent)
+
     def test_announces_the_saved_date_and_question_in_chat_before_delivery(self):
         self.goals.save(self.id, self.draft, self.now, language="en")
         question = "Did your replacement card arrive?"
@@ -74,6 +105,20 @@ class GoalFollowUpNoticeTests(unittest.TestCase):
         self.assertEqual(self.generate.call_count, 6)
         self.jobs.deliver(datetime.fromisoformat(follow_up["due"]))
         self.assertEqual(chat_history(self.store)[-1]["follow_up"]["question"], question)
+
+    def test_turkish_notice_uses_the_saved_question_and_local_date_and_time(self):
+        self.goals.save(self.id, self.draft | {"prompt": "Lambam çalışıyor mu diye sor."}, self.now, language="tr")
+        question = "Lambanız tamirden sonra çalışıyor mu?"
+        self.schedule({"days_from_now": 7, "clock": "16:15"}, question)
+        self.generate.side_effect = [
+            json.dumps({"message": "[DAY] günü saat [TIME]’te lambanızın çalışıp çalışmadığını soracağım."}), "YES",
+        ]
+        self.notices.run(self.now)
+        data = json.loads(self.generate.call_args.args[0][1]["content"])
+        self.assertEqual((data["day"], data["time"], data["language"], data["question"]),
+                         ("8 Temmuz", "16:15", "tr", question))
+        notice, = chat_history(self.store)
+        self.assertEqual(notice["text"], "8 Temmuz günü saat 16:15’te lambanızın çalışıp çalışmadığını soracağım.")
 
     def test_announces_the_next_check_in_and_discards_an_edited_schedule_during_writing(self):
         goal = self.goals.save(self.id, self.draft, self.now)

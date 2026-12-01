@@ -160,7 +160,7 @@ class NexArchiveTests(unittest.TestCase):
 
     def test_voice_and_recent_addressed_question(self):
         self.assistant.generate_conversation = model([], compose="I can help with that.", recorded=lambda data: {
-            "candidate": 1, "quote": data["candidates"][0]["transcript"],
+            "candidate": 1, "quote": data["candidates"][0]["candidate_text"],
         })
         for kind, wake, text in [
             ("voice", False, "Where is the journal?"),

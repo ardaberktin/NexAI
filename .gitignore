@@ -48,3 +48,4 @@ client_secret*.json
 *.gguf
 *.onnx
 /apple/NexVoiceCapture/Sources/NexVoiceCapture/Models/tokens.txt
+/apple/NexVoiceCapture/Sources/NexVoiceCapture/Models/Whisper/

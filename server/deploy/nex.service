@@ -5,7 +5,8 @@ After=network-online.target
 [Service]
 Type=notify
 WorkingDirectory=%h/.local/share/nex-server/server
-ExecStart=/usr/bin/python3 -B -m nex --data %h/.local/share/nex-data serve --runtime %t/nex
+ExecStart=%h/.local/share/nex-server/venv/bin/python -B -m nex --data %h/.local/share/nex-data serve --runtime %t/nex
+Environment=ORT_DISABLE_TELEMETRY=1
 RuntimeDirectory=nex
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=restart

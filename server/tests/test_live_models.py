@@ -41,6 +41,16 @@ class ModelRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 await self.model.select("qwen")
         self.start.assert_awaited_once()
 
+    def test_fresh_qwen_only_install_uses_the_staged_model_and_respects_saved_selection(self):
+        self.model.weights.unlink()
+        (self.model.assets / "Qwen3.5-4B-Q4_K_M.gguf").touch()
+        self.model.mark_managed()
+        self.assertEqual(self.model.marker.read_text(), "qwen-3.5-4b\n")
+        self.model.weights.touch()
+        self.model.marker.write_text("gemma\n")
+        self.model.mark_managed()
+        self.assertEqual(self.model.selected_id, "gemma")
+
     async def test_idempotent_requests_share_the_process(self):
         self.model.start = self.start
         first, second = await asyncio.gather(self.model.select("gemma"), self.model.select("gemma"))

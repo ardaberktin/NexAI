@@ -45,6 +45,9 @@ jobs:
           xcodebuild -project apple/Nex.xcodeproj
           -scheme "${{ matrix.scheme }}" -destination "${{ matrix.destination }}"
           -derivedDataPath .build/ci CODE_SIGNING_ALLOWED=NO build
+      - name: Check local read-aloud language selection
+        if: matrix.scheme == 'Nex macOS'
+        run: swift test --package-path apple/NexVoiceCapture --filter SpokenLanguageTests
       - name: Check Chat history and message actions
         if: matrix.scheme == 'Nex macOS'
         run: |
@@ -52,6 +55,13 @@ jobs:
             apple/tests/WorkspaceChatSyncCheck.swift \
             apple/Nex/{WorkspaceChat,WorkspaceAPI,Types,PrivateChat,WebLookup,ClockAlert,ChatSpeech}.swift
           .build/chat-sync-check
+      - name: Check standalone and existing Mac vision assets
+        if: matrix.scheme == 'Nex macOS'
+        run: |
+          xcrun swiftc -warnings-as-errors -o .build/mac-vision-assets-check \
+            apple/tests/MacVisionAssetsCheck.swift \
+            apple/Nex/{MacVisionAssets,ScreenOCR,ScreenReading,ScreenActivity,AppleModelRecovery}.swift
+          .build/mac-vision-assets-check
       - name: Check account links and recording isolation
         if: matrix.scheme == 'Nex macOS'
         run: |

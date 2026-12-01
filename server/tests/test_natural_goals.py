@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from conversation_fixtures import UNSPECIFIED_PATTERN, goal_clock, model
 from nex.assistant import Assistant
 from nex.coding.sandbox import Run
+from nex.conversation.catalog import PLAN_CHECK_IN
 from nex.conversation.goal_authorization import CHECK_REQUEST
 from nex.conversation.schedule_pattern import READ_PATTERN
 from nex.conversation.tools import Evidence
@@ -102,6 +103,7 @@ class NaturalGoalTests(unittest.TestCase):
         self.ask("Remind me to check if my library card came", session="open")
         when = datetime.now(UTC)
         jobs = GoalFollowUpJobs(self.store, Mock(side_effect=[
+            '{"subject_words":"library card","outcome_words":"arrived"}',
             '{"name":"schedule_follow_up","question":"Did your new library card arrive?","choices":["Yes","Not yet"]}',
             '{"days_from_now":3,"clock":"16:25"}',
         ]))
@@ -148,6 +150,7 @@ class NaturalGoalTests(unittest.TestCase):
         self.assertEqual(self.ask(text, **options)["goal_id"], target)
 
         jobs = GoalFollowUpJobs(self.store, Mock(side_effect=[
+            '{"subject_words":"card","outcome_words":"arrived"}',
             '{"name":"schedule_follow_up","question":"Did your card arrive?","choices":["Yes","Still waiting"]}',
             '{"days_from_now":5,"clock":"17:45"}',
         ]))
@@ -265,7 +268,9 @@ class NaturalGoalTests(unittest.TestCase):
         run = Mock()
         Goals(self.store, generate=run).run(due)
         run.assert_not_called()
-        jobs = GoalFollowUpJobs(self.store, Mock(return_value=json.dumps(call)))
+        jobs = GoalFollowUpJobs(self.store, Mock(side_effect=[
+            '{"subject_words":"package","outcome_words":"receive your package"}', json.dumps(call),
+        ]))
         jobs.decide()
         GoalFollowUpNotices(self.store, Mock(side_effect=[
             '{"message":"I’ll ask whether your parcel arrived on [DAY] at [TIME]."}', "YES",
@@ -298,6 +303,7 @@ class NaturalGoalTests(unittest.TestCase):
         self.assertIn("check-in question", goal["prompt"])
         self.assertIsNone(goal["scheduled_at"])
         generate = Mock(side_effect=[
+            '{"subject_words":"repair","outcome_words":"the repair is finished"}',
             '{"name":"leave_as_is"}',
             '{"name":"schedule_follow_up","question":"Is the repair finished?","choices":["Fixed","Still in repair"]}',
             '{"start":"2025-04-11T08:00"}',
@@ -358,7 +364,7 @@ class NaturalGoalTests(unittest.TestCase):
                 return json.dumps({"intent": "request", "words": text})
             if prompt == READ_PATTERN:
                 return UNSPECIFIED_PATTERN
-            if prompt.startswith("Plan the requested personal outcome check-in"):
+            if prompt == PLAN_CHECK_IN:
                 # Both attempts propose an unquoted start time, triggering invalid_goal_plan.
                 return json.dumps({"tools": [{"name": "goal", "query": "Ask about card",
                                               "check_in": True, "start": "2027-01-15T09:00"}]})

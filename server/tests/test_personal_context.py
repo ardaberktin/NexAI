@@ -46,6 +46,7 @@ class PersonalContextTests(unittest.TestCase):
         assistant.answer("What do you think?", "en", spoken=True)
         private = json.loads(assistant.generate_conversation.call_args.args[0][1]["content"])
         self.assertIn("Keep your replies practical.", private["owner_preferences"])
+        self.assertNotIn("Be a calm, practical personal assistant", private["owner_preferences"])
         self.assertNotIn("ocean atlas", json.dumps(private))
         chat(assistant, str(uuid4()), "mac", "Explain plate tectonics", "en", "UTC", session=token)
         public = json.loads(assistant.generate_conversation.call_args.args[0][1]["content"])

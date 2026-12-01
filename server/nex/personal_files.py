@@ -212,6 +212,10 @@ def context_excerpt(name, markdown, query, limit=2200):
     return excerpt(markdown, limit)
 
 
+def preference_notes(markdown):
+    return excerpt(markdown.removeprefix(DEFAULTS["soul"]).strip(), 1000)
+
+
 def owner_preferences(store):
     try:
         files = PersonalFiles(store.root)
@@ -219,4 +223,4 @@ def owner_preferences(store):
             markdown = files.read("soul")["markdown"]
     except (OSError, ValueError):
         return ""
-    return excerpt(markdown.strip(), 1000) if markdown != DEFAULTS["soul"] else ""
+    return preference_notes(markdown)

@@ -76,9 +76,9 @@ class GoalMigrationTests(unittest.TestCase):
             queued = dict(db.execute("SELECT * FROM goal_push_delivery").fetchone())
             self.assertEqual(queued, {"id": "original", "token": "token", "next_try": 100, "expires": 200, "attempts": 2})
 
-        generate = Mock(side_effect=['{"tools":[]}', "Bring your notes.", '{"tools":[]}', "Good morning."])
+        generate = Mock(side_effect=['{"tools":[]}', "Bring your notes.", "{}", '{"tools":[]}', "Good morning."])
         Goals(reopened, generate=generate).run(datetime.fromisoformat(due).astimezone(UTC))
-        self.assertEqual(generate.call_count, 4)
+        self.assertEqual(generate.call_count, 5)
         self.assertEqual(goals.detail("note")["artifact_count"], 1)
         self.assertEqual(goals.detail("day")["artifact_count"], 1)
         self.assertEqual(Goals(Store(folder.name, 0, 2**20)).detail("email")["artifact_count"], 1)

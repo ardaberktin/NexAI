@@ -64,17 +64,8 @@ final class ScreenVision {
 
     private func launch() throws {
         let fm = FileManager.default
-        let studio = relay.home.appending(path: ".lmstudio")
-        let backends = (try? fm.contentsOfDirectory(at: studio.appending(path: "extensions/backends"),
-                                                    includingPropertiesForKeys: nil)) ?? []
-        let runtime = backends.filter { $0.lastPathComponent.hasPrefix("llama.cpp-mac-arm64-apple-metal-") }
-            .sorted { $0.lastPathComponent.compare($1.lastPathComponent, options: .numeric) == .orderedDescending }
-            .map { $0.appending(path: "llama-server") }.first(where: { fm.isExecutableFile(atPath: $0.path) })
-        let folder = studio.appending(path: "models/lmstudio-community/gemma-4-12B-it-GGUF")
-        let weights = folder.appending(path: "gemma-4-12B-it-Q4_K_M.gguf")
-        let projector = folder.appending(path: "mmproj-gemma-4-12B-it-BF16.gguf")
-        guard let runtime, fm.isReadableFile(atPath: weights.path), fm.isReadableFile(atPath: projector.path) else {
-            throw NexError.capture("Screen sharing needs the local Gemma 4 model and its vision projector in LM Studio.")
+        guard let assets = MacVisionAssets.installed(in: relay.home) else {
+            throw NexError.capture("Screen sharing needs a local llama-server, Gemma 4 model, and vision projector. See the Mac model setup in the Apple README.")
         }
         let directory = URL(fileURLWithPath: "/tmp/nex-screen-" + nexID(), isDirectory: true)
         try fm.createDirectory(at: directory, withIntermediateDirectories: false,
@@ -85,8 +76,8 @@ final class ScreenVision {
         process.arguments = ["-p", """
             (version 1) (allow default)
             (deny network-outbound (remote ip)) (deny network-inbound (local ip)) (deny network-bind (local ip))
-            """, runtime.path, "--offline", "--no-webui", "--no-slots", "--host", socket.path, "-m", weights.path,
-            "--mmproj", projector.path, "-c", "4096", "--parallel", "1", "-ngl", "99", "-t", "3",
+            """, assets.runtime.path, "--offline", "--no-webui", "--no-slots", "--host", socket.path, "-m", assets.weights.path,
+            "--mmproj", assets.projector.path, "-c", "4096", "--parallel", "1", "-ngl", "99", "-t", "3",
             "--reasoning", "off"]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice

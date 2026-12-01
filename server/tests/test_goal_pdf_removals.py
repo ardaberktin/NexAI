@@ -9,9 +9,14 @@ from uuid import uuid4
 from conversation_fixtures import unlock
 from nex.assistant import Assistant
 from nex.conversation.document_routing import CHOOSE_DOCUMENT_ACTION
+from nex.conversation.goal_delivery_scope import DELIVERY_CHANGE, SCHEDULE_CHANGE
+from nex.conversation.goal_edit_fields import CHOOSE_FIELDS
 from nex.conversation.goal_management_prompts import (
     CHOOSE_DELETION_SCOPE,
+    FIND_GOALS,
     RESOLVE_PDF_REMOVAL,
+    SELECT_GOAL,
+    VERIFY_CHANGE,
 )
 from nex.conversation.reply import (
     VERIFY_GOAL_PDF_REMOVAL,
@@ -23,6 +28,8 @@ from nex.conversation.reply import (
 from nex.conversation.routing_prompt import ROUTE_HEADER
 from nex.goal_follow_up_jobs import GoalFollowUpJobs
 from nex.goal_follow_up_pdfs import deliver_pdfs
+from nex.goal_inline_report import CONTENT_BRIEF
+from nex.goal_progress import GOAL_STATE_PROMPT
 from nex.goal_runner import EXECUTE
 from nex.goal_update_pdfs import deliver_update_pdfs
 from nex.goals import Goals
@@ -121,6 +128,37 @@ class GoalPDFRemovalTests(unittest.TestCase):
         self.assertEqual(self.ask(question, model)["goal_id"], goal["id"])
         self.assertEqual(self.goals.overview(), [updated])
         self.assertIn("disabled", requests.inbox(self.store.privacy)["items"][0]["answer"])
+
+    def test_keep_and_edit_can_recover_an_inline_delivery_request(self):
+        for route in ("KEEP", "EDIT"):
+            with self.subTest(route=route):
+                goal = self.save(f"{route.title()} report")
+                question = f"Keep delivering my {goal['title']} at the usual time. Send the report in the message."
+                base = self.model(goal["title"], route=route)
+
+                def generate(messages, *args, question=question, base=base, title=goal["title"], **options):
+                    prompt = messages[0]["content"]
+                    data = json.loads(messages[1]["content"])
+                    if prompt in {DELIVERY_CHANGE, SCHEDULE_CHANGE}:
+                        self.assertEqual(data, {"owner_request": question})
+                        return '{"choice":"B"}' if prompt == DELIVERY_CHANGE else '{"schedule":"SAME"}'
+                    if prompt == FIND_GOALS:
+                        return json.dumps({"matches": [title in label for label in data["goals"]]})
+                    if prompt.startswith(SELECT_GOAL):
+                        selected, = (r for r in data["goals"] if r["title"] == title)
+                        return json.dumps({"target": selected["target"], "title": title})
+                    if prompt == CHOOSE_FIELDS:
+                        return json.dumps({"fields": ["frequency", "format_instruction"], "authorization": question})
+                    if prompt == VERIFY_CHANGE:
+                        return "MATCH"
+                    return base(messages, *args, **options)
+
+                self.assertEqual(self.ask(question, generate).get("goal_id"), goal["id"])
+                updated = self.goals.detail(goal["id"])
+                self.assertNotIn("pdf_instruction", updated)
+                for field in ("id", "title", "prompt", "next_run", "scheduled_at", "frequency_minutes"):
+                    self.assertEqual(updated[field], goal[field])
+                self.assertEqual(updated["revision"], goal["revision"] + 1)
 
     def test_ambiguous_removal_retains_choices_and_resolves_the_selected_goal(self):
         garden = self.save("Garden check")
@@ -322,9 +360,13 @@ class GoalPDFRemovalTests(unittest.TestCase):
 
         def generate(messages, _tokens):
             prompt = messages[0]["content"]
-            if prompt == PLAN:
+            if prompt.startswith(PLAN):
                 return '{"sources":["none"]}'
-            self.assertEqual(prompt, EXECUTE)
+            if prompt == GOAL_STATE_PROMPT:
+                return "{}"
+            if prompt.startswith(CONTENT_BRIEF):
+                return '{"report_subject":"Stocktake","content_requirements":[],"supplied_facts":[]}'
+            self.assertTrue(prompt.startswith(EXECUTE))
             return "The stocktake is complete."
 
         runner = Goals(self.store, generate=generate)
@@ -353,9 +395,10 @@ class GoalPDFRemovalTests(unittest.TestCase):
     def test_disabling_cancels_pending_follow_up_copy_and_leaves_question_answerable(self):
         goal = self.save("Seedling check", check_in=True)
         question = "Did you water the seedlings?"
-        jobs = GoalFollowUpJobs(self.store, lambda *_: json.dumps(
-            {"name": "schedule_follow_up", "question": question, "choices": ["Yes", "Not yet"], "use_goal_run": True},
-        ))
+        jobs = GoalFollowUpJobs(self.store, Mock(side_effect=[
+            json.dumps({"subject_words": 'Seedling check', "outcome_words": 'update on Seedling check'}),
+            json.dumps({"name": "schedule_follow_up", "question": question, "choices": ["Yes", "Not yet"], "use_goal_run": True}),
+        ]))
         jobs.decide(self.anchor)
         follow_up = self.goals.detail(goal["id"])["follow_up"]
         due = datetime.fromisoformat(follow_up["due"])
