@@ -410,6 +410,10 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         if clarification_tool == "connected_source":
             data["missing_detail"] = "The owner has named an item to read before a change. Its source is unresolved."
             instructions += "\nAsk where the owner wants that item read. No lookup or external change has taken place."
+        elif clarification_tool == "connected_prerequisite":
+            data["missing_detail"] = "The plan did not establish whether a separate lookup should precede the requested change."
+            instructions += ("\nAsk whether to use the information already supplied or to check a source first. "
+                             "Refer to the requested change. No lookup or external change has taken place.")
         elif clarification_tool == "connected_public_source":
             data["missing_detail"] = "The public source needs a permitted address or explicit public search terms."
             instructions += "\nAsk for the public page's HTTPS address or an explicit public search. The external change is waiting."

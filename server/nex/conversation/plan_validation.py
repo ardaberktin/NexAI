@@ -24,7 +24,8 @@ class Plan:
 
     @property
     def private(self):
-        return self.clarification_tool in {"connected_source", "connected_public_source", "recurring_task", "recurring_start"} or any(
+        return self.clarification_tool in {"connected_source", "connected_public_source", "connected_prerequisite",
+                                           "recurring_task", "recurring_start"} or any(
             tool["name"] not in PUBLIC for tool in self.tools)
 
     @property

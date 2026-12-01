@@ -42,7 +42,11 @@ from .catalog import (
     schedule_instructions,
 )
 from .clock import DeviceClock
-from .connected_plan import InvalidPublicQuery, check_connected_plan
+from .connected_plan import (
+    IncompleteConnectedPlan,
+    InvalidPublicQuery,
+    check_connected_plan,
+)
 from .document_routing import (
     CHOOSE_DOCUMENT_ACTION,
     DOCUMENT_ACTION_SCHEMA,
@@ -325,7 +329,7 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     plan = await generate_plan(turn, generate, plan_messages(turn, instructions, data, names, schema),
                                available=names if route.tools else None,
                                required_mcp=direct_mcp, mixed=direct_mcp and label == "mixed", required_reads=route.required_reads)
-    if direct_mcp and not plan.tools and not plan.error:
+    if direct_mcp and not plan.tools and not plan.error and not plan.clarify:
         return Plan((), clarify=True)
     names = {tool["name"] for tool in plan.tools}
     if data["history"] and "weather" in names and "agenda" not in names:
@@ -533,6 +537,7 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
     messages = base
     invalid_goal = False
     invalid_public_query = False
+    incomplete_connected = 0
     for attempt in range(2):
         raw = await generate(messages, 510 if turn.mcp_tools else 260)
         if not isinstance(raw, str) or not raw.strip():
@@ -573,6 +578,7 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
                         await review_goal_plan(turn, tool, generate, goal_review)
             return plan
         except ValueError as error:
+            incomplete_connected += isinstance(error, IncompleteConnectedPlan)
             invalid_goal |= isinstance(error, GoalPlanError) or bool(goal_review and goal_review.get("mail_watch"))
             invalid_public_query |= isinstance(error, InvalidPublicQuery)
             LOG.debug("Nex tool plan failed validation (%s)", type(error).__name__)
@@ -585,6 +591,8 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
         return Plan((), "invalid_goal_plan")
     if invalid_public_query:
         return Plan((), clarify=True, clarification_tool="connected_public_source")
+    if incomplete_connected == 2 and required_mcp and required_reads:
+        return Plan((), clarify=True, clarification_tool="connected_prerequisite")
     return Plan((), "model_unavailable")
 
 

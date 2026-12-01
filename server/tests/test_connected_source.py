@@ -31,6 +31,32 @@ class ConnectedSourceTests(unittest.IsolatedAsyncioTestCase):
                          compose_model.return_value)
         self.assertIn("missing_detail", json.loads(compose_model.await_args.args[0][-1]["content"]))
 
+    async def test_partial_read_then_write_plans_ask_privately_and_transport_failure_stays_unavailable(self):
+        tool = Tool("set_bin", "Move a named item to the specified bin", {}, False)
+        alias = tool.alias("synthetic-inventory")
+        route = json.dumps({"workflow": "general", "tools": [1], "language": "en", "read_before_change": "archive"})
+        write = {"name": alias, "arguments": {"item": "amber lenses", "bin": "H2"}}
+        lookup = {"name": "archive", "query": "amber lenses"}
+        for second in (lookup, None):
+            with self.subTest(second=second):
+                turn = Turn("test", "mac", "In Studio Inventory move the amber lenses to bin H2.", "en", "UTC")
+                turn.mcp_tools = {alias: ("Studio Inventory", tool)}
+                model = AsyncMock(side_effect=[route, json.dumps(IMMEDIATE_SCOPE), json.dumps({"tools": [write]}),
+                                              json.dumps({"tools": [second]}) if second else None])
+                plan = await choose(turn, model)
+                self.assertFalse(plan.tools)
+                if second is None:
+                    self.assertEqual(plan.error, "model_unavailable")
+                else:
+                    self.assertTrue(plan.clarify and plan.private)
+                    self.assertEqual(plan.clarification_tool, "connected_prerequisite")
+                    writer = AsyncMock(return_value="Should I move the lenses using the bin you gave me?")
+                    answer = await compose(turn, {}, writer, clarify=True, clarification_tool=plan.clarification_tool)
+                    self.assertEqual(answer, writer.return_value)
+                    data = json.loads(writer.await_args.args[0][1]["content"])
+                    self.assertEqual(data["question"], turn.text)
+                    self.assertIn("missing_detail", data)
+
     async def test_public_private_and_unavailable_decisions_work_in_both_paths(self):
         for request, reviews, expected in [
             ("Read the notice from the town website and add a task.", ["PUBLIC"], {"web"}),

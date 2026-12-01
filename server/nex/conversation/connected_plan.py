@@ -8,12 +8,16 @@ class InvalidPublicQuery(ValueError):
     pass
 
 
+class IncompleteConnectedPlan(ValueError):
+    """A valid tool proposal covers only part of the requested connected workflow."""
+
+
 async def check_connected_plan(turn, plan, generate, *, required_mcp, mixed, required_reads, retry):
     names = {tool["name"] for tool in plan.tools}
     if mixed and len(plan.tools) == 1:
-        raise ValueError("The selected mixed workflow needs the other requested lookup or action as well.")
+        raise IncompleteConnectedPlan("The selected mixed workflow needs the other requested lookup or action as well.")
     if required_reads - names:
-        raise ValueError("Include the user-requested source reads before proposing an external change.")
+        raise IncompleteConnectedPlan("Include the user-requested source reads before proposing an external change.")
     if required_mcp and "web" in required_reads and any(
         tool["name"] == "web" and not permitted_private_query(turn.text, tool.get("query", "").strip())
         for tool in plan.tools
