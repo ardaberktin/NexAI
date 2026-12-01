@@ -9,14 +9,6 @@ from .accounts.read import prepare_account
 from .accounts.task_fields import bind_scheduled_fields
 from .active_memory import ActiveMemory
 from .browser_tool import inspect_page
-from .conversation.calendar_scope import (
-    CALENDAR_READS,
-    RESOLVE_SCOPE,
-    resolved_scope,
-    scope_prompt,
-    weekday_selector,
-    with_weekday,
-)
 from .goal_action_receipts import (
     APPROVAL_REQUEST,
     action_issue,
@@ -46,6 +38,7 @@ from .pdf.document import PDFError
 from .pdf.render import ValidatedPDF
 from .pdf.scheduled import VERIFY_SKIP_PDF, prepare_pdf
 from .recall_dates import recall_dates, time_key, time_zone
+from .scheduled_account_scope import scoped_tool
 from .scheduled_plan import plan_for
 from .sentinel import TurnTaint
 from .store import excerpt
@@ -156,18 +149,6 @@ def evidence_for(store, goal, anchor, tool):
     return web_evidence(goal, anchor, tool)
 
 
-def scoped_tool(tool, goal, anchor, generate):
-    if tool["name"] in CALENDAR_READS:
-        if weekday := weekday_selector(tool):
-            return with_weekday(tool, weekday, goal["zone"], anchor)
-        try:
-            validate_scope(tool, goal["zone"], anchor)
-        except ValueError:
-            data = scope_prompt(goal["prompt"], goal["zone"], anchor, tool.get("query", ""))
-            return resolved_scope(tool, ask(generate, RESOLVE_SCOPE, data, 80), goal["zone"], anchor)
-    return tool
-
-
 def run_prompt(store, row, anchor, generate, classify, *, epoch=None):
     goal = dict(row)
     write_run = GoalWrites(store, goal["id"], goal["next_run"], goal["revision"], epoch) if epoch is not None else None
@@ -217,7 +198,8 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         return PromptResult(error=str(exc))
     if result.watches and not any(watch.matches for watch in result.watches.values()):
         return result
-    evidence, unavailable = collect_evidence(store, goal, anchor, generate, tools, result.watches, write_run, data)
+    evidence, unavailable = collect_evidence(store, goal, anchor, generate, tools, result.watches, write_run, data,
+                                             writes_available=bool(changes))
     if unavailable and not evidence:
         return PromptResult(error=" ".join(unavailable.values()))
     has_mail = bool(evidence.keys() & {"gmail", "new_mail"})
@@ -249,9 +231,11 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         instructions += ("\nThe saved goal_state and previous_update describe the previous run. For a "
                          "change alert, compare the relevant value from that run with the value in this "
                          "run's evidence. When they differ, report both values and which one is current.")
-    if pdf_tool:
-        instructions += ("\nWrite the content for the requested PDF now. The scheduler has already evaluated "
-                         "any trigger. Use the saved task's supplied facts and requested sources.")
+    if pdf_copy or pdf_tool:
+        context["delivery"] = {"format": "PDF", "content_source": "this report", "renderer": "Nex"}
+        instructions += ("\nWhen this occurrence calls for an update, write the report body for the reader. "
+                         "Nex renders it into a PDF. Keep commentary about file generation out of the report. "
+                         "Honor the saved task's conditions, supplied facts and requested sources.")
     def verify(draft):
         if issue := action_issue(generate, receipts, draft):
             return issue
@@ -303,7 +287,7 @@ def attach_scheduled_pdf(result, generate, context, evidence, pdf_tool):
     return result
 
 
-def collect_evidence(store, goal, anchor, generate, tools, watches, write_run, data):
+def collect_evidence(store, goal, anchor, generate, tools, watches, write_run, data, *, writes_available):
     evidence = {name: list(watch.evidence) for name, watch in watches.items()}
     unavailable = {}
     taint = TurnTaint()
@@ -318,7 +302,12 @@ def collect_evidence(store, goal, anchor, generate, tools, watches, write_run, d
                 value = scheduled_mcp(store, goal, tool, generate, write_run, evidence,
                                       local_time=data["local_time"], taint=taint)
             else:
-                value = evidence_for(store, goal, anchor, scoped_tool(tool, goal, anchor, generate))
+                scoped = scoped_tool(tool, goal, anchor, generate, writes_available=writes_available)
+                if scoped is None:
+                    evidence[name] = {"operation": "change", "status": "unavailable", "reason": "no_authorized_write_tool",
+                                      "account_read": False, "dispatched": False}
+                    continue
+                value = evidence_for(store, goal, anchor, scoped)
                 taint.mark(name)
             if name == "gmail" and tool.get("priority") and isinstance(value, list):
                 value = prioritize_mail(value, data, generate)

@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from nex.feed import stamp
 from nex.follow_up_timing import CHOOSE_TIMING
+from nex.follow_up_tools import choose_follow_up
 from nex.goal_follow_up_jobs import GoalFollowUpJobs
 from nex.goal_follow_ups import answer
 from nex.goals import Goals
@@ -114,6 +115,23 @@ class GoalFollowUpTests(unittest.TestCase):
         ordinary.assert_not_called()
         self.assertIsNone(self.detail()["next_run"])
         self.assertEqual(len(chat_history(self.store)), 1)
+
+    def test_answered_check_in_offers_new_timing_or_a_terminal_decision(self):
+        self.generate.side_effect = [
+            json.dumps({"name": "schedule_follow_up", "question": "Is it ready?",
+                        "choices": ["Ready", "Waiting"], "use_goal_run": True}),
+            '{"name":"leave_as_is"}',
+        ]
+        data = {"latest_answer": {"selected": "Stop checking"}, "check_in_requested": True}
+        self.assertEqual(choose_follow_up(self.generate, data, None), "leave_as_is")
+        self.assertEqual(self.generate.call_count, 2)
+        for call in self.generate.call_args_list:
+            messages = call.args[0]
+            follow_up, finish = messages.response_format["json_schema"]["schema"]["anyOf"]
+            self.assertEqual(set(follow_up["properties"]), {"name", "question", "choices"})
+            self.assertFalse(follow_up["additionalProperties"])
+            self.assertEqual(set(finish["properties"]["name"]["enum"]), {"leave_as_is", "complete_goal"})
+            self.assertEqual(json.loads(messages[1]["content"]), data)
 
     def test_invalid_decision_retries_and_nex_can_skip_a_follow_up(self):
         due = self.now + timedelta(hours=1)

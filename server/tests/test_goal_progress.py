@@ -9,11 +9,28 @@ from uuid import uuid4
 
 from nex.goal_progress import GOAL_STATE_PROMPT, compare_observations
 from nex.goal_runner import verify_web_update
+from nex.goal_web_verification import public_links
 from nex.goals import Goals
 from nex.store import Store
 
 
 class GoalProgressTests(unittest.TestCase):
+    def test_citation_formatting_preserves_the_address_and_every_link_destination(self):
+        source = "https://open.example/notice"
+        schedule = "https://open.example/sessions_(winter)"
+        unvisited = "https://other.example/program"
+        self.assertEqual(public_links(f"*Source: {source}*\n\n**[Program]({schedule})**"), {source, schedule})
+        self.assertEqual(public_links(f"See ({schedule})."), {schedule})
+        self.assertEqual(public_links(f"![{source}]({unvisited})"), {source, unvisited})
+        self.assertEqual(public_links(f"[Notice][n]\n\n[n]: {source}\n[extra]: {unvisited}"), {source, unvisited})
+        self.assertEqual(public_links(f"`{unvisited}`\n\n```\n{source}\n```"), {source, unvisited})
+        check = Mock(return_value="YES")
+        evidence = {"web": [{"url": source, "text": "Room C14"}]}
+        self.assertTrue(verify_web_update(check, {"goal": "Find the room"}, evidence, f"C14. *Source: {source}*"))
+        check.reset_mock()
+        self.assertFalse(verify_web_update(check, {"goal": "Find the room"}, evidence, f"[{source}]({unvisited})"))
+        check.assert_not_called()
+
     def test_link_listed_in_a_source_can_be_reported_but_never_used_as_a_read_page(self):
         source, link = "https://gallery.example/", "https://gallery.example/tickets"
         evidence = {"web": [{"url": source, "text": f"Reserve seats at {link}."}]}

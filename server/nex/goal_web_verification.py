@@ -2,8 +2,14 @@
 
 import re
 
+from markdown_it import MarkdownIt
+from markdown_it.tree import SyntaxTreeNode
+
 from .goal_writing import ask, json_object, yes_no
 from .web_grounding import supported_numbers
+
+MARKDOWN = MarkdownIt("commonmark", {"html": False})
+BARE_URL = re.compile(r"""https?://[^\s<>\[\]"`]+""", re.IGNORECASE)
 
 VERIFY_OCCURRENCE = """Check the factual claims in one occurrence of a saved goal. The scheduler handles future runs.
 Does the update accurately report what can be established for this occurrence? For each current web fact require
@@ -59,4 +65,21 @@ def verify_web_update(generate, context, evidence, update):
 
 
 def public_links(text):
-    return {url.rstrip(".,;!?") for url in re.findall(r"https?://[^\s<>)\]]+", text)}
+    environment = {}
+    document = SyntaxTreeNode(MARKDOWN.parse(text, environment))
+    destinations = {ref["href"] for ref in environment.get("references", {}).values()}
+    visible = []
+    for node in document.walk(include_self=False):
+        if node.type in {"link", "image"}:
+            destinations.add(node.attrs.get("href") or node.attrs.get("src", ""))
+        if node.type in {"inline", "softbreak", "hardbreak", "code_block", "fence"}:
+            visible.append("\n")
+        if node.type in {"text", "code_inline", "code_block", "fence"}:
+            visible.append(node.content)
+    urls = {url for url in destinations if url.lower().startswith(("https://", "http://"))}
+    for match in BARE_URL.finditer("".join(visible)):
+        url = match.group().rstrip(".,;!?")
+        while url.endswith(")") and url.count(")") > url.count("("):
+            url = url[:-1]
+        urls.add(url)
+    return urls

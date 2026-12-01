@@ -8,6 +8,7 @@ from uuid import uuid4
 from nex.feed import stamp
 from nex.goal_runner import MODEL_ERROR
 from nex.goals import Goals
+from nex.scheduled_account_scope import scoped_tool
 from nex.store import Store
 from nex.workspace_content import artifacts, chat_history
 
@@ -27,6 +28,34 @@ class PromptGoalTests(unittest.TestCase):
         data = {"prompt": prompt, "frequency_minutes": frequency, "scheduled_at": self.due.isoformat(),
                 "zone": "America/Los_Angeles"} | changes
         return self.goals.save(self.id, data, anchor=self.now)
+
+    def test_unavailable_account_change_neither_reads_nor_writes_the_destination(self):
+        prompt = "Add a TickTick task to inspect the lamps."
+        self.save(prompt)
+        self.generate.side_effect = [
+            '{"sources":["ticktick"]}', '{"tools":[{"name":"ticktick","query":"inspect the lamps"}]}',
+            json.dumps({"operation": "change_only", "change_words": "Add a TickTick task"}),
+            "TickTick write access is unavailable.",
+        ]
+        with patch("nex.goal_runner.prepare_account") as read:
+            self.goals.run(self.due)
+        read.assert_not_called()
+        review, write = self.generate.call_args_list[-2:]
+        self.assertEqual(json.loads(review.args[0][1]["content"]), {"owner_instruction": prompt, "account": "ticktick"})
+        receipt = json.loads(json.loads(write.args[0][1]["content"])["evidence"]["ticktick"])
+        self.assertEqual(receipt, {"operation": "change", "status": "unavailable", "reason": "no_authorized_write_tool",
+                                   "account_read": False, "dispatched": False})
+        self.assertEqual(self.goals.detail(self.id)["latest"], "TickTick write access is unavailable.")
+
+    def test_ambiguous_calendar_lookup_requires_model_evidence_before_resolving_dates(self):
+        goal = {"prompt": "Look up the meetings on Friday and add a review.", "zone": "UTC"}
+        proposal = {"name": "calendar", "query": "review"}
+        self.generate.side_effect = ['{"operation":"look_up_records","change_words":null}', '{"start_date":"2026-11-06"}']
+        actual = scoped_tool(proposal, goal, self.now, self.generate, writes_available=False)
+        self.assertEqual(actual, proposal | {"start_date": "2026-11-06"})
+        for decision in ('{"operation":"change_only","change_words":"invented instruction"}', '{}', None):
+            with self.subTest(decision=decision), self.assertRaises(ValueError):
+                scoped_tool(proposal, goal, self.now, Mock(return_value=decision), writes_available=False)
 
     def test_local_model_combines_tools_and_publishes_a_daily_update_at_the_local_time(self):
         prompt = "Give me today's meetings and current weather in a short briefing."

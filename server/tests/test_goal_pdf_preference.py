@@ -27,6 +27,18 @@ class GoalPDFPreferenceTests(unittest.TestCase):
             "frequency_minutes": 1440, "scheduled_at": self.due.isoformat(),
         }, anchor=self.now)
 
+    def test_saved_pdf_copy_gives_the_report_writer_the_actual_delivery_format(self):
+        goal = self.save()
+        self.goals.set_pdf_format(goal["id"], goal["revision"], "Attach the full report.")
+        self.generate.side_effect = ['{"sources":["create_pdf"]}', '{"tools":[{"name":"create_pdf"}]}',
+                                     "Four samples passed.", "{}"]
+        self.goals.run(self.due)
+        write = self.generate.call_args_list[2].args[0]
+        data = json.loads(write[1]["content"])
+        self.assertEqual(data["delivery"], {"format": "PDF", "content_source": "this report", "renderer": "Nex"})
+        self.assertEqual(data["goal"], goal["prompt"])
+        self.assertEqual(self.goals.detail(goal["id"])["latest"], "Four samples passed.")
+
     def test_worker_publishes_inline_after_removal_from_an_original_pdf_task(self):
         goal = self.save()
         disabled = self.goals.set_pdf_format(goal["id"], goal["revision"], None)

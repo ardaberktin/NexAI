@@ -253,7 +253,8 @@ class PDFRoutingTests(unittest.TestCase):
                 return '{"sources":["none"]}'
             if prompt == GOAL_STATE_PROMPT:
                 return "{}"
-            self.assertEqual(prompt, EXECUTE)
+            self.assertTrue(prompt.startswith(EXECUTE))
+            self.assertEqual(data["delivery"], {"format": "PDF", "content_source": "this report", "renderer": "Nex"})
             return "NO_UPDATE" if calls == 0 else update
 
         runner = Goals(self.store, generate=generate)

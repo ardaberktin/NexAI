@@ -82,9 +82,14 @@ def choose_follow_up(generate, data, available_run):
         system += "\nThe user requested a check-in. Use schedule_follow_up."
         if available_run:
             system += " The first run time is already scheduled. Set use_goal_run to true."
+    schema = check_in_schema(available_run) if required else None
+    if answered:
+        finish = {"type": "object", "required": ["name"], "additionalProperties": False,
+                  "properties": {"name": {"enum": ["complete_goal", "leave_as_is"]}}}
+        schema = {"anyOf": [check_in_schema(None), finish]}
     instructions = system
     for _ in range(2):
-        raw = ask(generate, instructions, data, 320, schema=check_in_schema(available_run) if required else None)
+        raw = ask(generate, instructions, data, 320, schema=schema)
         if not raw:
             return None
         tool = normalized_tool(json_object(raw))
