@@ -78,6 +78,10 @@ def tool_object(name, scheduled, goal_type, goal_frequency, goal_start_mode, sou
         required.extend(("query", "frequency", "start"))
     if name == "goal" and goal_type == "check_in":
         properties["check_in"] = {"const": True}
+        properties.pop("target", None)
+        if goal_start_mode == "implicit":
+            properties.pop("start", None)
+            properties.pop("timing", None)
         properties.pop("frequency", None)
         required.extend(("query", "check_in"))
     if name == "goal" and goal_type == "mail_watch":

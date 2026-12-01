@@ -436,6 +436,7 @@ class ModelConversationTests(unittest.TestCase):
                 "timing": None,
                 "frequency": None,
             }),
+            "YES",
         ])
         plan = asyncio.run(choose(self.turn, generate))
         self.assertEqual(plan.error, "")
@@ -444,12 +445,16 @@ class ModelConversationTests(unittest.TestCase):
             "query": "Ask whether the Walmart credit card arrived",
             "check_in": True,
         },))
-        self.assertEqual(generate.await_count, 4)
-        messages = generate.await_args.args[0]
+        self.assertEqual(generate.await_count, 5)
+        review = json.loads(generate.await_args.args[0][1]["content"])
+        self.assertEqual(review["owner_request"], self.turn.text)
+        self.assertEqual(review["proposed_follow_up"], plan.tools[0]["query"])
+        messages = generate.await_args_list[-2].args[0]
         self.assertEqual(messages[0]["content"], PLAN_CHECK_IN)
         variants = messages.response_format["json_schema"]["schema"]["properties"]["tools"]["items"]["anyOf"]
         self.assertEqual([tool["properties"]["name"]["const"] for tool in variants], ["goal"])
         self.assertEqual(variants[0]["properties"]["check_in"], {"const": True})
+        self.assertTrue({"target", "start", "timing"}.isdisjoint(variants[0]["properties"]))
 
     def test_goal_start_normalizes_iso_seconds_and_guides_untimed_retry(self):
         self.turn.text = "Remind me tomorrow at 2 pm to send an email"
@@ -482,6 +487,7 @@ class ModelConversationTests(unittest.TestCase):
                 "query": "Ask whether the credit card arrived",
                 "check_in": True,
             }),
+            "YES",
         ])
         recovered = asyncio.run(choose(self.turn, retry))
         self.assertEqual(recovered.error, "")
@@ -490,8 +496,36 @@ class ModelConversationTests(unittest.TestCase):
             "query": "Ask whether the credit card arrived",
             "check_in": True,
         },))
-        feedback = retry.await_args.args[0][-1]["content"]
+        feedback = retry.await_args_list[-2].args[0][-1]["content"]
         self.assertIn("omit both start and timing", feedback)
+
+    def test_check_in_rejects_a_substituted_subject_before_a_goal_can_be_saved(self):
+        self.turn.text = "My amplifier is at the shop. Please ask me later whether it works."
+        self.turn.started = datetime.now(UTC)
+        wrong = tools({"name": "goal", "query": "Ask whether my letter arrived", "check_in": True})
+        generate = AsyncMock(side_effect=[
+            '{"capabilities":["check_in"],"language":"en"}', UNSPECIFIED_PATTERN, self.authorized_request(),
+            wrong, "NO", wrong, "NO",
+        ])
+        plan = asyncio.run(choose(self.turn, generate))
+        self.assertFalse(plan.tools)
+        for index in (4, 6):
+            review = json.loads(generate.await_args_list[index].args[0][1]["content"])
+            self.assertEqual(review["owner_request"], self.turn.text)
+            self.assertEqual(review["proposed_follow_up"], "Ask whether my letter arrived")
+
+    def test_unconstrained_relay_cannot_attach_a_clock_to_an_undated_check_in(self):
+        self.turn.started = datetime.now(UTC)
+        self.turn.text = "My amplifier is at the shop. Afterwards ask me if it works."
+        tomorrow = self.turn.started.astimezone(ZoneInfo(ZONE)).date() + timedelta(days=1)
+        proposal = tools({"name": "goal", "query": self.turn.text, "check_in": True,
+                          "start": f"{tomorrow}T23:00", "timing": "Afterwards"})
+        generate = AsyncMock(side_effect=[
+            '{"capabilities":["check_in"],"language":"en"}', UNSPECIFIED_PATTERN, self.authorized_request(),
+            proposal, proposal,
+        ])
+        self.assertFalse(asyncio.run(choose(self.turn, generate)).tools)
+        self.assertIn("omit both start and timing", generate.await_args.args[0][-1]["content"])
 
     def test_invalid_goal_plan_asks_for_clarification_instead_of_failing_silently(self):
         self.turn.text = "remind me that i'm waiting for my walmart credit card to arrive in the mail"

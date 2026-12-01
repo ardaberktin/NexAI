@@ -137,9 +137,10 @@ class GoalPDFEditTests(unittest.TestCase):
         identifier = goal["id"]
         question = "Did you water the seedlings?"
         choices = ["Yes", "Not yet"]
-        jobs = GoalFollowUpJobs(self.store, lambda *_: json.dumps(
-            {"name": "schedule_follow_up", "question": question, "choices": choices, "use_goal_run": True},
-        ))
+        jobs = GoalFollowUpJobs(self.store, Mock(side_effect=[
+            json.dumps({"subject_words": 'seedlings', "outcome_words": 'watered the seedlings'}),
+            json.dumps({"name": "schedule_follow_up", "question": question, "choices": choices, "use_goal_run": True}),
+        ]))
         jobs.decide(self.anchor)
         before = self.goals.detail(identifier)
         self.assertIsNotNone(before["follow_up"])

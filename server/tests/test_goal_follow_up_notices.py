@@ -75,6 +75,20 @@ class GoalFollowUpNoticeTests(unittest.TestCase):
         self.jobs.deliver(datetime.fromisoformat(follow_up["due"]))
         self.assertEqual(chat_history(self.store)[-1]["follow_up"]["question"], question)
 
+    def test_turkish_notice_uses_the_saved_question_and_local_date_and_time(self):
+        self.goals.save(self.id, self.draft | {"prompt": "Lambam çalışıyor mu diye sor."}, self.now, language="tr")
+        question = "Lambanız tamirden sonra çalışıyor mu?"
+        self.schedule({"days_from_now": 7, "clock": "16:15"}, question)
+        self.generate.side_effect = [
+            json.dumps({"message": "[DAY] günü saat [TIME]’te lambanızın çalışıp çalışmadığını soracağım."}), "YES",
+        ]
+        self.notices.run(self.now)
+        data = json.loads(self.generate.call_args.args[0][1]["content"])
+        self.assertEqual((data["day"], data["time"], data["language"], data["question"]),
+                         ("8 Temmuz", "16:15", "tr", question))
+        notice, = chat_history(self.store)
+        self.assertEqual(notice["text"], "8 Temmuz günü saat 16:15’te lambanızın çalışıp çalışmadığını soracağım.")
+
     def test_announces_the_next_check_in_and_discards_an_edited_schedule_during_writing(self):
         goal = self.goals.save(self.id, self.draft, self.now)
         first = self.schedule({"start": "2026-07-08T16:15"}, "Did your replacement card arrive?")

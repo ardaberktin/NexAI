@@ -29,6 +29,11 @@ class GoalChatReceiptTests(unittest.TestCase):
                          "choices": ["I have them", "Still waiting"]}
         self.sentence = "On [DAY] at [TIME], I’ll ask whether you’ve picked up the keys."
 
+    def check_in_jobs(self):
+        return GoalFollowUpJobs(self.store, Mock(side_effect=[
+            '{"subject_words":"keys","outcome_words":"keys"}', json.dumps(self.decision),
+        ]))
+
     def private_turn(self, request, draft):
         with self.store.privacy.transaction(write=True) as db:
             db.execute("INSERT INTO requests VALUES(?,?,?,?,?,'ready',?,?)",
@@ -43,7 +48,7 @@ class GoalChatReceiptTests(unittest.TestCase):
             self.private_turn(request, None)
         with self.store.privacy.transaction(write=True) as db:
             db.execute("UPDATE requests SET state='failed'")
-        jobs = GoalFollowUpJobs(self.store, Mock(return_value=json.dumps(self.decision)))
+        jobs = self.check_in_jobs()
         jobs.decide(self.start)
         self.assertTrue(all(item["state"] == "failed" for item in inbox(self.store.privacy)["items"]))
         notices = GoalFollowUpNotices(self.store, Mock(side_effect=[json.dumps({"message": self.sentence}), "YES"]))
@@ -64,7 +69,7 @@ class GoalChatReceiptTests(unittest.TestCase):
         goals = Goals(self.store)
         goals.save(self.goal, self.draft, self.start, request=self.draft["prompt"], check_in=True)
         self.private_turn(self.goal, "The goal is saved. A time has not been set.")
-        GoalFollowUpJobs(self.store, Mock(return_value=json.dumps(self.decision))).decide(self.start)
+        self.check_in_jobs().decide(self.start)
         saved = goals.detail(self.goal)["follow_up"]
         with self.store.connect() as db:
             db.execute("UPDATE goal_follow_up_notices SET text=?,created=?,next_try=NULL",
@@ -95,7 +100,7 @@ class GoalChatReceiptTests(unittest.TestCase):
         goals.save(self.goal, self.draft | {"revision": first["revision"], "prompt": "Ask about the office keys."},
                    self.start, check_in=True, chat_request_id=edit)
         self.private_turn(edit, "The edited goal is saved.")
-        jobs = GoalFollowUpJobs(self.store, Mock(return_value=json.dumps(self.decision)))
+        jobs = self.check_in_jobs()
         jobs.decide(self.start)
         notices = GoalFollowUpNotices(self.store, Mock(side_effect=[json.dumps({"message": self.sentence}), "YES"]))
         notices.run(self.start)

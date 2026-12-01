@@ -53,8 +53,13 @@ def display_time(local):
     return f"{day} at {clock}"
 
 
-def schedule_labels(local):
-    return f"{local:%B} {local.day}", f"{local:%-I:%M %p}"
+def schedule_labels(local, language="en"):
+    from babel.dates import format_skeleton, format_time
+
+    locale = "tr_TR" if language == "tr" else "en_US"
+    day = format_skeleton("MMMMd", local, locale=locale)
+    clock = format_time(local, format="short", locale=locale)
+    return day, " ".join(clock.split())
 
 
 def parse_schedule(data, anchor, previous_time):

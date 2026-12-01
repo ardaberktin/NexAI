@@ -19,6 +19,7 @@ from nex.conversation.clock_planning import PLAN_CLOCK
 from nex.conversation.clock_tool import WRITE_CLOCK
 from nex.conversation.goal_authorization import CHECK_REQUEST
 from nex.conversation.goal_edit_receipt import VERIFY_WATCH, WRITE_WATCH
+from nex.conversation.goal_plans import VERIFY_CHECK_IN_SUBJECT
 from nex.conversation.mail_planning import PLAN_MAIL
 from nex.conversation.mail_watch_plan import (
     CHOOSE_MAIL_ACTION,
@@ -102,7 +103,7 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             return json.dumps({"notice": text})
         if prompt == VERIFY_WEB:
             return web_verdict
-        if prompt in {VERIFY_GOAL, VERIFY_GOAL_PLAN, VERIFY_WATCH}:
+        if prompt in {VERIFY_GOAL, VERIFY_GOAL_PLAN, VERIFY_CHECK_IN_SUBJECT, VERIFY_WATCH}:
             return "YES"
         if prompt == VERIFY_TOOL_REPLY:
             gmail, goal = current_tools.get("gmail"), current_tools.get("goal", {})

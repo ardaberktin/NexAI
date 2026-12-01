@@ -15,6 +15,11 @@ LOCAL_START = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?:Z|[+-]
 
 
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+VERIFY_CHECK_IN_SUBJECT = """Does the proposed follow-up ask about the same subject and outcome the owner wants
+Nex to ask them about later? Accept an accurate paraphrase in the owner's language. Resolve references
+using conversation only when needed. Reject a different object, a different outcome or a statement that
+the uncertain outcome has already happened. The scheduler handles timing separately. Reply YES or NO."""
+
 MCP_GOAL_PLAN = """Save the requested connected-tool goal in one goal tool. Preserve the requested action,
 details, and the exact connection names from mcp_sources in query. Use the separately determined
 mcp_frequency for frequency. For a recurring goal include the first future local start and omit timing.
@@ -35,6 +40,11 @@ def validate_goal_action(tools, review):
     if not review or not tools:
         return
     tool, *other = tools
+    if start_mode := review.get("new_check_in_start"):
+        if other or tool["name"] != "goal" or not tool.get("check_in") or "target" in tool or tool.get("frequency"):
+            raise GoalPlanError("Propose a single new personal check-in with no fixed recurrence.")
+        if start_mode == "implicit" and (tool.get("start") or tool.get("timing")):
+            raise GoalPlanError("The owner left the check-in time open. Please omit both start and timing.")
     if "mcp_frequency" in review:
         validate_connected_goal(tool, other, review)
     if review.get("edit_target") and tool["name"] not in {"goal", "manage_goal"}:
@@ -158,7 +168,11 @@ async def review_goal_plan(turn, tool, generate, data):
         if start and await matches_deadline(turn, tool, start, data, generate):
             return
     review = {**data, "proposal": tool}
-    if yes_no(await generate(model_messages(VERIFY_GOAL_PLAN, review), 8)) is not True:
+    instructions = VERIFY_GOAL_PLAN
+    if tool.get("check_in") and start is None and not target and not data["goal_references"]:
+        instructions = VERIFY_CHECK_IN_SUBJECT
+        review = {"owner_request": turn.text, "conversation": data.get("history", []), "proposed_follow_up": tool["query"]}
+    if yes_no(await generate(model_messages(instructions, review), 8)) is not True:
         raise GoalPlanError(
             "Recheck the start and frequency fields, whether the user needs a check-in, and any referenced goal. "
             "Ask a clarification if needed."
@@ -167,7 +181,7 @@ async def review_goal_plan(turn, tool, generate, data):
 
 def known_new_goal_schedule(turn, tool, start, data):
     if tool.get("check_in"):
-        return start is None
+        return start is None and tool.get("query", "").strip() == turn.text.strip()
     if tool.get("frequency") and "timing" not in tool:
         return True
     match = SCHEDULE.fullmatch(tool["timing"].strip().rstrip(".,?!")) if tool.get("timing") else None

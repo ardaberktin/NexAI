@@ -395,9 +395,10 @@ class GoalPDFRemovalTests(unittest.TestCase):
     def test_disabling_cancels_pending_follow_up_copy_and_leaves_question_answerable(self):
         goal = self.save("Seedling check", check_in=True)
         question = "Did you water the seedlings?"
-        jobs = GoalFollowUpJobs(self.store, lambda *_: json.dumps(
-            {"name": "schedule_follow_up", "question": question, "choices": ["Yes", "Not yet"], "use_goal_run": True},
-        ))
+        jobs = GoalFollowUpJobs(self.store, Mock(side_effect=[
+            json.dumps({"subject_words": 'Seedling check', "outcome_words": 'update on Seedling check'}),
+            json.dumps({"name": "schedule_follow_up", "question": question, "choices": ["Yes", "Not yet"], "use_goal_run": True}),
+        ]))
         jobs.decide(self.anchor)
         follow_up = self.goals.detail(goal["id"])["follow_up"]
         due = datetime.fromisoformat(follow_up["due"])

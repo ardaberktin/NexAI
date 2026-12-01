@@ -1,3 +1,4 @@
+babel==2.19.0
 feedparser==6.0.14
 markdown-it-py==4.3.0
 mcp-types==2.3.0

@@ -143,7 +143,12 @@ class ChatGoalManagementTests(unittest.TestCase):
     def schedule_check_in(self):
         def schedule(messages, _):
             data = json.loads(messages[1]["content"])
-            if data["goal"] != self.card["prompt"]:
+            if "saved_task" in data and "owner_words" not in data:
+                self.assertEqual(data["saved_task"], self.card["prompt"])
+                return '{"subject_words":"replacement library pass","outcome_words":"arrived"}'
+            if "owner_words" in data:
+                self.assertEqual(data["owner_words"]["subject_words"], "replacement library pass")
+            elif data["goal"] != self.card["prompt"]:
                 return '{"name":"leave_as_is"}'
             if "question" in data:
                 return '{"days_from_now":4,"clock":"17:00"}'

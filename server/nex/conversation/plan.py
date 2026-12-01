@@ -457,6 +457,7 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
     names = SCHEDULE_TOOLS | {tool["name"] for tool in tools}
     available = None
     frequency = pattern = None
+    check_in_start = None
     if not connected and "edit_target" not in context and (goal_type or (proposal and proposal["name"] == "goal")):
         pattern, problem = await requested_schedule(context, generate, check_in=goal_type == "check_in")
         if problem:
@@ -468,6 +469,7 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
 
             return await plan_personal_reminder(turn, context, generate, clock=pattern.clock)
         if goal_type == "check_in":
+            check_in_start = pattern.first_start if not pattern.clock else "clock"
             # A check-in is conditional on the user's answer. Its requested delivery clock is not a fixed recurrence.
             pattern = None
         elif pattern.kind == "interval":
@@ -496,7 +498,9 @@ async def select_schedule(turn, generate, data, proposal=None, tools=(), *, goal
     }
     if proposal and proposal["name"] == "agenda" and date_selection(proposal):
         review["agenda_dates"] = {key: proposal[key] for key in ("start_date", "end_date") if key in proposal}
-    schema = plan_schema(names, goal_type=selected_type, goal_frequency=frequency)
+    schema = plan_schema(names, goal_type=selected_type, goal_frequency=frequency, goal_start_mode=check_in_start)
+    if check_in_start:
+        context["new_check_in_start"] = check_in_start
     if "mcp_tools" in context:
         instructions += MCP_PROMPT + "For a saved goal, preserve named MCP sources and their purpose in query."
     return await generate_plan(turn, generate, plan_messages(turn, instructions, review, names, schema),
