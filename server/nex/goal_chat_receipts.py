@@ -6,11 +6,12 @@ from .feed import stamp
 
 
 def resolve_receipts(db, root, items):
-    ready = {(item["id"], item["goal_id"]): item for item in items if item["state"] == "ready" and item["goal_id"]}
-    if not ready:
+    requests = {(item["id"], item["goal_id"]): item for item in items
+                if item["state"] in {"ready", "failed"} and item["goal_id"]}
+    if not requests:
         return
     db.execute("ATTACH DATABASE ? AS workspace", ((root / "memory.sqlite").resolve().as_uri() + "?mode=ro",))
-    ids = [request for request, _ in ready]
+    ids = [request for request, _ in requests]
     keys = ",".join("?" for _ in ids)
     rows = db.execute(f"""
         WITH active AS (
@@ -26,15 +27,16 @@ def resolve_receipts(db, root, items):
               (n.next_try IS NOT NULL AND f.cancelled=0 AND f.published_at IS NULL AND f.goal_id IN active))
     """, [*ids, *ids])
     for request, goal, text in rows:
-        item = ready.get((request, goal))
+        item = requests.get((request, goal))
         if item is None:
             continue
-        if text is None:
+        if text is None and item["state"] == "ready":
             item.update(state="working", answer=None)
-        elif item["answer"] != text:
-            # Preserve the delivered receipt in private history even if its goal is deleted later.
-            db.execute("UPDATE requests SET answer=? WHERE id=?", (text, request))
-            item["answer"] = text
+        elif text and (item["state"] == "failed" or item["answer"] != text):
+            # The scheduler verified this notice after Chat attempted its initial confirmation.
+            updated = datetime.now(UTC)
+            db.execute("UPDATE requests SET state='ready',answer=?,updated=? WHERE id=?", (text, updated.timestamp(), request))
+            item.update(state="ready", answer=text, updated_at=stamp(updated))
 
 
 def migrate_chat_receipts(db, root):

@@ -35,6 +35,31 @@ class GoalChatReceiptTests(unittest.TestCase):
                        (request, "mac", json.dumps({"text": self.draft["prompt"]}), "", time(), time(), draft))
             db.execute("INSERT INTO request_goals VALUES(?,?)", (request, self.goal))
 
+    def test_verified_notice_recovers_only_its_own_failed_private_confirmation(self):
+        goals = Goals(self.store)
+        goals.save(self.goal, self.draft, self.start, check_in=True, chat_request_id=self.goal)
+        unrelated = str(uuid4())
+        for request in (self.goal, unrelated):
+            self.private_turn(request, None)
+        with self.store.privacy.transaction(write=True) as db:
+            db.execute("UPDATE requests SET state='failed'")
+        jobs = GoalFollowUpJobs(self.store, Mock(return_value=json.dumps(self.decision)))
+        jobs.decide(self.start)
+        self.assertTrue(all(item["state"] == "failed" for item in inbox(self.store.privacy)["items"]))
+        notices = GoalFollowUpNotices(self.store, Mock(side_effect=[json.dumps({"message": self.sentence}), "YES"]))
+        notices.run(self.start)
+        with self.store.privacy.transaction(write=True) as db:
+            db.execute("UPDATE requests SET state='pending' WHERE id=?", (self.goal,))
+        self.assertTrue(all(item["answer"] is None for item in inbox(self.store.privacy)["items"]))
+        with self.store.privacy.transaction(write=True) as db:
+            db.execute("UPDATE requests SET state='failed' WHERE id=?", (self.goal,))
+        items = {item["id"]: item for item in inbox(self.store.privacy)["items"]}
+        self.assertEqual(items[self.goal]["state"], "ready")
+        self.assertIn("picked up the keys", items[self.goal]["answer"])
+        self.assertEqual((items[unrelated]["state"], items[unrelated]["answer"]), ("failed", None))
+        goals.delete(self.goal, goals.detail(self.goal)["revision"])
+        self.assertEqual(items, {item["id"]: item for item in inbox(self.store.privacy)["items"]})
+
     def test_upgrade_merges_an_existing_pair_without_changing_the_reminder(self):
         goals = Goals(self.store)
         goals.save(self.goal, self.draft, self.start, request=self.draft["prompt"], check_in=True)
