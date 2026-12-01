@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from nex.follow_up_timing import CHOOSE_TIMING
 from nex.goal_follow_up_jobs import GoalFollowUpJobs
-from nex.goal_follow_up_notices import GoalFollowUpNotices
+from nex.goal_follow_up_notices import GoalFollowUpNotices, write_notice
 from nex.goal_follow_ups import answer
 from nex.goals import Goals
 from nex.store import Store
@@ -41,6 +41,22 @@ class GoalFollowUpNoticeTests(unittest.TestCase):
         self.timing.return_value = json.dumps(timing)
         self.jobs.decide(anchor or self.now)
         return self.goals.detail(self.id)["follow_up"]
+
+    def test_rejected_confirmation_is_revised_and_verified_against_the_saved_card(self):
+        row = {"due": "2026-12-04T20:00:00+00:00", "zone": "America/Phoenix",
+               "language": "en", "question": "Does your lamp work?"}
+        draft = "I will ask if your lamp works on [DAY] at [TIME]."
+        revision = "On [DAY] at [TIME], I will ask if your lamp works."
+        self.generate.side_effect = [json.dumps({"message": draft}), "NO", json.dumps({"message": revision}), "YES"]
+
+        result = write_notice(self.generate, row)
+
+        initial, rejected, correction, accepted = [
+            json.loads(call.args[0][1]["content"]) for call in self.generate.call_args_list
+        ]
+        self.assertEqual(correction, initial | {"previous_draft": rejected["draft"]})
+        self.assertEqual(accepted, initial | {"draft": result})
+        self.assertEqual(result, "On December 4 at 1:00 PM, I will ask if your lamp works.")
 
     def test_announces_the_saved_date_and_question_in_chat_before_delivery(self):
         self.goals.save(self.id, self.draft, self.now, language="en")
