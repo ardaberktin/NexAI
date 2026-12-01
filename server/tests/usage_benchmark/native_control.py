@@ -18,8 +18,8 @@ from nex.model_context import ModelMessages
 from .fixtures import restrict_io
 from .rig.run import run
 
-SCOPES = ("activity_planning", "agenda_planning", "clock_planning", "mail_planning", "mail_reminder", "one_time_reminder", "reminder_authorization",
-          "weather_planning", "web_planning")
+SCOPES = ("activity_planning", "agenda_planning", "check_in_request", "clock_planning", "mail_planning",
+          "mail_reminder", "one_time_reminder", "reminder_authorization", "weather_planning", "web_planning")
 
 
 class SchemaCaptured(Exception):
