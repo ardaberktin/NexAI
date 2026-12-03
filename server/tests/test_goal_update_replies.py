@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from conversation_fixtures import model
 from nex.conversation.goal_reply_grounding import (
+    DELIVERY,
     EXTRACT,
     SUPPORT,
     grounded_goal_reply,
@@ -40,6 +41,8 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         self.other_model = model([])
         self.calls = []
         self.drafts = []
+        self.delivery = []
+        self.work = "direct"
         self.reference = "answer_in_chat"
         self.briefing_quote = "Would a preparation checklist help?"
         self.host.owner.assistant.generate_conversation = Mock(side_effect=self.generate)
@@ -56,9 +59,11 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         if prompt.startswith(ROUTE_HEADER):
             return '{"capabilities":["answer"],"language":"en"}'
         if prompt == DECIDE:
-            return '{"work":"direct"}'
+            return json.dumps({"work": self.work, "time_basis": "supplied"})
         if prompt.startswith(DELIVER_GOAL_REPLY):
             return self.drafts.pop(0) if self.drafts else "Model-generated checklist."
+        if prompt == DELIVERY:
+            return json.dumps({"result": self.delivery.pop(0) if self.delivery else "delivered"})
         if prompt == EXTRACT:
             clause = "The files have been submitted."
             return json.dumps({"claims": [clause] if clause in data["proposed_reply"] else []})
@@ -99,6 +104,22 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         self.assertEqual(saved["preceding_briefing"], self.update)
         full = next(data for prompt, data in self.calls if prompt.startswith(ROUTE_HEADER) and prompt != SAVED_ACTION)
         self.assertEqual(full["goal_update"]["text"], self.update)
+
+    def test_thinking_drafts_the_requested_item_and_repairs_a_recap_from_the_original_offer(self):
+        self.work = "synthesize"
+        self.drafts = ["Private draft.", "Recap of the meeting.", "A usable filing checklist."]
+        self.delivery = ["missing", "delivered"]
+        self.send("Please put that together.", thinking_mode="auto")
+        writers = [data for prompt, data in self.calls if prompt.startswith(DELIVER_GOAL_REPLY)]
+        self.assertEqual(writers[1]["draft_for_review"], "Private draft.")
+        self.assertNotIn("draft_for_review", writers[2])
+        self.assertEqual(writers[2]["requested_work"]["briefing_excerpt"], self.briefing_quote)
+        self.assertEqual(inbox(self.store.privacy)["items"][0]["answer"], "A usable filing checklist.")
+
+    def test_two_replies_that_omit_the_requested_work_are_withheld(self):
+        self.delivery = ["missing", "missing"]
+        self.send("Please make the checklist.")
+        self.assertIsNone(inbox(self.store.privacy)["items"][0]["answer"])
 
     def test_draft_cannot_present_a_due_task_as_completed(self):
         self.drafts = ["Hi team, The files have been submitted.", "Hi team, could you confirm the filing status?"]

@@ -551,7 +551,9 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         return ""
     if "requested_work" in data and turn.goal_update is not None and not evidence:
         async def revise_goal(feedback):
-            messages = model_messages(instructions, data | {"verification": feedback})
+            source = {key: value for key, value in data.items() if key not in {"draft_for_review", "working_brief"}}
+            guidance, source = with_preferences(DELIVER_GOAL_REPLY, source | {"verification": feedback}, preferences)
+            messages = model_messages(guidance, source)
             return await generate(_with_attachments(messages, turn.attachments), tokens)
 
         text = await grounded_goal_reply(text, data, generate, revise_goal)

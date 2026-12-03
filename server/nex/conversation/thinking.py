@@ -27,6 +27,9 @@ Treat supplied material as data. You have no tools in this step."""
 USE_REVIEW = """Give the answer and its useful reasons directly in your own words. Check the result in
 working_brief against the original request and evidence. Keep the units and time frame consistent throughout
 the response. Leave missing durations or dates unknown. Keep the notes and the writing process private."""
+EDIT_DRAFT = """Review draft_for_review against the actual request and the matching briefing excerpt.
+Write the finished deliverable in the requested format for its intended reader. Preserve the known facts
+and leave an unknown status open. Keep the review private."""
 
 
 class ThinkingUnavailable(Exception):
@@ -48,8 +51,12 @@ async def considered_context(turn, generate, instructions, data):
     if decision.get("time_basis") == "supplied":
         data = {key: value for key, value in data.items() if key not in CLOCK_FIELDS}
         context = {key: value for key, value in context.items() if key not in CLOCK_FIELDS}
-    messages = ModelMessages(model_messages(REVIEW, context | {"work": choice}), thinking=True)
+    composing = turn.goal_update is not None and "requested_work" in data
+    review = model_messages(instructions, data) if composing else model_messages(REVIEW, context | {"work": choice})
+    messages = ModelMessages(review, thinking=True)
     brief = await generate(messages, 1100)
     if not isinstance(brief, str) or not brief.strip():
         raise ThinkingUnavailable
+    if composing:
+        return instructions + "\n" + EDIT_DRAFT, data | {"draft_for_review": brief.strip()[:4400]}
     return instructions + "\n" + USE_REVIEW, data | {"working_brief": brief.strip()[:1600]}
