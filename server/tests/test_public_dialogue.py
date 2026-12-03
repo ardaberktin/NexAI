@@ -10,7 +10,9 @@ from nex.conversation.quantity_comparison import (
     CONTINUE,
     CURRENT_QUANTITIES,
 )
+from nex.conversation.read_planning import scoped_read
 from nex.conversation.reply import compose
+from nex.conversation.tools import fetch
 from nex.conversation.word_order import (
     ANSWER,
     CRITERION,
@@ -88,6 +90,14 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
                 context = json.loads(prompt[1]["content"])
                 self.assertEqual(context["question"], self.turn.text)
                 self.assertEqual(context["local_time_zone"], self.turn.zone)
+                self.assertNotIn("reference", context)
+
+    async def test_product_help_is_supplied_as_evidence_when_the_model_requests_it(self):
+        plan = await scoped_read(self.turn, {"nex_help"}, {}, None)
+        self.assertFalse(plan.private)
+        evidence = fetch(None, self.turn, plan.tools[0], private=False, coordinates=None)
+        self.assertEqual(evidence.data["goals"]["create_or_edit_in"], "Chat")
+        self.assertEqual(evidence.data["thinking"]["default"], "Auto")
 
     async def test_model_selects_current_labels_and_receives_the_checked_order(self):
         self.turn.history = ({"kind": "question", "text": "Between melon and pear, which comes last alphabetically?"},

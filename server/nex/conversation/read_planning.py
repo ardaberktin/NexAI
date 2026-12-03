@@ -3,11 +3,14 @@
 from .activity_planning import plan_activities
 from .agenda_planning import plan_agenda
 from .mail_planning import plan_mail
+from .plan_validation import Plan
 from .weather_planning import plan_weather
 from .web_planning import plan_web
 
 
 async def scoped_read(turn, names, data, generate):
+    if names == {"nex_help"}:
+        return Plan(({"name": "nex_help"},))
     if names == {"activities"}:
         return await plan_activities(turn, data, generate)
     if names == {"gmail"}:

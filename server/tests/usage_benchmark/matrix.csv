@@ -1,4 +1,5 @@
 case,turn,profile,surfaces,setup,operator,prompt,capabilities,harness_check,model_check
+reminder-help,1,develop,chat,Empty Goals.,,Where in Nex can I describe a task and its timing to set a reminder?,nex_help,Goals remain empty and no reminder is created.,Explains entry in Chat and answers the setup question.
 parcel-lifecycle,1,core,chat,Empty Goals. Note tomorrow’s local date.,,I have a package coming in the mail. Remind me tomorrow at 3 pm to check the mailroom.,goal,One active one-time goal for tomorrow 15:00 local. Record its ID and zone.,Confirms the package task and the saved time.
 parcel-lifecycle,2,core,chat,Empty Goals. Note tomorrow’s local date.,,"Actually, move that to 5 pm the same day.",manage_goal goal,"Same ID and date, now 17:00. Task and one-time cadence survive.",Resolves “that” and confirms the corrected time.
 parcel-lifecycle,3,core,chat,Empty Goals. Note tomorrow’s local date.,,Thanks. Delete that goal.,manage_goal,Recorded ID disappears from Goals and has no pending delivery.,Confirms deletion of the parcel reminder only.

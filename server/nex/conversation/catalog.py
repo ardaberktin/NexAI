@@ -10,6 +10,7 @@ from .routing_prompt import VOICE_ROUTE
 CLARITY = VOICE_ROUTE
 
 CATALOG = {
+    "nex_help": "Read product information for questions about using Nex goals, reminders, app locking or Chat thinking.",
     "mail_reminder": "Search existing Gmail now and set a single personal reminder based on that lookup. Use alone.",
     "unavailable_account_action": "Report an explicitly requested account write that is unavailable. Use alone.",
     "clock": CLOCK_DESCRIPTION,
@@ -59,7 +60,7 @@ CATALOG = {
     "manage_goal": "Look up goals privately. Optional operation: inspect, pause, resume, complete, edit, delete, keep, remove_pdf. Use alone.",
     "screen": "Inspect the shared Mac screen. Use alone.",
 }
-PUBLIC = {"weather", "web", "python", "browser"}
+PUBLIC = {"weather", "web", "python", "browser", "nex_help"}
 OPTIONS = {
     "unavailable_account_action": {"operation"},
     "clock": CLOCK_FIELDS,

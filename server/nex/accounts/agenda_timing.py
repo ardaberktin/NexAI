@@ -4,8 +4,10 @@ from datetime import datetime
 
 
 def timed(stamp):
+    if not isinstance(stamp, str):
+        return None
     try:
-        return datetime.strptime(stamp or "", "%Y-%m-%d %H:%M")
+        return datetime.strptime(stamp, "%Y-%m-%d %H:%M")
     except ValueError:
         # Date-only and all-day items do not supply a clock time.
         return None

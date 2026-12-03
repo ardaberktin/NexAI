@@ -15,6 +15,7 @@ from ..browser_tool import inspect_page
 from ..conversation_history import recent_dialogue
 from ..conversation_recall import selected_questions
 from ..daybook import Daybook, DayContext
+from ..goal_schedule import FREQUENCIES
 from ..goal_writing import mail_context
 from ..news_sources import news_date
 from ..passages import matching_passage
@@ -257,6 +258,14 @@ PRIVATE_TOOLS = {
 def fetch(store, turn, tool, *, private, coordinates):
     name = tool["name"]
     try:
+        if name == "nex_help":
+            return Evidence({"goals": {"create_or_edit_in": "Chat", "inputs": ["task", "timing"],
+                                       "supports": ["one-time reminders", "recurring goals", "connected Gmail watches"],
+                                       "supported_repeat_minutes": list(FREQUENCIES[1:])},
+                             "thinking": {"control": "brain icon in the Chat composer", "default": "Auto",
+                                          "options": ["Auto", "On", "Off"]},
+                             "app_lock": {"iPhone_and_Mac": "Settings → Privacy & Security → Require Biometrics → Don’t Lock",
+                                          "Watch": "Settings → Don’t Lock", "scope": "this device"}})
         if name == "web":
             return web_result(store, turn, tool)
         if name == "browser":
