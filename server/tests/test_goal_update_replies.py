@@ -13,7 +13,7 @@ from nex.conversation.reply_instructions import DELIVER_GOAL_REPLY
 from nex.conversation.routing_prompt import ROUTE_HEADER, SAVED_ACTION
 from nex.conversation.thinking import DECIDE
 from nex.goals import Goals
-from nex.privacy.goal_update_context import REFERENCE
+from nex.privacy.goal_update_context import FULFILL, REFERENCE
 from nex.privacy.requests import inbox
 from nex.store import now
 from test_hosted_accounts import HostedAccountFixture
@@ -36,6 +36,7 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         self.calls = []
         self.drafts = []
         self.reference = "answer_in_chat"
+        self.briefing_quote = "Would a preparation checklist help?"
         self.host.owner.assistant.generate_conversation = Mock(side_effect=self.generate)
 
     def generate(self, messages, *_args, **_options):
@@ -43,7 +44,10 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         data = json.loads(messages[1]["content"])
         self.calls.append((prompt, data))
         if prompt == REFERENCE:
-            return json.dumps({"reference": self.reference, "requested_work": "Prepare a filing checklist."})
+            return json.dumps({"briefing_quote": self.briefing_quote}) if self.reference != "unknown" else "{}"
+        if prompt == FULFILL:
+            method = {"answer_in_chat": "compose", "use_tools": "lookup"}.get(self.reference)
+            return json.dumps({"method": method, "requested_work": "Prepare a filing checklist."})
         if prompt.startswith(ROUTE_HEADER):
             return '{"capabilities":["answer"],"language":"en"}'
         if prompt == DECIDE:
@@ -82,6 +86,7 @@ class GoalUpdateReplyTests(HostedAccountFixture):
 
     def test_follow_up_requiring_tools_keeps_the_briefing_in_the_tool_decision(self):
         self.reference = "use_tools"
+        self.briefing_quote = "design review"
         result = self.send("Can you look up whether that meeting has moved?")
         self.assertEqual(result["engine"], "private_request")
         saved = next(data for prompt, data in self.calls if prompt == SAVED_ACTION)
@@ -105,6 +110,7 @@ class GoalUpdateReplyTests(HostedAccountFixture):
 
     def test_new_subject_and_locked_requests_keep_the_update_out_of_the_answer(self):
         self.reference = "independent"
+        self.briefing_quote = None
         self.assertEqual(self.send("What makes glass transparent?")["text"], "Independent answer.")
         self.assertNotIn(self.update, json.dumps(self.calls[1:]))
         self.calls.clear()
@@ -115,6 +121,20 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         self.reference = "unknown"
         result = self.send("Please do.")
         self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
+
+    def test_related_request_requires_a_reference_present_in_the_delivered_briefing(self):
+        for quote in ("", "The gemstone exhibit opens tomorrow."):
+            with self.subTest(quote=quote):
+                self.briefing_quote = quote
+                result = self.send("What gives those stones their color?")
+                self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
+        self.assertEqual(inbox(self.store.privacy)["items"], [])
+
+    def test_missing_fulfillment_decision_cannot_disclose_an_update_in_a_public_reply(self):
+        self.reference = "invalid_method"
+        result = self.send("What time does it start?")
+        self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
+        self.assertEqual([prompt for prompt, _ in self.calls], [REFERENCE, FULFILL])
 
 
 class GoalReplyEvidenceTests(unittest.IsolatedAsyncioTestCase):
