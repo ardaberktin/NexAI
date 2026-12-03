@@ -1,10 +1,12 @@
 """Follow a delivered briefing through the authenticated Chat endpoint."""
 
 import json
-from unittest.mock import Mock
+import unittest
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 from conversation_fixtures import model
+from nex.conversation.goal_reply_grounding import EXTRACT, SUPPORT, unsupported_claims
 from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC
 from nex.conversation.reply import WRITE
 from nex.conversation.reply_instructions import DELIVER_GOAL_REPLY
@@ -32,6 +34,7 @@ class GoalUpdateReplyTests(HostedAccountFixture):
             self.activity = Goals.record(db, goal, self.delivered_at, "Goal update", self.update, artifact=True)
         self.other_model = model([])
         self.calls = []
+        self.drafts = []
         self.reference = "answer_in_chat"
         self.host.owner.assistant.generate_conversation = Mock(side_effect=self.generate)
 
@@ -46,7 +49,12 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         if prompt == DECIDE:
             return '{"work":"direct"}'
         if prompt.startswith(DELIVER_GOAL_REPLY):
-            return "Model-generated checklist."
+            return self.drafts.pop(0) if self.drafts else "Model-generated checklist."
+        if prompt == EXTRACT:
+            clause = "The files have been submitted."
+            return json.dumps({"claims": [clause] if clause in data["proposed_reply"] else []})
+        if prompt == SUPPORT:
+            return json.dumps({"source_state": "pending", "quote": None})
         if prompt.startswith((WRITE, PUBLIC, FOLLOW_UP)):
             return "Model-generated checklist." if "goal_update" in data else "Independent answer."
         return self.other_model(messages, *_args, **_options)
@@ -81,6 +89,20 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         full = next(data for prompt, data in self.calls if prompt.startswith(ROUTE_HEADER) and prompt != SAVED_ACTION)
         self.assertEqual(full["goal_update"]["text"], self.update)
 
+    def test_draft_cannot_present_a_due_task_as_completed(self):
+        self.drafts = ["Hi team, The files have been submitted.", "Hi team, could you confirm the filing status?"]
+        self.send("Please draft the note.")
+        answer = inbox(self.store.privacy)["items"][0]["answer"]
+        self.assertEqual(answer, "Hi team, could you confirm the filing status?")
+        review = next(data for prompt, data in self.calls if prompt == SUPPORT)
+        self.assertIn(self.update, review["source_messages"])
+        self.assertNotIn(review["claim"], review["source_messages"])
+
+    def test_repeated_unsupported_completion_does_not_reach_the_private_answer(self):
+        self.drafts = ["The files have been submitted."] * 2
+        self.send("Draft that status update.")
+        self.assertNotIn("The files have been submitted.", str(inbox(self.store.privacy)["items"]))
+
     def test_new_subject_and_locked_requests_keep_the_update_out_of_the_answer(self):
         self.reference = "independent"
         self.assertEqual(self.send("What makes glass transparent?")["text"], "Independent answer.")
@@ -93,3 +115,13 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         self.reference = "unknown"
         result = self.send("Please do.")
         self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
+
+
+class GoalReplyEvidenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_confirmed_status_requires_an_actual_source_quote(self):
+        claim = "The package was delivered."
+        source = "The courier confirmed delivery at 16:00."
+        for quote, expected in ((source, []), ("A different delivery receipt.", [claim])):
+            generate = AsyncMock(side_effect=[json.dumps({"claims": [claim]}),
+                                              json.dumps({"source_state": "completed", "quote": quote})])
+            self.assertEqual(await unsupported_claims(claim, [source], generate), expected)

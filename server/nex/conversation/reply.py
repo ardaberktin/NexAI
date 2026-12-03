@@ -38,6 +38,7 @@ from .goal_clarifications import (
 from .goal_edit_receipt import VERIFY_EDIT, VERIFY_WATCH, WRITE_EDIT, WRITE_WATCH
 from .goal_inspection import compose_inspection
 from .goal_management import manage_goal
+from .goal_reply_grounding import grounded_goal_reply
 from .mail_reply import mail_schedule_reply
 from .pdf_tool import create_pdf
 from .plan import Plan, validated
@@ -548,6 +549,12 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         return ""
     if connected and text != reviewed and await unsupported_change(text, connected, generate):
         return ""
+    if "requested_work" in data and turn.goal_update is not None and not evidence:
+        async def revise_goal(feedback):
+            messages = model_messages(instructions, data | {"verification": feedback})
+            return await generate(_with_attachments(messages, turn.attachments), tokens)
+
+        text = await grounded_goal_reply(text, data, generate, revise_goal)
     if not (web and web.sources):
         text = CITATION.sub("", text).replace(" .", ".")
     return without_fenced_code(text) if "python" in evidence else text.strip()
