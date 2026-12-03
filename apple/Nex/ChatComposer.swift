@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 struct ChatComposer: View {
     @ObservedObject var model: Controller
     @ObservedObject var chat: WorkspaceChat
-    let send: (Bool, ChatThinkingMode) -> Void
-    @AppStorage(ChatThinkingMode.preferenceKey) private var thinking: ChatThinkingMode = .auto
+    let send: (Bool, ThinkingMode) -> Void
+    @AppStorage(ThinkingMode.chatPreferenceKey) private var thinking: ThinkingMode = .auto
     @FocusState private var focused: Bool
     @State private var pickingImage = false
 
@@ -26,6 +26,9 @@ struct ChatComposer: View {
                         .buttonStyle(.borderless)
                 }
                 .padding(.horizontal, WorkspaceStyle.inset)
+            }
+            if model.liveState != nil || chat.draft.isEmpty {
+                LiveThinkingPicker().padding(.horizontal, WorkspaceStyle.inset)
             }
             composerBar
         }
@@ -126,9 +129,9 @@ struct ChatComposer: View {
                 #endif
         }
         .menuIndicator(.hidden)
-        .accessibilityLabel("Thinking")
+        .accessibilityLabel("Typed chat thinking")
         .accessibilityValue(thinking.rawValue.capitalized)
-        .help("Thinking (\(thinking.rawValue.capitalized))")
+        .help("Typed chat thinking (\(thinking.rawValue.capitalized))")
     }
 
     @ViewBuilder private var trailingButton: some View {

@@ -26,6 +26,7 @@ from .daybook import Daybook, DayContext
 from .hosted import routes as account_routes
 from .hosted.auth import BadLogin, LoginBusy, ResetInProgress, bearer
 from .hosted.setup import claim_owner
+from .model_context import validated_thinking_mode
 from .models import ModelError
 from .personal_files import PersonalConflict, safe_line
 from .privacy import chat_settings, public, routes
@@ -661,6 +662,11 @@ class API(BaseHTTPRequestHandler):
         live_handled = self.headers.get("X-Nex-Live") == "1" and mode == "voice"
         media_playing = self.headers.get("X-Nex-Media-Playing") == "1"
         conversation = self.headers.get("X-Nex-Watch-Conversation")
+        thinking_mode = self.headers.get("X-Nex-Live-Thinking")
+        if thinking_mode is not None:
+            validated_thinking_mode(thinking_mode)
+            if mode != "voice":
+                raise ValueError("Live thinking applies to voice questions.")
         if conversation is not None and (device != "watch" or mode != "voice" or live_handled
                                          or not re.fullmatch(UUID, conversation)):
             raise ValueError("Invalid Watch conversation.")
@@ -673,7 +679,7 @@ class API(BaseHTTPRequestHandler):
             raise ValueError("The recording is missing its MPEG-4 header.")
         row, fresh = self.app.store.save_recording(
             identifier, device, start, duration, mode, wake, language, data, zone=zone, live_handled=live_handled,
-            watch_conversation=conversation, media_playing=media_playing,
+            watch_conversation=conversation, media_playing=media_playing, live_thinking_mode=thinking_mode,
         )
         self.app.worker.wake.set()
         self.send(recorder_receipt(row), 201 if fresh else 200)

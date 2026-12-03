@@ -58,6 +58,16 @@ jobs:
           xcrun swiftc -warnings-as-errors -o .build/app-lock-check \
             apple/tests/AppAutoLockCheck.swift apple/Nex/AppAutoLock.swift apple/NexWatch/WatchWorkspaceLock.swift
           .build/app-lock-check
+      - name: Check live thinking controls and offline Watch questions
+        if: matrix.scheme == 'Nex macOS'
+        run: |
+          xcrun swiftc -warnings-as-errors -o .build/live-thinking-check \
+            apple/tests/LiveThinkingCheck.swift apple/Nex/{Types,ChatThinking,LiveConversationProtocol}.swift
+          .build/live-thinking-check
+          xcrun swiftc -warnings-as-errors -o .build/watch-question-check \
+            apple/tests/WatchQuestionDeliveryCheck.swift apple/Nex/{Types,Spool,LiveArchive,RecordingSegments,AACSegmentEncoder}.swift \
+            apple/NexWatch/{WatchQuestionDetector,WatchQuestionTicket}.swift apple/WatchSupport/{WatchLink,PhoneWatchInbox}.swift
+          .build/watch-question-check
       - name: Check standalone and existing Mac vision assets
         if: matrix.scheme == 'Nex macOS'
         run: |

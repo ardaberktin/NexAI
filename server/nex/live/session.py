@@ -11,6 +11,7 @@ import httpx
 from ..conversation_history import MAX_EXCHANGES, time_key
 from ..conversation_intent import check_earlier_audio, earlier_question
 from ..conversation_recall import last_recall
+from ..model_context import validated_thinking_mode
 from ..voice_chime import CHIME_PCM
 from ..wake import next_wake_body, spoken_wake_body
 from . import OUTPUT_RATE
@@ -26,8 +27,11 @@ NEXT = object()
 
 class Session:
     def __init__(self, ws, device, language, zone, wake, speech, dialogue, verifier,
-                 *, journal=None, archive_progress=False, gate=None, local_chime=False, opening_chimed=False):
+                 *, journal=None, archive_progress=False, gate=None, local_chime=False, opening_chimed=False,
+                 thinking_mode="off"):
         self.ws, self.device, self.language, self.zone = ws, device, language, zone
+        self.thinking_mode = validated_thinking_mode(thinking_mode)
+        self.turn_thinking_mode = self.thinking_mode
         self.wake, self.speech, self.dialogue = wake, speech, dialogue
         self.listening = speech.listen(language)
         self.verifier = verifier
@@ -65,6 +69,7 @@ class Session:
         await self.event("progress", end=end)
 
     async def start_turn(self, identifier, start):
+        self.turn_thinking_mode = self.thinking_mode
         if self.gate:
             self.candidate_start = start
             return
@@ -107,7 +112,8 @@ class Session:
                 await self.event("not_addressed")
             return
         self.wake = False
-        turn = Turn(identifier, self.device, text, self.language, self.zone, started, self.journal)
+        turn = Turn(identifier, self.device, text, self.language, self.zone, started, self.journal,
+                    thinking_mode=self.turn_thinking_mode)
         self.start_reply(turn, audio)
 
     async def begin_with_question(self, text, *, audio=None):
@@ -120,7 +126,8 @@ class Session:
         await self.chime(identifier)
         self.opening_chimed = False
         await self.event("turn_end", id=identifier, transcript=text)
-        turn = Turn(identifier, self.device, text, self.language, self.zone, datetime.now(UTC), archived=False)
+        turn = Turn(identifier, self.device, text, self.language, self.zone, datetime.now(UTC), archived=False,
+                    thinking_mode=self.thinking_mode)
         self.start_reply(turn, audio)
 
     async def chime(self, identifier):
@@ -138,6 +145,9 @@ class Session:
     def control_result(self, raw):
         message = control_payload(raw)
         kind = message.get("kind")
+        if kind == "thinking_mode":
+            self.thinking_mode = validated_thinking_mode(message.get("mode"))
+            return
         if kind == "weather_location_result" and self.weather_location_supported:
             pending = self.weather_location
         elif kind == "clock_result" and self.clock_supported:

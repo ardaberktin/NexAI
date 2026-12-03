@@ -46,6 +46,7 @@ struct RecordingOptions: Sendable {
     let language: String
     let seconds: Double
     var openingChimed = false
+    var liveThinkingMode: ThinkingMode?
 }
 
 /// A single writer queue owns this instance. Raw mono samples make the open segment recoverable.
@@ -141,6 +142,7 @@ final class RecordingSegments {
         let clip = Clip(id: nexID(), started: timestamp, mode: options.mode, wake: options.wake,
                         language: options.language, sampleRate: sampleRate, timeZone: NexDate.timeZone,
                         openingChimed: options.openingChimed ? true : nil,
+                        liveThinkingMode: options.liveThinkingMode,
                         mediaPlaying: options.mode == .ambient && DeviceAudioPlayback.isPlaying ? true : nil)
         try spool.save(clip)
         let raw = spool.pcm(clip.id)

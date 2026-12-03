@@ -1,0 +1,56 @@
+import Foundation
+
+extension LiveConversation {
+    struct Event: Decodable {
+        let kind: String
+        let id: String?
+        let start: Int?
+        let end: Int?
+        let reply: Reply?
+        let transcript: String?
+        let archiveProgress: Bool?
+        let privacyVersion: Int?
+        let thinkingModeSupported: Bool?
+        let speaker: String?
+    }
+
+    struct Start: Encodable {
+        let language: String
+        let time_zone: String
+        let wake: Bool
+        let local_chime: Bool
+        let opening_chimed: Bool
+        let archive_progress = true
+        var weather_location_supported = true
+        var clock_supported = true
+        let attention_ticket: String?
+        let selective_followups: Bool
+        let daybook_day: String?
+        let daybook_source: String?
+        let daybook_focus: String?
+        var thinking_mode: ThinkingMode = .off
+    }
+
+    struct ClockResult: Encodable {
+        let kind = "clock_result"
+        let id: String
+        let device_clock = DeviceClockReading.current
+    }
+
+    /// A single sender orders mode changes with the microphone frames for the next question.
+    struct ThinkingUpdates {
+        var lastSent: ThinkingMode?
+
+        mutating func update(to mode: ThinkingMode) throws -> URLSessionWebSocketTask.Message? {
+            guard let lastSent, lastSent != mode else { return nil }
+            let data = try JSONEncoder().encode(Control(mode: mode))
+            self.lastSent = mode
+            return .string(String(decoding: data, as: UTF8.self))
+        }
+
+        private struct Control: Encodable {
+            let kind = "thinking_mode"
+            let mode: ThinkingMode
+        }
+    }
+}

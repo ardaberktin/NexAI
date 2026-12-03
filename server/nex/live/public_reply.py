@@ -8,6 +8,7 @@ from ..conversation.plan import Turn as ConversationTurn
 from ..conversation.plan import choose
 from ..conversation.reply import run, spoken_text
 from ..mcp.connections import catalog
+from ..model_context import messages_for_mode
 from ..privacy.requests import queue
 from ..privacy.voice import with_approval_notice
 from ..voice_stream import SpeechChunks
@@ -15,12 +16,14 @@ from ..voice_stream import SpeechChunks
 
 async def public_reply(dialogue, voice, history, emit, locate=None, *, read_clock=None):
     turn = ConversationTurn(voice.id, voice.device, voice.text, voice.language, voice.zone, voice.started,
-                            history=history, journal=voice.journal, spoken=True, exclude=voice.id)
+                            history=history, journal=voice.journal, spoken=True, exclude=voice.id,
+                            thinking_mode=getattr(voice, "thinking_mode", "off"))
     if read_clock is not None:
         turn.device_clock = await read_clock(turn.id)
 
     async def generate(messages, tokens):
-        return await dialogue.complete(dialogue.local, messages, tokens, temperature=0)
+        return await dialogue.complete(dialogue.local, messages_for_mode(messages, turn.thinking_mode),
+                                       tokens, temperature=0)
 
     if not turn.journal:
         turn.mcp_tools = await asyncio.to_thread(catalog, dialogue.memory)
@@ -29,7 +32,8 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
         result = await asyncio.to_thread(queue, dialogue.memory.privacy, turn.id, turn.device, turn.text,
                                          turn.language, turn.zone, journal=turn.journal, screen=plan.screen,
                                          plan=plan, history=history, speaker=voice.speaker,
-                                         asked_at=turn.started.isoformat(), device_clock=turn.device_clock, spoken=True)
+                                         asked_at=turn.started.isoformat(), device_clock=turn.device_clock,
+                                         spoken=True, thinking_mode=turn.thinking_mode)
         try:
             result = await with_approval_notice(result, generate)
         except (httpx.HTTPError, IndexError, KeyError, TypeError, ValueError):

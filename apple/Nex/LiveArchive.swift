@@ -6,7 +6,13 @@ final class LiveArchive {
     private static let rate = 16_000
     private var bytes = Data()
     private var offset = 0
-    private var current: (id: String, start: Int)?
+    private struct Turn {
+        let id: String
+        let start: Int
+        let thinkingMode: ThinkingMode?
+    }
+
+    private var current: Turn?
     private let seedFrames: Int
     private let writer: LiveArchiveWriter
     private let maximumFrames: Int
@@ -39,10 +45,10 @@ final class LiveArchive {
 
     func progressThroughCapturedAudio() { progress(to: end) }
 
-    func start(id: String, sample: Int) {
+    func start(id: String, sample: Int, thinkingMode: ThinkingMode? = nil) {
         guard !closed, UUID(uuidString: id) != nil, sample >= offset, sample < end, current == nil else { return }
         consumeAmbient(to: sample, finish: true)
-        current = (id, sample)
+        current = Turn(id: id, start: sample, thinkingMode: thinkingMode)
     }
 
     func finish(id: String, sample: Int) {
@@ -57,7 +63,7 @@ final class LiveArchive {
             throw NexError.capture("The watch couldn’t save that question. Try speaking again.")
         }
         current = nil
-        let clip = try writer.stageVoice(take(to: last), at: turn.start, id: id)
+        let clip = try writer.stageVoice(take(to: last), at: turn.start, id: id, thinkingMode: turn.thinkingMode)
         writer.encodeStaged(clip)
     }
 
@@ -68,10 +74,10 @@ final class LiveArchive {
         consumeAmbient(to: end, finish: true)
     }
 
-    private func finishTurn(_ turn: (id: String, start: Int), through last: Int) {
+    private func finishTurn(_ turn: Turn, through last: Int) {
         current = nil
         guard last - turn.start >= 2_880 else { return }
-        writer.voice(take(to: last), at: turn.start, id: turn.id)
+        writer.voice(take(to: last), at: turn.start, id: turn.id, thinkingMode: turn.thinkingMode)
     }
 
     private func consumeAmbient(to sample: Int, finish: Bool = false) {
@@ -132,20 +138,21 @@ private final class LiveArchiveWriter: @unchecked Sendable {
         }
     }
 
-    func voice(_ data: Data, at start: Int, id: String) {
+    func voice(_ data: Data, at start: Int, id: String, thinkingMode: ThinkingMode?) {
         queue.async {
             do {
-                let clip = try self.stageVoice(data, at: start, id: id)
+                let clip = try self.stageVoice(data, at: start, id: id, thinkingMode: thinkingMode)
                 try self.encode(clip)
             } catch { self.completed(error.localizedDescription) }
         }
     }
 
-    func stageVoice(_ data: Data, at start: Int, id: String) throws -> Clip {
+    func stageVoice(_ data: Data, at start: Int, id: String, thinkingMode: ThinkingMode?) throws -> Clip {
         try spool.verifySpace()
         let clip = Clip(id: id, started: date(at: start), mode: .voice, wake: false,
                         language: language, sampleRate: rate, timeZone: NexDate.timeZone,
-                        liveHandled: watchConversation == nil, watchConversation: watchConversation)
+                        liveHandled: watchConversation == nil, watchConversation: watchConversation,
+                        liveThinkingMode: thinkingMode)
         try spool.save(clip)
         try samples(data).withUnsafeBytes { try Data($0).write(to: spool.pcm(id), options: .atomic) }
         return clip

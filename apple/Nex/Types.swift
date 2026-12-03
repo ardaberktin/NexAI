@@ -47,6 +47,13 @@ enum NexLanguage: String, CaseIterable, Identifiable {
     var locale: String { self == .tr ? "tr-TR" : "en-US" }
 }
 
+enum ThinkingMode: String, Codable, Sendable {
+    case off, auto, on
+
+    static let chatPreferenceKey = "nex.chat.thinkingMode"
+    static let livePreferenceKey = "nex.live.thinkingMode"
+}
+
 struct Clip: Codable, Identifiable, Sendable {
     let id: String
     let started: Date
@@ -59,6 +66,7 @@ struct Clip: Codable, Identifiable, Sendable {
     var liveHandled: Bool?
     var openingChimed: Bool?
     var watchConversation: String?
+    var liveThinkingMode: ThinkingMode?
     var mediaPlaying: Bool? = nil
 }
 

@@ -186,12 +186,15 @@ class Store:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
             db.execute("BEGIN IMMEDIATE")
-            if "time_zone" not in {column["name"] for column in db.execute("PRAGMA table_info(recordings)")}:
+            columns = {column["name"] for column in db.execute("PRAGMA table_info(recordings)")}
+            if "time_zone" not in columns:
                 db.execute("ALTER TABLE recordings ADD COLUMN time_zone TEXT NOT NULL DEFAULT 'UTC'")
-            if "live_handled" not in {column["name"] for column in db.execute("PRAGMA table_info(recordings)")}:
+            if "live_handled" not in columns:
                 db.execute("ALTER TABLE recordings ADD COLUMN live_handled INTEGER NOT NULL DEFAULT 0")
-            if "watch_conversation" not in {column["name"] for column in db.execute("PRAGMA table_info(recordings)")}:
+            if "watch_conversation" not in columns:
                 db.execute("ALTER TABLE recordings ADD COLUMN watch_conversation TEXT")
+            if "live_thinking_mode" not in columns:
+                db.execute("ALTER TABLE recordings ADD COLUMN live_thinking_mode TEXT")
             db.execute("CREATE INDEX IF NOT EXISTS watch_turns ON recordings(watch_conversation, started) "
                        "WHERE watch_conversation IS NOT NULL")
             if "recall_cursor" not in {column["name"] for column in db.execute("PRAGMA table_info(memory)")}:
@@ -218,13 +221,16 @@ class Store:
         return self.archive.path(identifier)
 
     def save_recording(self, identifier, device, started, duration, mode, wake, language, audio, zone="UTC", *,
-                       live_handled=False, watch_conversation=None, media_playing=False):
+                       live_handled=False, watch_conversation=None, media_playing=False, live_thinking_mode=None):
         sha = hashlib.sha256(audio).hexdigest()
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             previous = db.execute("SELECT * FROM recordings WHERE id=?", (identifier,)).fetchone()
             identity = (device, started, duration, mode, wake, language, sha, zone, live_handled, watch_conversation)
             if previous:
+                # Older relays omit the mode. A retry always keeps the initially accepted choice.
+                if live_thinking_mode and previous["live_thinking_mode"] not in (None, live_thinking_mode):
+                    raise RecordingConflict
                 if tuple(previous[key] for key in (
                     "device", "started", "duration", "mode", "wake", "language", "sha", "time_zone", "live_handled",
                     "watch_conversation"
@@ -237,8 +243,8 @@ class Store:
             on_ssd = self.archive.write(identifier, audio, capacity)
             db.execute(
                 """INSERT INTO recordings(id,device,started,duration,mode,wake,language,sha,time_zone,live_handled,
-                   watch_conversation,size,updated,audio_on_ssd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (identifier, *identity, len(audio), now(), on_ssd),
+                   watch_conversation,live_thinking_mode,size,updated,audio_on_ssd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (identifier, *identity, live_thinking_mode, len(audio), now(), on_ssd),
             )
             row = db.execute("SELECT * FROM recordings WHERE id=?", (identifier,)).fetchone()
             attach_screen(db, row)

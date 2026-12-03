@@ -21,6 +21,7 @@ struct WatchLiveControls: View {
                     Button("Ask a follow-up", systemImage: "mic") { live.start(language: workspace.language) }
                 }
             }
+            LiveThinkingPicker()
             Button("End conversation", systemImage: "stop.circle") { live.stop() }
             if let issue = live.issue { Text(issue).font(.footnote).foregroundStyle(.orange) }
             if let reply = live.reply { MarkdownMessageBody(reply).font(.body) }

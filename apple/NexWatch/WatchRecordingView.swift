@@ -29,6 +29,7 @@ struct WatchRecordingView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(capture.busy || capture.voice)
+            LiveThinkingPicker()
             if let issue = live.issue {
                 WatchLiveIssue(message: issue, reply: live.reply)
             }

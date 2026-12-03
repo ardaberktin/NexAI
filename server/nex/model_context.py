@@ -33,6 +33,20 @@ class ModelMessages(list):
         self.thinking = thinking
 
 
+def validated_thinking_mode(value):
+    if value not in ("off", "on", "auto"):
+        raise ValueError("Choose off, on, or auto for thinking.")
+    return value
+
+
+def messages_for_mode(messages, mode):
+    """Only the explicit review step uses native thinking when a mode is selected."""
+    if mode is None or getattr(messages, "thinking", None) is not None:
+        return messages
+    return ModelMessages(messages, getattr(messages, "response_format", None), thinking=False,
+                         direct=getattr(messages, "direct", False), tools=getattr(messages, "tools", None))
+
+
 def direct_generation(generate):
     """Decode fields and describe receipts directly after the model has interpreted the request."""
     async def direct(messages, tokens):

@@ -12,6 +12,7 @@ enum WatchQuestionDeliveryCheck {
         let clips = try spool.clips()
         guard clips.count == 1, let clip = clips.first else { fatalError("Expected one recorded question") }
         precondition(clip.id == id && clip.watchConversation == conversation && clip.liveHandled == false)
+        precondition(clip.liveThinkingMode == .on)
         precondition(abs((clip.duration ?? 0) - 2.5) < 0.02 && spool.playableDuration(id) != nil)
         try testDelivery(clip, in: spool, root: root)
         try testReply(conversation: conversation, id: id, root: root)
@@ -32,7 +33,7 @@ enum WatchQuestionDeliveryCheck {
             let frame = (700..<712).contains(index) ? voice : quiet
             try archive.append(frame)
             switch detector.accept(frame, listening: true) {
-            case .began(let start): archive.start(id: id, sample: start)
+            case .began(let start): archive.start(id: id, sample: start, thinkingMode: .on)
             case .ended(let end):
                 try archive.saveQuestion(id: id, sample: end)
                 precondition(spool.fm.fileExists(atPath: spool.pcm(id).path) || spool.fm.fileExists(atPath: spool.audio(id).path))
@@ -63,6 +64,11 @@ enum WatchQuestionDeliveryCheck {
         let delivered = try reopened.clips()
         let saved = try reopened.audio(clip)
         precondition(delivered.map(\.id) == [clip.id] && reopened.submitted(clip) && saved == audio)
+        precondition(delivered.first?.liveThinkingMode == .on)
+        var legacy = try JSONSerialization.jsonObject(with: metadata) as! [String: Any]
+        legacy.removeValue(forKey: "liveThinkingMode")
+        let oldClip = try JSONDecoder().decode(Clip.self, from: JSONSerialization.data(withJSONObject: legacy))
+        precondition(oldClip.liveThinkingMode == nil)
     }
 
     private static func testReply(conversation: String, id: String, root: URL) throws {

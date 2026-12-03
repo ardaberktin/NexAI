@@ -1,5 +1,6 @@
 import asyncio
 import importlib.util
+import json
 import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta
@@ -71,6 +72,22 @@ class LiveFollowupTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.finish(phrase)).text, phrase)
         self.dialogue.classify.assert_not_called()
         self.assertFalse(any(call.args[0]["kind"] == "not_addressed" for call in self.socket.send_json.call_args_list))
+
+    async def test_live_control_changes_next_question_in_the_same_session(self):
+        await self.session.begin_with_question("What time is it?")
+        await self.session.playback
+        self.assertEqual(self.dialogue.live_reply.call_args.args[0].thinking_mode, "off")
+        for selected, later in (("on", "auto"), ("auto", "off"), ("off", "on")):
+            self.session.control_result(json.dumps({"kind": "thinking_mode", "mode": selected}))
+            await self.session.start_turn("followup", 0)
+            self.session.control_result(json.dumps({"kind": "thinking_mode", "mode": later}))
+            turn = await self.finish("What should I do next?")
+            self.assertEqual(turn.thinking_mode, selected)
+            self.assertEqual(self.session.thinking_mode, later)
+        for value in (None, True, "unknown", []):
+            with self.assertRaises(ValueError):
+                self.session.control_result(json.dumps({"kind": "thinking_mode", "mode": value}))
+        self.assertEqual(self.session.thinking_mode, "on")
 
     async def test_release_followup_uses_public_topic_even_after_assistant_offers_to_check(self):
         await self.session.begin_with_question("When is GTA Six coming out?")

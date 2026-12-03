@@ -37,6 +37,8 @@ The model backend counts input using its chat tokenizer and reserves space for g
 
 Typed Chat accepts an optional `thinking_mode` of `auto`, `on`, or `off`. Auto asks Nex to classify the work using the request, conversation, and authorized results. When reasoning is selected, Nex reviews the evidence before composing the answer. Models with native thinking also receive a bounded reasoning budget. The brief stays within generation. Queued private requests and interrupted public requests retain their original mode. Older clients that omit the field keep their existing generation behavior.
 
+Live Conversation has its own device preference and defaults to Off. Off sends the question directly through the usual tool and answer workflow with native thinking disabled. On adds a reasoning review, and Auto lets Nex decide for each question from the conversation and available evidence. The live WebSocket accepts `thinking_mode` at startup and advertises `thinking_mode_supported` in its ready event. A client can then send `{"kind":"thinking_mode","mode":"auto"}` (or `on` or `off`) before its next question. Each question keeps the mode it started with through playback, private approval, and recording retries. Watch voice questions carry that choice through the paired iPhone. Older live clients receive Off by default.
+
 Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.
 
 ## Review a change

@@ -7,7 +7,7 @@ final class Controller {
     var pages: [String: WorkspaceHistoryPage] = [:]
     var answer: (String) async throws -> Reply = { _ in throw URLError(.notConnectedToInternet) }
     var requestedAccess = ChatAccess.automatic
-    var requestedThinking: ChatThinkingMode?
+    var requestedThinking: ThinkingMode?
     var requestedUpdate: String?
     var requestedText = ""
     var requestedAttachments: [String] = []
@@ -20,7 +20,7 @@ final class Controller {
     }
 
     func ask(_ question: String, id: String, publishReply: Bool, access: ChatAccess,
-             thinking: ChatThinkingMode, afterGoalUpdate: String?, attachments: [String] = []) async throws -> Reply {
+             thinking: ThinkingMode, afterGoalUpdate: String?, attachments: [String] = []) async throws -> Reply {
         requestedThinking = thinking
         requestedUpdate = afterGoalUpdate
         requestedAccess = access

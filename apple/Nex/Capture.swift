@@ -301,7 +301,8 @@ final class Capture: ObservableObject {
     private func options(for mode: CaptureMode, seed: LiveSeed? = nil) -> RecordingOptions {
         RecordingOptions(mode: mode, wake: mode == .ambient ? wake : seed != nil,
                          language: language.rawValue, seconds: mode == .voice ? 20 : (wake ? 12 : 25),
-                         openingChimed: seed?.openingChimed == true)
+                         openingChimed: seed?.openingChimed == true,
+                         liveThinkingMode: mode == .voice ? LiveThinkingPreference.shared.mode : nil)
     }
 
     private func end(onStopped: (@Sendable () -> Void)? = nil) {

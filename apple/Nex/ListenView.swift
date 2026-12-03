@@ -62,6 +62,7 @@ struct CaptureWorkspaceControls: View {
                     }.buttonStyle(.bordered).disabled(model.playing)
                 }
             }
+            if model.serverProfile != nil { LiveThinkingPicker() }
             if model.playing {
                 Button("Stop playback", action: model.stopPlayback).buttonStyle(.bordered)
             }

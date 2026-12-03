@@ -91,7 +91,7 @@ final class WatchWorkspace: ObservableObject {
         return try decoder.decode(Value.self, from: data)
     }
 
-    func ask(_ text: String, day: DaybookContext?, access: ChatAccess, thinking: ChatThinkingMode,
+    func ask(_ text: String, day: DaybookContext?, access: ChatAccess, thinking: ThinkingMode,
              afterGoalUpdate: String?) async throws -> Reply {
         let request = WatchRequest(.ask, id: nexID(), day: day, text: text,
                                    language: language.rawValue, timeZone: NexDate.timeZone,

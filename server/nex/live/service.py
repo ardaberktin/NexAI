@@ -201,6 +201,7 @@ async def serve_live(ws: WebSocket, device):
                     raise ValueError("Automatic voice approval expired")
             session = Session(ws, device, language, zone, start.get("wake") is True,
                               state.speech, dialogue, state.verifier, journal=journal,
+                              thinking_mode=start.get("thinking_mode", "off"),
                               local_chime=start.get("local_chime") is True,
                               opening_chimed=(initial_question is not None or start.get("wake") is True)
                                              and start.get("opening_chimed") is True,
@@ -211,7 +212,7 @@ async def serve_live(ws: WebSocket, device):
             session.weather_location_supported = start.get("weather_location_supported") is True
             session.clock_supported = start.get("clock_supported") is True
             await session.listening.prime_vad()
-            await session.event("ready", archive_progress=True, privacy_version=1)
+            await session.event("ready", archive_progress=True, privacy_version=1, thinking_mode_supported=True)
             async with asyncio.timeout(900):
                 if initial_question:
                     await session.begin_with_question(initial_question.text, audio=initial_question.audio)

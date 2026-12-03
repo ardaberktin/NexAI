@@ -16,7 +16,7 @@ struct WatchRequest: Codable, Sendable {
     var language: String?
     var timeZone: String?
     var deviceClock: DeviceClockReading?
-    var thinking: ChatThinkingMode?
+    var thinking: ThinkingMode?
     var afterGoalUpdate: String?
     var value: String?
     var offset: Int?
@@ -25,7 +25,7 @@ struct WatchRequest: Codable, Sendable {
     init(_ action: Action, id: String? = nil, cursor: String? = nil, day: DaybookContext? = nil,
          text: String? = nil, language: String? = nil, timeZone: String? = nil, value: String? = nil,
          offset: Int? = nil, body: Data? = nil, deviceClock: DeviceClockReading? = nil,
-         thinking: ChatThinkingMode? = nil, afterGoalUpdate: String? = nil) {
+         thinking: ThinkingMode? = nil, afterGoalUpdate: String? = nil) {
         self.action = action
         self.id = id
         self.cursor = cursor

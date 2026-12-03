@@ -7,7 +7,7 @@ struct WatchChatView: View {
     var prompt = ""
     var day: DaybookContext?
     @State private var draft = ""
-    @AppStorage(ChatThinkingMode.preferenceKey) private var thinking: ChatThinkingMode = .auto
+    @AppStorage(ThinkingMode.chatPreferenceKey) private var thinking: ThinkingMode = .auto
     @State private var messages: [WorkspaceMessage] = []
     @State private var privateExchanges: [PrivateAnswer] = []
     @State private var chatPrivacy: ChatPrivacy?
@@ -89,6 +89,7 @@ struct WatchChatView: View {
                     live.start(language: workspace.language)
                 }
                 .disabled(capture.busy || capture.voice || question != nil)
+                LiveThinkingPicker()
                 if let issue = live.issue {
                     WatchLiveIssue(message: issue, reply: live.reply)
                 }

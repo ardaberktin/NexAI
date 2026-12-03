@@ -38,7 +38,7 @@ extension Controller {
     }
 
     func ask(_ question: String, id: String, context: DaybookContext? = nil, publishReply: Bool = true,
-             access: ChatAccess = .automatic, thinking: ChatThinkingMode? = nil, afterGoalUpdate: String? = nil,
+             access: ChatAccess = .automatic, thinking: ThinkingMode? = nil, afterGoalUpdate: String? = nil,
              languageOverride: NexLanguage? = nil,
              timeZoneOverride: String? = nil, clock: DeviceClockReading? = .current,
              attachments: [String] = []) async throws -> Reply {

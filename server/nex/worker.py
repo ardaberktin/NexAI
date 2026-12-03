@@ -146,7 +146,7 @@ class Worker:
                     attach_reply(self.store, db, row, json.loads(live["reply"]))
 
     def answer_spoken(self, question, preference, exclude):
-        target = question.target
+        target = dict(question.target)
         identifier = target["id"]
         self.voice_streams.start(identifier)
         streamed = False
@@ -157,10 +157,13 @@ class Worker:
             self.voice_streams.publish(identifier, text, language)
 
         speaker = recorded_speaker(self.store, self.engines, question, self.settings.read())
-        history = watch_dialogue(self.store, target) if target["device"] == "watch" and target["watch_conversation"] else ()
+        watch_turn = target["device"] == "watch" and target.get("watch_conversation")
+        history = watch_dialogue(self.store, target) if watch_turn else ()
+        thinking_mode = target.get("live_thinking_mode") or ("off" if watch_turn else None)
         result = public_answer(self.assistant, self.store.privacy, identifier, target["device"],
                                question.text, preference, target["time_zone"], spoken=True,
-                               asked_at=target["started"], speaker=speaker, emit=emit, exclude=exclude, history=history)
+                               asked_at=target["started"], speaker=speaker, emit=emit, exclude=exclude, history=history,
+                               thinking_mode=thinking_mode)
         if not streamed and result["text"]:
             emit(result["text"], result["language"])
         return result | {"speaker": speaker}

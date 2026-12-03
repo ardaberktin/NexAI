@@ -37,9 +37,9 @@ def handoff(assistant, turn, plan, **options):
 
 def answer(assistant, state, identifier, device, text, preference, zone, *, journal=None, force=False, spoken=False,
            asked_at=None, speaker="unverified", emit=None, lookup_only=False, exclude=None, history=(),
-           ask_location=False, location=None):
+           ask_location=False, location=None, thinking_mode=None):
     turn = make_turn(identifier, device, text, preference, zone, asked_at=asked_at, history=history,
-                     journal=journal, spoken=spoken, exclude=exclude)
+                     journal=journal, spoken=spoken, exclude=exclude, thinking_mode=thinking_mode)
     plan = select(assistant, turn)
     if plan.error == "model_unavailable":
         if lookup_only:

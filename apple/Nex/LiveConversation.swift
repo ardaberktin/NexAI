@@ -17,40 +17,6 @@ final class LiveConversation {
         }
     }
 
-    struct Event: Decodable {
-        let kind: String
-        let id: String?
-        let start: Int?
-        let end: Int?
-        let reply: Reply?
-        let transcript: String?
-        let archiveProgress: Bool?
-        let privacyVersion: Int?
-        let speaker: String?
-    }
-
-    struct Start: Encodable {
-        let language: String
-        let time_zone: String
-        let wake: Bool
-        let local_chime: Bool
-        let opening_chimed: Bool
-        let archive_progress = true
-        var weather_location_supported = true
-        var clock_supported = true
-        let attention_ticket: String?
-        let selective_followups: Bool
-        let daybook_day: String?
-        let daybook_source: String?
-        let daybook_focus: String?
-    }
-
-    private struct ClockResult: Encodable {
-        let kind = "clock_result"
-        let id: String
-        let device_clock = DeviceClockReading.current
-    }
-
     private let spool: Spool
     private let weatherLocation = LiveWeatherLocation()
     private let chime: QuestionChime
@@ -111,7 +77,7 @@ final class LiveConversation {
                           wake: wake, local_chime: chime.available, opening_chimed: openingChimed,
                           attention_ticket: opening?.ticket, selective_followups: opening?.selective == true,
                           daybook_day: context?.day, daybook_source: context?.source,
-                          daybook_focus: context?.focus)
+                          daybook_focus: context?.focus, thinking_mode: LiveThinkingPreference.shared.mode)
         try await socket.send(.string(String(decoding: try JSONEncoder().encode(hello), as: UTF8.self)))
         guard case .string(let welcome) = try await socket.receive() else {
             throw NexError.capture("Live Conversation is unavailable.")
@@ -136,7 +102,8 @@ final class LiveConversation {
         input = microphone.continuation
         try await startAudio()
         pump = Task { await self.stageAudio(microphone.stream, to: network.continuation) }
-        let sender = Task { await sendAudio(network.stream, seed: seedAudio, socket: socket) }
+        let initialMode = ready.thinkingModeSupported == true ? hello.thinking_mode : nil
+        let sender = Task { await sendAudio(network.stream, seed: seedAudio, socket: socket, initialMode: initialMode) }
         let mediaMonitor = automaticSession && !endAfterReply ? Task { await closeForOtherAudio() } : nil
         defer {
             sender.cancel()
@@ -172,10 +139,15 @@ final class LiveConversation {
     }
 
     private func sendAudio(_ stream: AsyncThrowingStream<Data, Error>, seed: Data,
-                           socket: URLSessionWebSocketTask) async {
+                           socket: URLSessionWebSocketTask, initialMode: ThinkingMode?) async {
+        var updates = ThinkingUpdates(lastSent: initialMode)
         do {
-            if !seed.isEmpty { try await forward(seed, socket: socket) }
+            if !seed.isEmpty {
+                if let change = try updates.update(to: LiveThinkingPreference.shared.mode) { try await socket.send(change) }
+                try await forward(seed, socket: socket)
+            }
             for try await frame in stream {
+                if let change = try updates.update(to: LiveThinkingPreference.shared.mode) { try await socket.send(change) }
                 receivedMicAudio = true
                 try await forward(frame, socket: socket)
                 consecutiveRouteChanges = 0

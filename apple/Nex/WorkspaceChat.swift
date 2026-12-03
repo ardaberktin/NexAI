@@ -24,7 +24,7 @@ final class WorkspaceChat: ObservableObject {
         let draft: String
         let id: String
         let access: ChatAccess
-        let thinking: ChatThinkingMode
+        let thinking: ThinkingMode
         let afterGoalUpdate: String?
     }
     private var pending: PendingSend?
@@ -197,7 +197,7 @@ final class WorkspaceChat: ObservableObject {
         sendError = nil
     }
 
-    func send(_ model: Controller, web: Bool = false, thinking: ChatThinkingMode = .auto, afterGoalUpdate: String? = nil) async {
+    func send(_ model: Controller, web: Bool = false, thinking: ThinkingMode = .auto, afterGoalUpdate: String? = nil) async {
         let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sending, !value.isEmpty else { return }
         let backup = privateDraftBackup

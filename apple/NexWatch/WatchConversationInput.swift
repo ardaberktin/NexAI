@@ -44,7 +44,7 @@ final class WatchConversationInput {
         case .began(let sample):
             let id = nexID()
             turn = id
-            archive?.start(id: id, sample: sample)
+            archive?.start(id: id, sample: sample, thinkingMode: LiveThinkingPreference.shared.mode)
             return .began
         case .ended(let sample):
             guard let id = turn, let archive else { return nil }

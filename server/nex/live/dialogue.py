@@ -38,6 +38,7 @@ class Turn:
     speaker: str = "unverified"
     coordinates: Coordinates | None = None
     location_requested: bool = False
+    thinking_mode: str = "off"
 
 
 def reply(text, language, sources=(), engine="local_model"):
