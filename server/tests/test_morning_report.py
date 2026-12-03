@@ -127,6 +127,19 @@ class MorningReportTests(unittest.TestCase):
             self.assertEqual(write_report(Mock(return_value=report), "Prepare a report.", {}, 700), body)
         self.assertEqual(write_report(Mock(return_value='{"update":'), "Prepare a report.", {}, 700), "")
 
+    def test_offer_already_in_the_briefing_is_delivered_once(self):
+        body = "The appointment overlaps the deadline.\n\nWould a submission checklist help?"
+        source = json.dumps({"update": body, "offer": "Would a submission checklist help?"})
+        self.assertEqual(write_report(Mock(return_value=source), "Write the briefing.", {}, 700), body)
+
+    def test_conflict_report_keeps_the_model_written_remaining_agenda(self):
+        parts = {"update": "File before the morning review.", "remaining_agenda": "The handoff starts at 14:00.",
+                 "offer": "Would a checklist help?"}
+        generate = Mock(return_value=json.dumps(parts))
+        text = write_report(generate, "Give the whole schedule.", {"deadline_overlaps": [{"task": "Print"}]}, 700)
+        self.assertEqual(text.split("\n\n"), list(parts.values()))
+        self.assertIn("remaining_agenda", generate.call_args.args[0].response_format["json_schema"]["schema"]["required"])
+
     def test_recurrence_keeps_its_local_time_across_daylight_saving(self):
         anchor = datetime(2026, 10, 31, 15, tzinfo=UTC)
         self.assertEqual(next_local_run("08:00", "America/Los_Angeles", anchor),

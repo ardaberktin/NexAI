@@ -6,7 +6,8 @@ from .goal_writing import ask, json_object
 GUIDANCE = """The supplied deadline_overlaps identify tasks due while meetings are in progress.
 If recommending preparation outside a meeting, plan to finish and submit by its start, when that
 time is still ahead. The deadline itself is the latest on-time submission. The meeting end is too
-late. If a meeting has already started, use the current time and the actual time remaining."""
+late. Give one unambiguous cutoff. Omit alternative advice that might move submission past the
+deadline. If a meeting has already started, use the current time and the actual time remaining."""
 CHECK = """Read the draft's instruction about WHEN to finish or submit the named task.
 The stated due time is a source fact. Extract the cutoff in the advice itself. Resolve mentions of
 an appointment starting or ending with the event's actual start or end. If the advice allows

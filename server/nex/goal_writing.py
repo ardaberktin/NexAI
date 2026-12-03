@@ -23,8 +23,8 @@ MAIL_TRIAGE = (
     "Return only the comma-separated message numbers or NONE."
 )
 
-REPORT_FORMAT = """Return JSON with update and offer. In update, write the complete requested briefing,
-including the remaining agenda after the most important finding. Respect the user's requested format.
+REPORT_FORMAT = """Return JSON with update and offer. In update, lead with the most important finding
+and what it means, then cover the remaining agenda. Respect the user's requested format.
 In offer, write a single natural question asking whether the user would like you to prepare one specific
 piece of work arising from the briefing. Choose something you can actually produce in Chat. Put that
 question and any invitation only in offer. The update itself needs no recap of the proposed help.
@@ -33,6 +33,12 @@ Leave offer empty when there is no useful work to propose, when the requested fo
 the update is NO_UPDATE. Treat deadlines as fixed unless the user has said they are flexible."""
 REPORT_SCHEMA = {"type": "object", "required": ["update", "offer"], "additionalProperties": False,
                  "properties": {"update": {"type": "string"}, "offer": {"type": "string"}}}
+AGENDA_FORMAT = """Use update for the time conflict, its implications and one feasible recommendation.
+Use remaining_agenda for the other commitments requested in the goal. Read through all supplied agenda
+items, including those later in the day. Give each remaining requested appointment its name and time.
+Leave remaining_agenda empty if no other commitment is in scope. Put the single offer only in offer."""
+AGENDA_SCHEMA = REPORT_SCHEMA | {"required": ["update", "remaining_agenda", "offer"],
+                                "properties": {key: {"type": "string"} for key in ("update", "remaining_agenda", "offer")}}
 
 
 def model_messages(system, data, *, schema=None):
@@ -52,8 +58,12 @@ def ask(generate, system, data, tokens, *, schema=None, thinking=None):
 
 
 def write_report(generate, instructions, context, tokens):
-    raw = ask(generate, instructions + "\n" + REPORT_FORMAT, context, tokens + REASONING_BUDGET,
-              schema=REPORT_SCHEMA, thinking=True)
+    instructions += "\n" + REPORT_FORMAT
+    schema = REPORT_SCHEMA
+    if context.get("deadline_overlaps"):
+        instructions += "\n" + AGENDA_FORMAT
+        schema = AGENDA_SCHEMA
+    raw = ask(generate, instructions, context, tokens + REASONING_BUDGET, schema=schema, thinking=True)
     parsed = json_value(raw)
     if not isinstance(parsed, dict):
         # Text-only relays can still return a complete model-written report.
@@ -64,7 +74,13 @@ def write_report(generate, instructions, context, tokens):
     body = body.strip()
     if not body or body.upper().rstrip(".") == "NO_UPDATE":
         return body
-    return "\n\n".join(part for part in (body, offer.strip()) if part)
+    remaining = parsed.get("remaining_agenda", "") if schema is AGENDA_SCHEMA else ""
+    if not isinstance(remaining, str):
+        return ""
+    for paragraph in (remaining.strip(), offer.strip()):
+        if paragraph and " ".join(paragraph.casefold().split()) not in " ".join(body.casefold().split()):
+            body += "\n\n" + paragraph
+    return body
 
 
 def write_update(generate, instructions, context, budget, verify, *, writer=ask):

@@ -45,6 +45,7 @@ from .public_dialogue import writing_task
 from .question_quotes import question_page, select_quotes
 from .read_receipts import compose_read
 from .reply_instructions import (
+    DELIVER_GOAL_REPLY,
     GOAL_FOLLOW_UP,
     REVIEW_REPLY,
     VERIFY_GOAL,
@@ -501,7 +502,12 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions, data = task
         if turn.recalled_chat is not None:
             data = data | {"recalled_chat": turn.recalled_chat}
-    if turn.goal_update is not None:
+    if turn.goal_update and (work := turn.goal_update.get("requested_work")) and not evidence:
+        instructions, data = with_preferences(DELIVER_GOAL_REPLY, {
+            "question": turn.text, "requested_work": work, "language": turn.language,
+            "history": data["history"], "briefing": turn.goal_update["text"],
+        }, preferences)
+    elif turn.goal_update is not None:
         instructions += "\n" + GOAL_FOLLOW_UP
     instructions, data = await considered_context(turn, generate, instructions, data)
     messages = _with_attachments(model_messages(instructions, data), turn.attachments)

@@ -7,6 +7,7 @@ from uuid import uuid4
 from conversation_fixtures import model
 from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC
 from nex.conversation.reply import WRITE
+from nex.conversation.reply_instructions import DELIVER_GOAL_REPLY
 from nex.conversation.routing_prompt import ROUTE_HEADER, SAVED_ACTION
 from nex.conversation.thinking import DECIDE
 from nex.goals import Goals
@@ -39,11 +40,13 @@ class GoalUpdateReplyTests(HostedAccountFixture):
         data = json.loads(messages[1]["content"])
         self.calls.append((prompt, data))
         if prompt == REFERENCE:
-            return json.dumps({"reference": self.reference})
+            return json.dumps({"reference": self.reference, "requested_work": "Prepare a filing checklist."})
         if prompt.startswith(ROUTE_HEADER):
             return '{"capabilities":["answer"],"language":"en"}'
         if prompt == DECIDE:
             return '{"work":"direct"}'
+        if prompt.startswith(DELIVER_GOAL_REPLY):
+            return "Model-generated checklist."
         if prompt.startswith((WRITE, PUBLIC, FOLLOW_UP)):
             return "Model-generated checklist." if "goal_update" in data else "Independent answer."
         return self.other_model(messages, *_args, **_options)
@@ -62,9 +65,9 @@ class GoalUpdateReplyTests(HostedAccountFixture):
                 self.assertTrue(any(prompt == DECIDE for prompt, _ in self.calls))
                 self.assertFalse(any(prompt == SAVED_ACTION or prompt.startswith(ROUTE_HEADER)
                                      for prompt, _ in self.calls))
-                writer = next(data for prompt, data in self.calls if prompt.startswith(WRITE))
-                self.assertEqual((writer["question"], writer["goal_update"]["text"]), (question, self.update))
-                self.assertEqual(writer["goal_update"]["delivered_at"], self.delivered_at)
+                writer = next(data for prompt, data in self.calls if prompt.startswith(DELIVER_GOAL_REPLY))
+                self.assertEqual((writer["question"], writer["briefing"]), (question, self.update))
+                self.assertEqual(writer["requested_work"], "Prepare a filing checklist.")
                 self.assertEqual(inbox(self.store.privacy)["items"][0]["answer"], "Model-generated checklist.")
         with self.store.connect() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM public_chat").fetchone()[0], 0)
