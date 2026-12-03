@@ -113,6 +113,7 @@ final class Controller: ObservableObject {
         spoolRoot = spool
         self.spool = if let profile { try spool.scoped(to: profile.workspaceScope) } else { spool }
         capture = Capture(spool: self.spool)
+        privacy.autoLock.bind(to: profile?.biometricSlot)
         language = NexLanguage(rawValue: saved.string(forKey: "language") ?? "auto") ?? .auto
         handsFree = saved.bool(forKey: "handsFree")
         automaticVoice = saved.object(forKey: "automaticVoice") as? Bool ?? true
@@ -159,6 +160,7 @@ final class Controller: ObservableObject {
         setConnection(connection, featureCacheScope: profile.workspaceScope)
         resetSignInLink = nil
         serverProfile = profile
+        privacy.autoLock.bind(to: profile.biometricSlot)
         #if os(iOS)
         PhoneWatchRelay.shared.accountChanged()
         #endif
@@ -200,6 +202,7 @@ final class Controller: ObservableObject {
         privacy.lock()
         setConnection(nil)
         serverProfile = nil
+        privacy.autoLock.bind(to: nil)
         #if os(iOS)
         PhoneWatchRelay.shared.accountChanged()
         #endif

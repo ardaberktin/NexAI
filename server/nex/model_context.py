@@ -9,6 +9,8 @@ INPUT_TOKENS_PATH = "/v1/chat/completions/input_tokens"
 DEFAULT_CONTEXT = 12288
 TEMPLATE_MARGIN = 8
 LARGE_REPLY_FLOOR = 900
+REASONING_BUDGET = 384
+CHAT_MODEL_TIMEOUT = 120
 HISTORY_FIELDS = ("history", "recent", "earlier_answers", "conversation")
 EVIDENCE_FIELDS = ("tools", "evidence", "cited_pages", "other_tools", "recalled_chat", "active_memory", "goal_state")
 EXCERPT_FIELDS = {"body", "content", "excerpt", "preview", "text", "note"}
@@ -23,18 +25,21 @@ class ContextLimit(ValueError):
 class ModelMessages(list):
     """A normal message list with optional decoding constraints for the model transport."""
 
-    def __init__(self, messages, response_format=None, *, direct=False, tools=None):
+    def __init__(self, messages, response_format=None, *, direct=False, tools=None, thinking=None):
         super().__init__(messages)
         self.response_format = response_format
         self.direct = direct
         self.tools = tools
+        self.thinking = thinking
 
 
 def direct_generation(generate):
     """Decode fields and describe receipts directly after the model has interpreted the request."""
     async def direct(messages, tokens):
+        if getattr(messages, "thinking", None) is True:
+            return await generate(messages, tokens)
         marked = ModelMessages(messages, getattr(messages, "response_format", None), direct=True,
-                               tools=getattr(messages, "tools", None))
+                               tools=getattr(messages, "tools", None), thinking=getattr(messages, "thinking", None))
         return await generate(marked, tokens)
     return direct
 
@@ -57,6 +62,24 @@ def completion_text(messages, payload):
         return json.dumps({key: message[key] for key in ("content", "tool_calls") if key in message},
                           ensure_ascii=False)
     return message["content"].strip()
+
+
+def selected_thinking(messages, fallback=None):
+    if getattr(messages, "direct", False):
+        return False
+    mode = getattr(messages, "thinking", None)
+    return fallback if mode is None else mode
+
+
+def thinking_options(messages, limit, *, disable=False):
+    chosen = selected_thinking(messages)
+    if chosen is None:
+        return {"chat_template_kwargs": {"enable_thinking": False}} if disable else {}
+    options = {"chat_template_kwargs": {"enable_thinking": chosen}}
+    if chosen:
+        # Leave room in the review completion for the brief, including on Qwen.
+        options["reasoning_budget_tokens"] = min(REASONING_BUDGET, limit // 2)
+    return options
 
 
 def input_tokens(payload):

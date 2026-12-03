@@ -7,6 +7,7 @@ struct WatchChatView: View {
     var prompt = ""
     var day: DaybookContext?
     @State private var draft = ""
+    @AppStorage(ChatThinkingMode.preferenceKey) private var thinking: ChatThinkingMode = .auto
     @State private var messages: [WorkspaceMessage] = []
     @State private var privateExchanges: [PrivateAnswer] = []
     @State private var chatPrivacy: ChatPrivacy?
@@ -68,6 +69,7 @@ struct WatchChatView: View {
     private var entry: some View {
         Section {
             TextField("Ask Nex", text: $draft)
+            ChatThinkingPicker(selection: $thinking)
             if question != nil {
                 ProgressView("Waiting for Nex…")
             } else {
@@ -178,7 +180,9 @@ struct WatchChatView: View {
         question = Task {
             defer { question = nil }
             do {
-                let answer = try await workspace.ask(text, day: day, access: access)
+                let previous = WorkspaceMessage.timeline(messages, privateItems: privateExchanges).last
+                let answer = try await workspace.ask(text, day: day, access: access, thinking: thinking,
+                                                     afterGoalUpdate: day == nil ? previous?.goalUpdateID : nil)
                 draft = ""
                 reply = answer
                 if day == nil { await load() }

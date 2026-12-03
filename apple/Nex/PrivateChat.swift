@@ -54,6 +54,7 @@ extension WorkspaceMessage {
     }
 
     var isPrivate: Bool { privateQuestion || privateRequest != nil || privateNotice }
+    var goalUpdateID: String? { role == .update && goalId != nil ? id : nil }
 
     var copyableText: String? {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }

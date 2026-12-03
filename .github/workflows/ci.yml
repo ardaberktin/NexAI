@@ -53,8 +53,11 @@ jobs:
         run: |
           xcrun swiftc -warnings-as-errors -o .build/chat-sync-check \
             apple/tests/WorkspaceChatSyncCheck.swift \
-            apple/Nex/{WorkspaceChat,WorkspaceAPI,Types,PrivateChat,WebLookup,ClockAlert,ChatSpeech}.swift
+            apple/Nex/{WorkspaceChat,WorkspaceAPI,Types,PrivateChat,WebLookup,ClockAlert,ChatSpeech,ChatThinking}.swift
           .build/chat-sync-check
+          xcrun swiftc -warnings-as-errors -o .build/app-lock-check \
+            apple/tests/AppAutoLockCheck.swift apple/Nex/AppAutoLock.swift apple/NexWatch/WatchWorkspaceLock.swift
+          .build/app-lock-check
       - name: Check standalone and existing Mac vision assets
         if: matrix.scheme == 'Nex macOS'
         run: |

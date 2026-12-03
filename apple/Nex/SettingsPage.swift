@@ -17,7 +17,7 @@ struct SettingsPage: View {
             case .notifications:
                 NexNotificationSettings(model: model)
             case .privacy:
-                AuthenticationSettings(autoLock: model.privacy.autoLock, lock: model.lockWorkspace)
+                AuthenticationSettings(autoLock: model.privacy.autoLock, changeDelay: model.privacy.changeDelay, lock: model.lockWorkspace)
                 ChatPrivacySettings(model: model, privacy: model.privacy)
                 #if os(macOS)
                 if model.serverProfile != nil {

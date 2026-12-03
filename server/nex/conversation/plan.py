@@ -120,6 +120,8 @@ class Turn:
     goal_titles: tuple = ()
     thinking: bool | None = None
     clock_timing: "ClockEvidence | None" = field(default=None, init=False, repr=False, compare=False)
+    thinking_mode: str | None = None
+    goal_update: dict | None = None
 
     @property
     def language(self):
@@ -148,6 +150,8 @@ class Turn:
             data["previous_mail_filter"] = self.legacy_mail
         if self.recalled_chat is not None:
             data["recalled_chat"] = self.recalled_chat
+        if self.goal_update is not None:
+            data["goal_update"] = self.goal_update
         return data
 
 

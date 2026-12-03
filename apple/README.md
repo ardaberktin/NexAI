@@ -33,6 +33,14 @@ Run with **Nex iOS** and `generic/platform=iOS`, or **Nex Watch** and `generic/p
 
 Use **Reset My Data** in **Settings → Nex Account** to erase your workspace data from the server. Enter your current password and confirm **Erase My Data**. Nex signs this account out on every device and erases its pending recording queue on the Mac or iPhone where you confirm. Sign back in with the same account to start fresh.
 
+## App lock and Chat thinking
+
+After signing in, **Settings → Privacy & Security → Require Biometrics → Don’t Lock** lets Nex reopen on this iPhone or Mac without a biometric prompt. Enabling it requires biometric confirmation once. The app stores a device-bound workspace session in Keychain. **Lock Nex Now** clears that session and requires biometrics on the next open. Choosing another delay restores timed sessions.
+
+On Apple Watch, **Settings → Don’t Lock** remembers wrist authentication for the current workspace. An open workspace on the paired iPhone is still required. Using **Lock workspace** requires wrist authentication the next time.
+
+The brain icon in the Chat composer selects **Auto**, **On**, or **Off** for thinking. Auto lets Nex decide when a question needs a separate reasoning pass. The picker remembers the choice on each device, including Apple Watch.
+
 ## Optional local wake model
 
 Run `./fetch-wake-model.sh` before building if you want local **Hey Nex** detection on Mac and iPhone. The script downloads the pinned upstream keyword-spotting model and verifies its checksum before copying the necessary files. The normal build works without the weights. Manual voice actions are available when the server is configured. See the [wake model provenance](NexVoiceCapture/Sources/NexVoiceCapture/Models/SOURCE.md) for upstream details.

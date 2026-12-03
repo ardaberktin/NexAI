@@ -16,6 +16,8 @@
 		768776E2B58A6EC07991CC46 /* OwnerKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82CE0DB190A1DBAF0FEDC66B /* OwnerKey.swift */; };
 		4E14FC278E5DC26E2F788225 /* AppPrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05AF987A4A1BE25D80B2C15C /* AppPrivacy.swift */; };
 		FD9CD371BA464C3A98DCCC11 /* AppAutoLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DCCC01 /* AppAutoLock.swift */; };
+		FD9CD371BA464C3A98DDDD11 /* RememberedWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDDD01 /* RememberedWorkspace.swift */; };
+		FD9CD371BA464C3A98DDAA11 /* AppPrivacyInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDAA01 /* AppPrivacyInbox.swift */; };
 		FD9CD371BA464C3A98DCCC12 /* AuthenticationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */; };
 		F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
 		D7805CAFAF6342731D691FDB /* VoiceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */; };
@@ -81,6 +83,8 @@
 		07B3D4DEA07785642E5BFF1F /* OwnerKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82CE0DB190A1DBAF0FEDC66B /* OwnerKey.swift */; };
 		E5B221F5F30FF07873653B86 /* AppPrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05AF987A4A1BE25D80B2C15C /* AppPrivacy.swift */; };
 		FD9CD371BA464C3A98DCCC21 /* AppAutoLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DCCC01 /* AppAutoLock.swift */; };
+		FD9CD371BA464C3A98DDDD21 /* RememberedWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDDD01 /* RememberedWorkspace.swift */; };
+		FD9CD371BA464C3A98DDAA21 /* AppPrivacyInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDAA01 /* AppPrivacyInbox.swift */; };
 		FD9CD371BA464C3A98DCCC22 /* AuthenticationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */; };
 		E9F21134F42FBE467EE168C8 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
 		EB29694B11850C77F66D2615 /* VoiceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */; };
@@ -185,6 +189,7 @@
 		7EF100000000000000002A02 /* ChatPDFCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000002A01; };
 		7EF900000000000000003202 /* PrivateInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF900000000000000003201; };
 		7EF900000000000000003102 /* PrivateChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF900000000000000003101; };
+		FD9CD371BA464C3A98DDBB02 /* ChatThinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDBB01; };
 		7EFB00000000000000005102 /* MessageBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFB00000000000000005101; };
 		7EF100000000000000001602 /* WorkspaceCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000001601; };
 		7EF100000000000000001702 /* DaybookOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000001701; };
@@ -197,6 +202,7 @@
 		7EF100000000000000002A03 /* ChatPDFCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000002A01; };
 		7EF900000000000000003203 /* PrivateInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF900000000000000003201; };
 		7EF900000000000000003103 /* PrivateChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF900000000000000003101; };
+		FD9CD371BA464C3A98DDBB03 /* ChatThinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDBB01; };
 		7EFB00000000000000005103 /* MessageBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFB00000000000000005101; };
 		7EFB00000000000000005104 /* MessageBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFB00000000000000005101; };
 		7EFB00000000000000005202 /* MessageMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFB00000000000000005201; };
@@ -268,6 +274,7 @@
 		6F02089328C1D156503C8CFA /* WatchMicWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F48C67680063E40DF93C081 /* WatchMicWriter.swift */; };
 		0ECDF8E55459F7D0BAD22288 /* WatchSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB4912D3F48E8DBBF92A8753 /* WatchSync.swift */; };
 		FEE9F5F7765A4BB89FBEEE90 /* WatchWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AFFA1FDBDB2FB86110E3B08 /* WatchWorkspace.swift */; };
+		D359FFCADE1A40A991559002 /* WatchWorkspaceLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D359FFCADE1A40A991559001 /* WatchWorkspaceLock.swift */; };
 		D4C062DC0E9C9270B1EFE314 /* WatchRecordingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 796DA2B9FB2CE577C53CD58B /* WatchRecordingView.swift */; };
 		68B60A8A5F77DF0948483687 /* WatchChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08D9AB5E7892DDABBA3F33B3 /* WatchChatView.swift */; };
 		049953CF6A23368600CC8C5F /* WatchTimelineViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAAA1DE8F1A71361BDC5EA22 /* WatchTimelineViews.swift */; };
@@ -287,6 +294,7 @@
 		2C1EAEC39E2A407ECDB2ED02 /* ActivityTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF400000000000000000101 /* ActivityTypes.swift */; };
 		C5A537CB833E0BC9A9D1B46B /* WorkspaceAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000201 /* WorkspaceAPI.swift */; };
 		2F0A67FAE4923B061F2D4E44 /* PrivateChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF900000000000000003101 /* PrivateChat.swift */; };
+		FD9CD371BA464C3A98DDBB04 /* ChatThinking.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDBB01 /* ChatThinking.swift */; };
 		65BA03BFD2A240CDD5B79598 /* PersonalContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000003201 /* PersonalContext.swift */; };
 		647C64403531802AEEC4AD7A /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1FE53C9684021E2A873FA8 /* WatchLink.swift */; };
 		7EFC00200000000000000010 /* WatchWorkspaceRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC00100000000000000010 /* WatchWorkspaceRequest.swift */; };
@@ -360,6 +368,8 @@
 		82CE0DB190A1DBAF0FEDC66B /* OwnerKey.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OwnerKey.swift; sourceTree = "<group>"; };
 		05AF987A4A1BE25D80B2C15C /* AppPrivacy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppPrivacy.swift; sourceTree = "<group>"; };
 		FD9CD371BA464C3A98DCCC01 /* AppAutoLock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppAutoLock.swift; sourceTree = "<group>"; };
+		FD9CD371BA464C3A98DDDD01 /* RememberedWorkspace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RememberedWorkspace.swift; sourceTree = "<group>"; };
+		FD9CD371BA464C3A98DDAA01 /* AppPrivacyInbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppPrivacyInbox.swift; sourceTree = "<group>"; };
 		FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AuthenticationSettings.swift; sourceTree = "<group>"; };
 		8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivacyGate.swift; sourceTree = "<group>"; };
 		4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceEnrollment.swift; sourceTree = "<group>"; };
@@ -457,6 +467,7 @@
 		7EF100000000000000002A01 /* ChatPDFCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatPDFCard.swift; sourceTree = "<group>"; };
 		7EF900000000000000003201 /* PrivateInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateInbox.swift; sourceTree = "<group>"; };
 		7EF900000000000000003101 /* PrivateChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateChat.swift; sourceTree = "<group>"; };
+		FD9CD371BA464C3A98DDBB01 /* ChatThinking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatThinking.swift; sourceTree = "<group>"; };
 		7EFB00000000000000005101 /* MessageBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBody.swift; sourceTree = "<group>"; };
 		7EFB00000000000000005201 /* MessageMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageMarkdown.swift; sourceTree = "<group>"; };
 		7EFB00000000000000005301 /* MarkdownMessageBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownMessageBody.swift; sourceTree = "<group>"; };
@@ -507,6 +518,7 @@
 		1F48C67680063E40DF93C081 /* WatchMicWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMicWriter.swift; sourceTree = "<group>"; };
 		FB4912D3F48E8DBBF92A8753 /* WatchSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSync.swift; sourceTree = "<group>"; };
 		3AFFA1FDBDB2FB86110E3B08 /* WatchWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkspace.swift; sourceTree = "<group>"; };
+		D359FFCADE1A40A991559001 /* WatchWorkspaceLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkspaceLock.swift; sourceTree = "<group>"; };
 		796DA2B9FB2CE577C53CD58B /* WatchRecordingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRecordingView.swift; sourceTree = "<group>"; };
 		08D9AB5E7892DDABBA3F33B3 /* WatchChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchChatView.swift; sourceTree = "<group>"; };
 		CAAA1DE8F1A71361BDC5EA22 /* WatchTimelineViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTimelineViews.swift; sourceTree = "<group>"; };
@@ -597,6 +609,8 @@
 				82CE0DB190A1DBAF0FEDC66B /* OwnerKey.swift */,
 				05AF987A4A1BE25D80B2C15C /* AppPrivacy.swift */,
 				FD9CD371BA464C3A98DCCC01 /* AppAutoLock.swift */,
+				FD9CD371BA464C3A98DDDD01 /* RememberedWorkspace.swift */,
+				FD9CD371BA464C3A98DDAA01 /* AppPrivacyInbox.swift */,
 				FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */,
 				8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */,
 				4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */,
@@ -640,6 +654,7 @@
 				7EF100000000000000002A01 /* ChatPDFCard.swift */,
 				7EF900000000000000003201 /* PrivateInbox.swift */,
 				7EF900000000000000003101 /* PrivateChat.swift */,
+				FD9CD371BA464C3A98DDBB01 /* ChatThinking.swift */,
 				7EF900000000000000004301 /* ClockNotifications.swift */,
 				7EF900000000000000004401 /* IPhoneNativeAlarms.swift */,
 				7EF900000000000000004201 /* ClockAlertCard.swift */,
@@ -768,6 +783,7 @@
 				1F48C67680063E40DF93C081 /* WatchMicWriter.swift */,
 				FB4912D3F48E8DBBF92A8753 /* WatchSync.swift */,
 				3AFFA1FDBDB2FB86110E3B08 /* WatchWorkspace.swift */,
+				D359FFCADE1A40A991559001 /* WatchWorkspaceLock.swift */,
 				796DA2B9FB2CE577C53CD58B /* WatchRecordingView.swift */,
 				08D9AB5E7892DDABBA3F33B3 /* WatchChatView.swift */,
 				CAAA1DE8F1A71361BDC5EA22 /* WatchTimelineViews.swift */,
@@ -949,6 +965,8 @@
 				768776E2B58A6EC07991CC46 /* OwnerKey.swift in Sources */,
 				4E14FC278E5DC26E2F788225 /* AppPrivacy.swift in Sources */,
 				FD9CD371BA464C3A98DCCC11 /* AppAutoLock.swift in Sources */,
+				FD9CD371BA464C3A98DDDD11 /* RememberedWorkspace.swift in Sources */,
+				FD9CD371BA464C3A98DDAA11 /* AppPrivacyInbox.swift in Sources */,
 				FD9CD371BA464C3A98DCCC12 /* AuthenticationSettings.swift in Sources */,
 				F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */,
 				D7805CAFAF6342731D691FDB /* VoiceEnrollment.swift in Sources */,
@@ -1011,6 +1029,7 @@
 				7EF100000000000000002A02 /* ChatPDFCard.swift in Sources */,
 				7EF900000000000000003202 /* PrivateInbox.swift in Sources */,
 				7EF900000000000000003102 /* PrivateChat.swift in Sources */,
+				FD9CD371BA464C3A98DDBB02 /* ChatThinking.swift in Sources */,
 				7EF900000000000000004302 /* ClockNotifications.swift in Sources */,
 				7EF900000000000000004403 /* IPhoneNativeAlarms.swift in Sources */,
 				7EF900000000000000004202 /* ClockAlertCard.swift in Sources */,
@@ -1072,6 +1091,8 @@
 				07B3D4DEA07785642E5BFF1F /* OwnerKey.swift in Sources */,
 				E5B221F5F30FF07873653B86 /* AppPrivacy.swift in Sources */,
 				FD9CD371BA464C3A98DCCC21 /* AppAutoLock.swift in Sources */,
+				FD9CD371BA464C3A98DDDD21 /* RememberedWorkspace.swift in Sources */,
+				FD9CD371BA464C3A98DDAA21 /* AppPrivacyInbox.swift in Sources */,
 				FD9CD371BA464C3A98DCCC22 /* AuthenticationSettings.swift in Sources */,
 				7EF200000000000000000103 /* WeatherLocation.swift in Sources */,
 				7EF200000000000000000203 /* WeatherSharing.swift in Sources */,
@@ -1135,6 +1156,7 @@
 				7EF100000000000000002A03 /* ChatPDFCard.swift in Sources */,
 				7EF900000000000000003203 /* PrivateInbox.swift in Sources */,
 				7EF900000000000000003103 /* PrivateChat.swift in Sources */,
+				FD9CD371BA464C3A98DDBB03 /* ChatThinking.swift in Sources */,
 				7EF900000000000000004303 /* ClockNotifications.swift in Sources */,
 				7EF900000000000000004203 /* ClockAlertCard.swift in Sources */,
 				7EF900000000000000004103 /* ClockAlert.swift in Sources */,
@@ -1219,6 +1241,7 @@
 				6F02089328C1D156503C8CFA /* WatchMicWriter.swift in Sources */,
 				0ECDF8E55459F7D0BAD22288 /* WatchSync.swift in Sources */,
 				FEE9F5F7765A4BB89FBEEE90 /* WatchWorkspace.swift in Sources */,
+				D359FFCADE1A40A991559002 /* WatchWorkspaceLock.swift in Sources */,
 				D4C062DC0E9C9270B1EFE314 /* WatchRecordingView.swift in Sources */,
 				68B60A8A5F77DF0948483687 /* WatchChatView.swift in Sources */,
 				7EFB00000000000000005104 /* MessageBody.swift in Sources */,
@@ -1247,6 +1270,7 @@
 				2C1EAEC39E2A407ECDB2ED02 /* ActivityTypes.swift in Sources */,
 				C5A537CB833E0BC9A9D1B46B /* WorkspaceAPI.swift in Sources */,
 				2F0A67FAE4923B061F2D4E44 /* PrivateChat.swift in Sources */,
+				FD9CD371BA464C3A98DDBB04 /* ChatThinking.swift in Sources */,
 				7EF900000000000000004204 /* ClockAlertCard.swift in Sources */,
 				7EF900000000000000004104 /* ClockAlert.swift in Sources */,
 				65BA03BFD2A240CDD5B79598 /* PersonalContext.swift in Sources */,

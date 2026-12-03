@@ -19,7 +19,15 @@ final class WorkspaceChat: ObservableObject {
     @Published private var sendingMessage: WorkspaceMessage?
     private var archived: [WorkspaceMessage] = []
     private var current: [WorkspaceMessage] = []
-    private var pending: (text: String, draft: String, id: String, access: ChatAccess)?
+    private struct PendingSend {
+        let text: String
+        let draft: String
+        let id: String
+        let access: ChatAccess
+        let thinking: ChatThinkingMode
+        let afterGoalUpdate: String?
+    }
+    private var pending: PendingSend?
     private var privateDraftBackup: String?
     private var privateDraftGeneration = UUID()
     private var cursor: String?
@@ -40,7 +48,7 @@ final class WorkspaceChat: ObservableObject {
 
     func insertReply(to message: WorkspaceMessage) {
         guard message.offersReply, let text = message.copyableText else { return }
-        if message.isPrivate && !replyingPrivately { privateDraftBackup = draft }
+        if (message.isPrivate || message.goalUpdateID != nil) && !replyingPrivately { privateDraftBackup = draft }
         draft = draft.isEmpty ? text + "\n\n" : draft + "\n\n" + text + "\n\n"
         replyInsertion += 1
     }
@@ -189,7 +197,7 @@ final class WorkspaceChat: ObservableObject {
         sendError = nil
     }
 
-    func send(_ model: Controller, web: Bool = false) async {
+    func send(_ model: Controller, web: Bool = false, thinking: ChatThinkingMode = .auto, afterGoalUpdate: String? = nil) async {
         let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sending, !value.isEmpty else { return }
         let backup = privateDraftBackup
@@ -197,8 +205,11 @@ final class WorkspaceChat: ObservableObject {
         let attached = attachments
         let requestAccess: ChatAccess = replyingPrivately ? .privateReply : access
         let text = web && !replyingPrivately ? WebLookup.request(for: value) : value
-        let id = pending.flatMap { $0.text == text && $0.access == requestAccess ? $0.id : nil } ?? nexID()
-        pending = (text, value, id, requestAccess)
+        let retry = pending.flatMap { $0.text == text && $0.access == requestAccess ? $0 : nil }
+        let request = retry ?? PendingSend(text: text, draft: value, id: nexID(), access: requestAccess,
+                                           thinking: thinking, afterGoalUpdate: afterGoalUpdate)
+        let id = request.id
+        pending = request
         sendError = nil
         sending = true
         var question = WorkspaceMessage(id: "q-" + id, role: .user, text: value, date: NexDate.wire(), sources: [])
@@ -213,6 +224,7 @@ final class WorkspaceChat: ObservableObject {
         }
         do {
             let reply = try await model.ask(text, id: id, publishReply: false, access: requestAccess,
+                                            thinking: request.thinking, afterGoalUpdate: request.afterGoalUpdate,
                                             attachments: attached)
             guard generation == privateDraftGeneration else { return }
             if !requestAccess.requiresPrivateReply && reply.engine != "private_request" {

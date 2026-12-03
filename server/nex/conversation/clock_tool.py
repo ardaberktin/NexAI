@@ -8,6 +8,7 @@ from ..goal_writing import json_object, model_messages
 from ..recall_dates import time_zone
 from ..workspace_features import FeatureDisabled
 from .reply_instructions import with_preferences
+from .thinking import considered_context
 
 FIELDS = {"kind", "operation", "label", "duration_seconds", "local_time", "local_at"}
 DESCRIPTION = (
@@ -48,6 +49,7 @@ async def compose_clock(turn, outcome, generate, tokens, preferences):
                          "use ordinary units or a clock time. Either an interval or a deadline suffices.")
     data = turn.prompt() | {"tools": {"clock": outcome}}
     instructions, data = with_preferences(instructions, data, preferences)
+    instructions, data = await considered_context(turn, generate, instructions, data)
     text = await generate(model_messages(instructions, data), tokens)
     return text.strip() if isinstance(text, str) else ""
 

@@ -489,6 +489,8 @@ class API(BaseHTTPRequestHandler):
                                   journal=journal, force=access == "private", standard=access == "standard",
                                   private_reply=access == "private" and data.get("private_reply") is True,
                                   lookup_only=lookup_only, thinking=data.get("thinking"),
+                                  thinking_mode=data.get("thinking_mode"),
+                                  after_goal_update=data.get("after_goal_update"),
                                   followups=self.chat_followups, location=data.get("weather_location"),
                                   ask_location=data.get("weather_location_supported") is True,
                                   device_clock=data.get("device_clock"),

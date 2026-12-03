@@ -129,8 +129,15 @@ private struct WatchRecordingSettings: View {
             Button("Sync recordings", systemImage: "arrow.clockwise") { sync.retryNow() }
                 .disabled(!sync.enabled)
             RecordingNotificationPermission(onEnable: { capture.refreshRecordingAlert() }) { EmptyView() }
+            Toggle("Don’t Lock", isOn: Binding(get: { workspace.dontLock }, set: { enabled in
+                Task { await workspace.changeDontLock(enabled) }
+            }))
+            .disabled(workspace.unlocking || (!workspace.dontLock && !(sync.enabled && sync.reachable)))
+            if let issue = workspace.issue {
+                Text(issue).font(.footnote).foregroundStyle(.secondary)
+            }
             if workspace.features != nil {
-                Button("Lock workspace", systemImage: "lock") { workspace.lock() }
+                Button("Lock workspace", systemImage: "lock") { workspace.lockManually() }
             }
         }
         .navigationTitle("Settings")

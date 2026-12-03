@@ -5,8 +5,11 @@ struct AuthenticationSettings: View {
     private static let custom = -2
 
     @ObservedObject var autoLock: AppAutoLock
+    let changeDelay: (ReauthenticationDelay) async throws -> Void
     let lock: () -> Void
     @State private var editingDelay = false
+    @State private var saving = false
+    @State private var issue: String?
 
     var body: some View {
         Section {
@@ -18,19 +21,26 @@ struct AuthenticationSettings: View {
                 if isCustom { Text(Self.durationLabel(autoLock.delay.seconds)).tag(autoLock.delay.seconds) }
                 Text("Custom…").tag(Self.custom)
                 Text("No Away Timer").tag(ReauthenticationDelay.noAwayTimer.seconds)
+                Text("Don’t Lock").tag(ReauthenticationDelay.dontLock.seconds)
             }
             .pickerStyle(.menu)
+            .disabled(saving)
             Button("Lock Nex Now", systemImage: "lock", action: lock)
+            if let issue { Text(issue).foregroundStyle(.secondary) }
         } header: {
             Text("Authentication")
         } footer: {
-            Text("The timer starts when you leave Nex. New launches and expired Excalibur sessions require biometrics.")
+            if autoLock.delay == .dontLock {
+                Text("Anyone using this unlocked device can open Nex. Lock Nex Now requires biometrics the next time you open it.")
+            } else {
+                Text("The timer starts when you leave Nex. New launches and expired Excalibur sessions require biometrics. Choose Don’t Lock to open Nex without a prompt on this device.")
             #if os(macOS)
-            Text("Locking your Mac also locks Nex.")
+                Text("Locking your Mac also locks Nex.")
             #endif
+            }
         }
         .sheet(isPresented: $editingDelay) {
-            CustomReauthenticationDelay(seconds: autoLock.delay.seconds) { autoLock.setDelay($0) }
+            CustomReauthenticationDelay(seconds: autoLock.delay.seconds, save: save)
         }
     }
 
@@ -43,7 +53,18 @@ struct AuthenticationSettings: View {
             autoLock.delay.seconds
         } set: { seconds in
             if seconds == Self.custom { editingDelay = true }
-            else { autoLock.setDelay(ReauthenticationDelay(seconds: seconds)) }
+            else { save(ReauthenticationDelay(seconds: seconds)) }
+        }
+    }
+
+    private func save(_ delay: ReauthenticationDelay) {
+        guard !saving else { return }
+        saving = true
+        issue = nil
+        Task {
+            defer { saving = false }
+            do { try await changeDelay(delay) }
+            catch { issue = error.localizedDescription }
         }
     }
 

@@ -45,6 +45,7 @@ from .public_dialogue import writing_task
 from .question_quotes import question_page, select_quotes
 from .read_receipts import compose_read
 from .reply_instructions import (
+    GOAL_FOLLOW_UP,
     REVIEW_REPLY,
     VERIFY_GOAL,
     VERIFY_GOAL_FORMAT,
@@ -70,6 +71,7 @@ from .reply_instructions import (
 )
 from .schedule_pattern import unsupported_schedule
 from .skill_tool import call_skill
+from .thinking import ThinkingUnavailable, considered_context
 from .tools import Evidence, bounded, fetch
 from .verify_tool_reply import verify_or_revise
 from .web_citations import followup_issue, merge_pages, review_web_reply, verified_web
@@ -283,6 +285,7 @@ async def compose_goal(turn, goal, generate, tokens, preferences):
             WRITE_GOAL_FORMAT, VERIFY_GOAL_FORMAT)
         data.pop("request")
     guidance, data = with_preferences(guidance, data, preferences)
+    guidance, data = await considered_context(turn, generate, guidance, data)
     instructions = guidance
     for _ in range(2):
         text = await generate(model_messages(instructions, data), tokens)
@@ -317,6 +320,7 @@ async def compose_unsaved_goal(turn, outcome, generate, tokens, preferences):
     if outcome.get("status") in {"no_matching_goal", "no_saved_goals"}:
         data["recent_exchange"] = turn.prompt()["history"][-4:]
     instructions, data = with_preferences(WRITE_UNSAVED_GOAL, data, preferences)
+    instructions, data = await considered_context(turn, generate, instructions, data)
     for attempt in range(2):
         guidance = instructions if attempt == 0 else instructions + "\nRevise the draft to match the tool outcome."
         draft = await generate(model_messages(guidance, data), tokens)
@@ -340,6 +344,7 @@ async def compose_matched(turn, generate, tokens, preferences):
             instructions, data = task
         instructions += "\nThe prior exchange is context. No tool action was taken on the current turn."
     instructions, data = with_preferences(instructions, data, preferences)
+    instructions, data = await considered_context(turn, generate, instructions, data)
 
     async def write():
         return await generate(model_messages(instructions, data), tokens)
@@ -363,7 +368,7 @@ def _with_attachments(messages, attachments):
 
 async def compose(turn, evidence, generate, *, clarify=False, clarification_tool="", preferences="", active_memory=None,
                   verify_actions=False):
-    tokens = 180 if turn.spoken else 420
+    tokens = 320 if turn.spoken else 800
     if not evidence and clarify and clarification_tool in {"recurring_task", "recurring_start"}:
         return await compose_recurring_clarification(turn, clarification_tool, generate, preferences)
     if (read := await compose_read(turn, evidence, generate, tokens)) is not None:
@@ -390,6 +395,7 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         outcome["attached_to_goal"] = bool(pdf.data.get("goal_id"))
         data = {"tools": {"create_pdf": outcome}, "spoken": turn.spoken, **turn.prompt()}
         instructions, data = with_preferences(instructions, data, preferences)
+        instructions, data = await considered_context(turn, generate, instructions, data)
         text = await generate(model_messages(instructions, data), tokens)
         return text.strip() if isinstance(text, str) else ""
     budget = min(4300, 6800 // max(1, len(evidence)))
@@ -489,12 +495,15 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions += "\nUse conversation history to understand references. Only tools describes actions in this turn."
     original_context = data
     public_conversation = not (evidence or clarify or turn.private_chat or turn.journal
-                               or turn.attachments or preferences or active_memory or verify_actions
+                               or turn.goal_update or turn.attachments or preferences or active_memory or verify_actions
                                or any(item.get("private") for item in turn.history))
     if public_conversation and (task := await writing_task(turn, data, generate)):
         instructions, data = task
         if turn.recalled_chat is not None:
             data = data | {"recalled_chat": turn.recalled_chat}
+    if turn.goal_update is not None:
+        instructions += "\n" + GOAL_FOLLOW_UP
+    instructions, data = await considered_context(turn, generate, instructions, data)
     messages = _with_attachments(model_messages(instructions, data), turn.attachments)
     text = await generate(messages, tokens)
     if repeats_previous_reply(original_context, text):
@@ -524,7 +533,7 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
             )
             return await generate(_with_attachments(model_messages(guidance, data), turn.attachments), tokens)
 
-        revised = await verify_or_revise(data["question"], text, current_tools, data["local_time"], generate, revise)
+        revised = await verify_or_revise(data["question"], text, current_tools, original_context["local_time"], generate, revise)
         if (revised and revised != text and web and web.sources
                 and not await verified_web(revised, evidence, turn.text, generate, approvals=approvals)):
             return None
@@ -556,8 +565,11 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None):
         if private and not await asyncio.to_thread(is_enabled, store, "goals"):
             outcome = {"status": "workspace_feature_disabled", "feature": "goals", "saved": False,
                        "detail": off_message("goals")}
-        tokens = 180 if turn.spoken else 420
-        text = await compose_unsaved_goal(turn, outcome, direct_generation(generate), tokens, preferences)
+        tokens = 320 if turn.spoken else 800
+        try:
+            text = await compose_unsaved_goal(turn, outcome, direct_generation(generate), tokens, preferences)
+        except ThinkingUnavailable:
+            text = ""
         return reply(turn, text, "local_model") if text else reply(turn, "", "model_unavailable")
     if plan.error:
         return reply(turn, "", "model_unavailable")
@@ -575,9 +587,11 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None):
     verify_actions = "gmail" in evidence or (turn.private_chat and not evidence)
     if evidence.keys() & {"goal", "manage_goal", "gmail"}:
         generate = direct_generation(generate)
-    text = await compose(turn, evidence, generate, clarify=plan.clarify, clarification_tool=plan.clarification_tool,
-                         preferences=preferences,
-                         active_memory=active_memory, verify_actions=verify_actions)
+    try:
+        text = await compose(turn, evidence, generate, clarify=plan.clarify, clarification_tool=plan.clarification_tool,
+                             preferences=preferences, active_memory=active_memory, verify_actions=verify_actions)
+    except ThinkingUnavailable:
+        text = ""
     if text is None:
         return reply(turn, "", "web_verification_failed", sources)
     if text and turn.private_chat and (web := evidence.get("web")) and web.sources:

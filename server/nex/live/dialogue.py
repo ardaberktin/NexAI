@@ -18,6 +18,8 @@ from ..model_context import (
     input_tokens,
     log_completion,
     response_options,
+    selected_thinking,
+    thinking_options,
 )
 from .public_reply import public_reply
 from .weather_location import Coordinates
@@ -112,17 +114,15 @@ class Dialogue:
     @staticmethod
     def request(messages, limit, *, stream=False, thinking=False, reasoning_effort=None):
         result = {"messages": messages, "max_tokens": limit, "temperature": 0.4, "stream": stream} | response_options(messages)
-        if not thinking:
-            result["chat_template_kwargs"] = {"enable_thinking": False}
-        elif reasoning_effort in {"low", "medium", "high"}:
+        result.update(thinking_options(messages, limit, disable=not thinking))
+        if reasoning_effort in {"low", "medium", "high"} and thinking:
             result["reasoning_effort"] = reasoning_effort
         return result
 
     async def completion_options(self, client, messages, limit, *, temperature, thinking, reasoning_effort,
                                  stream=False, immediate=False):
         qwen = client is self.local and self.local_model_id and self.local_model_id() == "qwen-3.5-4b"
-        if immediate or getattr(messages, "direct", False):
-            thinking = False
+        thinking = False if immediate else selected_thinking(messages, thinking)
         use_thinking = (client is self.mac or bool(qwen)) if thinking is None else thinking
         options = self.request(messages, limit, stream=stream, thinking=use_thinking, reasoning_effort=reasoning_effort)
         if temperature is not None:

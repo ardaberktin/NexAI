@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 struct ChatComposer: View {
     @ObservedObject var model: Controller
     @ObservedObject var chat: WorkspaceChat
-    let send: (Bool) -> Void
+    let send: (Bool, ChatThinkingMode) -> Void
+    @AppStorage(ChatThinkingMode.preferenceKey) private var thinking: ChatThinkingMode = .auto
     @FocusState private var focused: Bool
     @State private var pickingImage = false
 
@@ -41,6 +42,9 @@ struct ChatComposer: View {
                 .menuStyle(.borderlessButton)
                 .frame(width: 28, height: 28)
                 .help("Message options")
+            thinkingMenu
+                .menuStyle(.borderlessButton)
+                .frame(width: 28, height: 28)
             editor.padding(.vertical, 6)
             trailingButton
                 .frame(minWidth: 28, minHeight: 28)
@@ -59,6 +63,7 @@ struct ChatComposer: View {
         #else
         HStack(alignment: .bottom, spacing: 6) {
             options
+            thinkingMenu
             editor.padding(.vertical, 10)
             trailingButton
         }
@@ -110,6 +115,22 @@ struct ChatComposer: View {
             .onChange(of: chat.replyInsertion) { focused = true }
     }
 
+    private var thinkingMenu: some View {
+        Menu {
+            ChatThinkingPicker(selection: $thinking)
+        } label: {
+            Image(systemName: "brain.head.profile")
+                .foregroundStyle(thinking == .on ? WorkspaceStyle.accent : .secondary)
+                #if os(iOS)
+                .frame(width: 40, height: 44)
+                #endif
+        }
+        .menuIndicator(.hidden)
+        .accessibilityLabel("Thinking")
+        .accessibilityValue(thinking.rawValue.capitalized)
+        .help("Thinking (\(thinking.rawValue.capitalized))")
+    }
+
     @ViewBuilder private var trailingButton: some View {
         if canSend {
             Button(chat.sendingPrivately ? "Send privately" : "Send message",
@@ -133,7 +154,7 @@ struct ChatComposer: View {
         #if os(iOS)
         focused = false
         #endif
-        send(web)
+        send(web, thinking)
     }
 
     private func attachImage(_ url: URL) {

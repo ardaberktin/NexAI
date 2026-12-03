@@ -4,16 +4,17 @@ import Foundation
 struct ReauthenticationDelay: Equatable {
     static let immediately = Self(seconds: 0)
     static let noAwayTimer = Self(seconds: -1)
+    static let dontLock = Self(seconds: -3)
     static let maximumSeconds = 12 * 60 * 60
 
     let seconds: Int
 
     init(seconds: Int) {
-        self.seconds = (-1...Self.maximumSeconds).contains(seconds) ? seconds : 0
+        self.seconds = seconds == -3 || (-1...Self.maximumSeconds).contains(seconds) ? seconds : 0
     }
 
     func deadline(from start: ContinuousClock.Instant) -> ContinuousClock.Instant? {
-        guard self != .noAwayTimer else { return nil }
+        guard seconds >= 0 else { return nil }
         return start + .seconds(seconds)
     }
 }
@@ -21,22 +22,41 @@ struct ReauthenticationDelay: Equatable {
 @MainActor
 final class AppAutoLock: ObservableObject {
     private static let preferenceKey = "biometricReauthenticationDelaySeconds"
+    private static let rememberedDeviceKey = "nex.rememberedUnlockDevice"
 
     @Published private(set) var delay: ReauthenticationDelay
     @Published private(set) var isAway = false
     private let defaults: UserDefaults
+    private(set) var deviceSlot: String?
     private var deadline: ContinuousClock.Instant?
     private var expiry: Task<Void, Never>?
     private var attemptedUnlock = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        delay = ReauthenticationDelay(seconds: defaults.object(forKey: Self.preferenceKey) as? Int ?? 0)
+        delay = .immediately
+        bind(to: nil)
+    }
+
+    func bind(to slot: String?) {
+        deviceSlot = slot
+        if let slot, defaults.string(forKey: Self.rememberedDeviceKey) == slot {
+            delay = .dontLock
+        } else {
+            let saved = ReauthenticationDelay(seconds: defaults.object(forKey: Self.preferenceKey) as? Int ?? 0)
+            delay = saved == .dontLock ? .immediately : saved
+        }
     }
 
     func setDelay(_ delay: ReauthenticationDelay) {
+        if delay == .dontLock {
+            guard let deviceSlot else { return }
+            defaults.set(deviceSlot, forKey: Self.rememberedDeviceKey)
+        } else {
+            defaults.removeObject(forKey: Self.rememberedDeviceKey)
+            defaults.set(delay.seconds, forKey: Self.preferenceKey)
+        }
         self.delay = delay
-        defaults.set(delay.seconds, forKey: Self.preferenceKey)
     }
 
     func leave(at now: ContinuousClock.Instant = .now, lock: @escaping @MainActor () -> Void) {

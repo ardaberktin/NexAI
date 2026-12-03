@@ -26,7 +26,8 @@ def prune(db, now):
 def queue(state, identifier, device, text, language, zone, *, journal=None, screen=False,
           speaker="unverified", asked_at=None, exclude=None, mail=None, session=None, coordinates=None,
           assistant=None, action=None, plan=None, history=(), defer=False, device_clock=None,
-          recalled_chat=None, spoken=False, typed_chat=False, attachments=(), agent_loop=False, thinking=None):
+          recalled_chat=None, spoken=False, typed_chat=False, attachments=(), agent_loop=False, thinking=None,
+          thinking_mode=None, goal_update=None):
     data = {"text": text, "language": language, "zone": zone, "screen": screen,
             "needs_location": bool(plan and plan.location and not journal), "exclude": exclude,
             "asked_at": asked_at, "journal": asdict(journal) if journal else None}
@@ -38,6 +39,10 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
         data["attachments"] = list(attachments)
     if agent_loop:
         data["agent_loop"] = True
+    if thinking_mode is not None:
+        data["thinking_mode"] = thinking_mode
+    if goal_update is not None:
+        data["goal_update"] = goal_update
     if plan is not None:
         data.update(tools=list(plan.tools), plan_error=plan.error, clarify=plan.clarify, history=list(history))
         if plan.clarification_tool:

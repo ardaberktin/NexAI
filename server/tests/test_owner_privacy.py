@@ -1,6 +1,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from time import time
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
@@ -40,6 +41,37 @@ class OwnerPrivacyTests(HostedAccountFixture):
         identifier = str(uuid4())
         requests.queue(self.state, identifier, "mac", question, "en", "UTC", speaker="recognized")
         return requests.inbox(self.state)["items"][0]
+
+    def test_remembered_unlock_requires_its_own_proof_and_stays_device_bound(self):
+        phone, mac = self.tokens["iphone"], self.tokens["mac"]
+        regular = self.proof("iphone", self.phone, "unlock")
+        self.request("POST", "privacy/unlock", phone, body=regular | {"purpose": "remember_unlock"}, status=403)
+        challenge = self.request("POST", "privacy/challenge", phone, body={"purpose": "remember_unlock"})
+        proof = signature(self.phone, challenge) | {"purpose": "remember_unlock"}
+        token = self.request("POST", "privacy/unlock", phone, body=proof)["token"]
+        self.request("POST", "privacy/unlock", phone, body=proof, status=403)
+        self.request("GET", "privacy/session", mac, workspace=token, status=403)
+        self.request("GET", "privacy/session", phone, workspace=self.sessions["iphone"], status=403)
+        later = time() + 3 * keys.SESSION_SECONDS
+        with patch("nex.privacy.keys.time", return_value=later):
+            self.request("GET", "privacy/session", phone, workspace=token)
+            self.request("GET", "privacy/session", mac, workspace=self.sessions["mac"], status=403)
+        self.request("POST", "privacy/forget", phone, workspace=token)
+        self.request("GET", "privacy/session", phone, workspace=token)
+        with patch("nex.privacy.keys.time", return_value=later):
+            self.request("GET", "privacy/session", phone, workspace=token, status=403)
+
+    def test_remembered_session_is_revoked_by_lock_or_device_signout(self):
+        phone = self.tokens["iphone"]
+        for operation in ("lock", "signout"):
+            proof = self.proof("iphone", self.phone, "remember_unlock") | {"purpose": "remember_unlock"}
+            token = self.request("POST", "privacy/unlock", phone, body=proof)["token"]
+            if operation == "lock":
+                self.request("POST", "privacy/lock", phone, workspace=token)
+                self.request("GET", "privacy/session", phone, workspace=token, status=403)
+            else:
+                self.accounts.revoke(phone)
+                self.request("GET", "privacy/session", phone, workspace=token, status=401)
 
     def test_phone_approval_is_scoped_one_use_and_display_only(self):
         item = self.pending()

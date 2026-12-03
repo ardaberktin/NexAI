@@ -4,6 +4,7 @@ from ..goal_writing import model_messages, yes_no
 from ..store import excerpt
 from .reply_instructions import with_preferences
 from .schedule_pattern import interval_units
+from .thinking import considered_context
 
 DESCRIBE = """Answer the owner's question about this existing goal in their language. Describe its
 saved task and status. Give the recurring interval in ordinary units when present and the date and
@@ -29,6 +30,7 @@ async def compose_inspection(turn, goal, generate, tokens, preferences):
     if prompt["history"]:
         data["recent_conversation"] = prompt["history"][-4:]
     guidance, data = with_preferences(DESCRIBE, data, preferences)
+    guidance, data = await considered_context(turn, generate, guidance, data)
     for _ in range(2):
         text = await generate(model_messages(guidance, data), tokens)
         if isinstance(text, str) and text.strip():

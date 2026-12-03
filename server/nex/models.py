@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .audio_files import open_audio
 from .model_context import (
+    CHAT_MODEL_TIMEOUT,
     INPUT_TOKENS_PATH,
     ContextBudget,
     completion_text,
@@ -22,6 +23,8 @@ from .model_context import (
     input_tokens,
     log_completion,
     response_options,
+    selected_thinking,
+    thinking_options,
 )
 from .settings import chat_route
 from .transcription import has_audible_input, read_whisper_transcript
@@ -281,12 +284,12 @@ class Engines:
                       thinking=None, reasoning_effort=None):
         # The live daemon gives its active voice conversation priority over archive clients.
         body = {"messages": messages, "max_tokens": tokens} | response_options(messages)
+        mode = getattr(messages, "thinking", None)
         if decision:
             body["decision"] = True
         if temperature is not None:
             body["temperature"] = temperature
-        if getattr(messages, "direct", False):
-            thinking = False
+        thinking = selected_thinking(messages, thinking)
         if thinking is not None:
             body["thinking"] = bool(thinking)
         if reasoning_effort in {"low", "medium", "high"}:
@@ -295,7 +298,8 @@ class Engines:
             body["stream"] = True
         try:
             with socket.socket(socket.AF_UNIX) as client:
-                client.settimeout(5 if decision else 118)
+                timeout = CHAT_MODEL_TIMEOUT + 2 if mode is not None else 118
+                client.settimeout(5 if decision else timeout)
                 client.connect(str(self.live_socket))
                 client.sendall(json.dumps(body, ensure_ascii=False).encode() + b"\n")
                 with client.makefile("rb") as response:
@@ -355,11 +359,9 @@ class Engines:
             on_text = None
         options = {"messages": messages, "max_tokens": tokens, "temperature": 0.25 if temperature is None else temperature,
                    "stream": on_text is not None} | response_options(messages)
-        if getattr(messages, "direct", False):
-            thinking = False
-        if decision or not thinking:
-            options["chat_template_kwargs"] = {"enable_thinking": False}
-        elif reasoning_effort in {"low", "medium", "high"}:
+        thinking = selected_thinking(messages, thinking)
+        options.update(thinking_options(messages, tokens, disable=decision or not thinking))
+        if thinking and not decision and reasoning_effort in {"low", "medium", "high"}:
             options["reasoning_effort"] = reasoning_effort
         if decision:
             options["temperature"] = 0

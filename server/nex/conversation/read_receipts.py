@@ -1,6 +1,7 @@
 """Compose focused replies from provider records and the owner's saved settings."""
 
 from ..goal_writing import model_messages
+from .thinking import considered_context
 from .tools import bounded
 
 TASK_DATES = {"due", "dueDate", "start", "startDate"}
@@ -54,5 +55,6 @@ async def compose_read(turn, evidence, generate, tokens):
         return None
     prompt = turn.prompt()
     context = {key: prompt[key] for key in ("language", "history", "question")} | receipt
+    task, context = await considered_context(turn, generate, task, context)
     text = await generate(model_messages(task, context), tokens)
     return text.strip() if isinstance(text, str) else ""

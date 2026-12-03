@@ -31,7 +31,8 @@ def approved_reply(assistant, identifier, device, data, asked_at, coordinates):
                      history=data.get("history", ()), journal=context, exclude=data.get("exclude") or identifier,
                      device_clock=DeviceClock.read(data.get("device_clock")), recalled_chat=data.get("recalled_chat"),
                      attachments=tuple(data.get("attachments") or ()), agent_loop=data.get("agent_loop") is True,
-                     thinking=data.get("thinking"))
+                     thinking=data.get("thinking"),
+                     thinking_mode=data.get("thinking_mode"), goal_update=data.get("goal_update"))
     turn.private_chat = data.get("private_chat") is True
     if "tools" in data:
         plan = Plan(validated(data["tools"]).tools, data.get("plan_error", ""), data.get("clarify", False),

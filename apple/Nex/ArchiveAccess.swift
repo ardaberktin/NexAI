@@ -9,6 +9,8 @@ private struct ChatQuestion: Encodable {
     let daybook_source: String?
     let daybook_focus: String?
     let access: String?
+    let thinking_mode: String?
+    let after_goal_update: String?
     let private_reply: Bool?
     let device_clock: DeviceClockReading?
     let weather_location_supported = true
@@ -36,7 +38,8 @@ extension Controller {
     }
 
     func ask(_ question: String, id: String, context: DaybookContext? = nil, publishReply: Bool = true,
-             access: ChatAccess = .automatic, languageOverride: NexLanguage? = nil,
+             access: ChatAccess = .automatic, thinking: ChatThinkingMode? = nil, afterGoalUpdate: String? = nil,
+             languageOverride: NexLanguage? = nil,
              timeZoneOverride: String? = nil, clock: DeviceClockReading? = .current,
              attachments: [String] = []) async throws -> Reply {
         let api = try connection()
@@ -45,6 +48,7 @@ extension Controller {
                                    time_zone: context?.timeZone ?? timeZoneOverride ?? NexDate.timeZone,
                                    daybook_day: context?.day, daybook_source: context?.source,
                                    daybook_focus: context?.focus, access: access.requestValue,
+                                   thinking_mode: thinking?.rawValue, after_goal_update: afterGoalUpdate,
                                    private_reply: access == .privateReply ? true : nil,
                                    device_clock: clock,
                                    attachments: attachments.isEmpty ? nil : attachments)

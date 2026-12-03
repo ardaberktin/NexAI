@@ -1,0 +1,81 @@
+"""Follow a delivered briefing through the authenticated Chat endpoint."""
+
+import json
+from unittest.mock import Mock
+from uuid import uuid4
+
+from conversation_fixtures import model
+from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC
+from nex.conversation.reply import WRITE
+from nex.conversation.routing_prompt import ROUTE_HEADER
+from nex.conversation.thinking import DECIDE
+from nex.goals import Goals
+from nex.privacy.goal_update_context import REFERENCE
+from nex.privacy.requests import inbox
+from nex.store import now
+from test_hosted_accounts import HostedAccountFixture
+
+
+class GoalUpdateReplyTests(HostedAccountFixture):
+    def setUp(self):
+        super().setUp()
+        self.login = self.register_device("iphone")
+        self.token = self.login["token"]
+        self.workspace = self.unlock(self.login)
+        self.store = self.host.owner.store
+        goal = str(uuid4())
+        Goals(self.store).save(goal, {"prompt": "Review my morning.", "frequency_minutes": 0, "zone": "UTC"})
+        self.update = "The filing deadline falls during the design review. Would a preparation checklist help?"
+        self.delivered_at = now()
+        with self.store.connect() as db:
+            self.activity = Goals.record(db, goal, self.delivered_at, "Goal update", self.update, artifact=True)
+        self.other_model = model([])
+        self.calls = []
+        self.reference = "goal_update"
+        self.host.owner.assistant.generate_conversation = Mock(side_effect=self.generate)
+
+    def generate(self, messages, *_args, **_options):
+        prompt = messages[0]["content"]
+        data = json.loads(messages[1]["content"])
+        self.calls.append((prompt, data))
+        if prompt == REFERENCE:
+            return json.dumps({"reference": self.reference})
+        if prompt.startswith(ROUTE_HEADER):
+            return '{"capabilities":["answer"],"language":"en"}'
+        if prompt == DECIDE:
+            return '{"work":"direct"}'
+        if prompt.startswith((WRITE, PUBLIC, FOLLOW_UP)):
+            return "Model-generated checklist." if "goal_update" in data else "Independent answer."
+        return self.other_model(messages, *_args, **_options)
+
+    def send(self, question, *, workspace=True, status=200, **fields):
+        data = {"id": str(uuid4()), "text": question, "language": "en", "after_goal_update": self.activity, **fields}
+        return self.request("POST", "chat", self.token, body=data, workspace=self.workspace if workspace else None,
+                            status=status)
+
+    def test_accepting_an_offer_uses_the_delivered_update_and_private_writer(self):
+        for question in ("Yes, please.", "Could you put that checklist together?"):
+            with self.subTest(question=question):
+                self.calls.clear()
+                result = self.send(question, thinking_mode="auto")
+                self.assertEqual(result["engine"], "private_request")
+                self.assertTrue(any(prompt == DECIDE for prompt, _ in self.calls))
+                writer = next(data for prompt, data in self.calls if prompt.startswith(WRITE))
+                self.assertEqual((writer["question"], writer["goal_update"]["text"]), (question, self.update))
+                self.assertEqual(writer["goal_update"]["delivered_at"], self.delivered_at)
+                self.assertEqual(inbox(self.store.privacy)["items"][0]["answer"], "Model-generated checklist.")
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM public_chat").fetchone()[0], 0)
+
+    def test_new_subject_and_locked_requests_keep_the_update_out_of_the_answer(self):
+        self.reference = "independent"
+        self.assertEqual(self.send("What makes glass transparent?")["text"], "Independent answer.")
+        self.assertNotIn(self.update, json.dumps(self.calls[1:]))
+        self.calls.clear()
+        self.send("Explain clouds.", workspace=False, status=403)
+        self.assertEqual(self.calls, [])
+
+    def test_unavailable_reference_decision_returns_status_without_an_answer(self):
+        self.reference = "unknown"
+        result = self.send("Please do.")
+        self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
