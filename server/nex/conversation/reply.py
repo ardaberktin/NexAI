@@ -512,7 +512,9 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions += "\n" + GOAL_FOLLOW_UP
     instructions, data = await considered_context(turn, generate, instructions, data)
     messages = _with_attachments(model_messages(instructions, data), turn.attachments)
-    text = await generate(messages, tokens)
+    # The reviewer writes a playback-ready answer for an ordinary public conversation.
+    reviewed_voice = data.get("working_brief") if public_conversation and turn.spoken else None
+    text = reviewed_voice["spoken_answer"] if isinstance(reviewed_voice, dict) else await generate(messages, tokens)
     if repeats_previous_reply(original_context, text):
         messages = _with_attachments(model_messages(instructions + "\n" + REVIEW_REPLY, data), turn.attachments)
         text = await generate(messages, tokens)

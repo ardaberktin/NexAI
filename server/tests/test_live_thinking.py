@@ -10,7 +10,8 @@ from uuid import uuid4
 from conversation_fixtures import model
 from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC
 from nex.conversation.routing_prompt import ROUTE_HEADER
-from nex.conversation.thinking import DECIDE, REVIEW
+from nex.conversation.spoken_thinking import SPOKEN_REVIEW
+from nex.conversation.thinking import DECIDE
 from nex.http_api import API
 from nex.live.dialogue import Dialogue, Turn
 from nex.store import RecordingConflict, Store
@@ -28,6 +29,7 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
         self.work = "direct"
         self.brief = "The later train allows enough time for the transfer."
         self.answer = "A model-written spoken answer."
+        self.review_response = {"objective": self.brief, "alternatives": [], "spoken_answer": self.answer}
         self.base = model([], approval_notice="Open your private inbox to review this request.")
 
     async def complete(self, client, messages, tokens, **options):
@@ -39,8 +41,9 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
             return '{"capabilities":["answer"],"language":"en"}'
         if prompt == DECIDE:
             return json.dumps({"work": self.work, "time_basis": "supplied"})
-        if prompt == REVIEW:
-            return self.brief
+        if prompt.endswith(SPOKEN_REVIEW):
+            self.assertIn("response_format", wire)
+            return json.dumps(self.review_response)
         if prompt.startswith((PUBLIC, FOLLOW_UP)):
             return self.answer
         return self.base(messages)
@@ -67,7 +70,7 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
                 spoken.assert_called_once_with(self.answer, "en")
                 thinking = [p for p, wire in self.calls if wire["chat_template_kwargs"]["enable_thinking"]]
                 review = mode == "on" or (mode == "auto" and work != "direct")
-                self.assertEqual(thinking, [REVIEW] if review else [])
+                self.assertEqual([p.endswith(SPOKEN_REVIEW) for p in thinking], [True] if review else [])
                 decisions = [wire for p, wire in self.calls if p == DECIDE]
                 self.assertEqual(len(decisions), int(mode in ("auto", "on")))
                 if decisions:
@@ -75,7 +78,8 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(context["question"], request)
                     self.assertIn("transfer", str(context["history"]))
                 for prompt, wire in self.calls:
-                    self.assertEqual("reasoning_budget_tokens" in wire, prompt == REVIEW)
+                    self.assertEqual("reasoning_budget_tokens" in wire, prompt.endswith(SPOKEN_REVIEW))
+                self.assertEqual(self.calls[-1][0].endswith(SPOKEN_REVIEW), review)
                 self.assertNotIn(self.brief, str(result))
 
     async def test_private_handoff_preserves_mode_before_approval(self):
@@ -88,6 +92,15 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
             payload = json.loads(db.execute("SELECT payload FROM requests WHERE id=?", (turn.id,)).fetchone()[0])
         self.assertEqual(payload["thinking_mode"], "on")
         self.assertFalse(any(wire["chat_template_kwargs"]["enable_thinking"] for _, wire in self.calls))
+
+    async def test_incomplete_review_surfaces_model_status_without_speaking_notes(self):
+        self.review_response = {"objective": "Choose a train"}
+        turn = Turn(str(uuid4()), "mac", "Which train would you take?", "en", "UTC", datetime.now(UTC),
+                    thinking_mode="on")
+        spoken = Mock()
+        result, _ = await self.dialogue.live_reply(turn, (), spoken)
+        self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
+        spoken.assert_not_called()
 
 
 class RecordedThinkingTests(unittest.TestCase):

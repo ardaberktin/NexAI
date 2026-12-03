@@ -39,6 +39,8 @@ Typed Chat accepts an optional `thinking_mode` of `auto`, `on`, or `off`. Auto a
 
 Live Conversation has its own device preference and defaults to Off. Off sends the question directly through the usual tool and answer workflow with native thinking disabled. On adds a reasoning review, and Auto lets Nex decide for each question from the conversation and available evidence. The live WebSocket accepts `thinking_mode` at startup and advertises `thinking_mode_supported` in its ready event. A client can then send `{"kind":"thinking_mode","mode":"auto"}` (or `on` or `off`) before its next question. Each question keeps the mode it started with through playback, private approval, and recording retries. Watch voice questions carry that choice through the paired iPhone. Older live clients receive Off by default.
 
+For a public spoken question that needs reasoning, the reviewer weighs the listener’s stated constraints and writes a playback-ready answer. Only the spoken answer is released. Tool-backed replies use the review alongside the authorized tool results and their usual verification.
+
 Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.
 
 ## Review a change

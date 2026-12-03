@@ -2,6 +2,7 @@
 
 from ..goal_writing import json_object, model_messages
 from ..model_context import ModelMessages
+from .spoken_thinking import SPEAK_FROM_REVIEW, SPOKEN_REVIEW, SPOKEN_REVIEW_SCHEMA
 
 DECIDE = """Classify the work required to answer the user's current request, taking the history and tool
 results into account. Return one task type in the work field.
@@ -52,11 +53,22 @@ async def considered_context(turn, generate, instructions, data):
         data = {key: value for key, value in data.items() if key not in CLOCK_FIELDS}
         context = {key: value for key, value in context.items() if key not in CLOCK_FIELDS}
     composing = turn.goal_update is not None and "requested_work" in data
-    review = model_messages(instructions, data) if composing else model_messages(REVIEW, context | {"work": choice})
-    messages = ModelMessages(review, thinking=True)
+    if composing:
+        review = model_messages(instructions, data)
+    elif turn.spoken:
+        review = model_messages(instructions + "\n" + SPOKEN_REVIEW, context | {"work": choice},
+                                schema=SPOKEN_REVIEW_SCHEMA)
+    else:
+        review = model_messages(REVIEW, context | {"work": choice})
+    messages = ModelMessages(review, getattr(review, "response_format", None), thinking=True)
     brief = await generate(messages, 1100)
     if not isinstance(brief, str) or not brief.strip():
         raise ThinkingUnavailable
     if composing:
         return instructions + "\n" + EDIT_DRAFT, data | {"draft_for_review": brief.strip()[:4400]}
+    if turn.spoken:
+        notes = json_object(brief)
+        if not isinstance(notes.get("spoken_answer"), str) or not notes["spoken_answer"].strip():
+            raise ThinkingUnavailable
+        return instructions + "\n" + SPEAK_FROM_REVIEW, data | {"working_brief": notes}
     return instructions + "\n" + USE_REVIEW, data | {"working_brief": brief.strip()[:1600]}
