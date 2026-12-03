@@ -7,6 +7,7 @@ from ..conversation.access import needs_unlock
 from ..conversation.plan import Turn as ConversationTurn
 from ..conversation.plan import choose
 from ..conversation.reply import run, spoken_text
+from ..live_memory import save_spoken_question
 from ..mcp.connections import catalog
 from ..model_context import messages_for_mode
 from ..privacy.requests import queue
@@ -40,6 +41,8 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
             # The committed request can still be shown and approved in the app.
             pass
     else:
+        if not plan.error:
+            await asyncio.to_thread(save_spoken_question, dialogue.memory, turn.id, turn.device, turn.started, turn.text)
         if plan.location and locate:
             await locate(voice)
         result = await run(dialogue.memory, turn, plan, generate, coordinates=voice.coordinates)

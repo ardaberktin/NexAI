@@ -13,6 +13,11 @@ def read_result(db, row):
                       (row["id"], row["device"])).fetchone()
 
 
+def save_spoken_question(store, identifier, device, started, text):
+    with store.connect() as db:
+        store.add_memory(db, "q-" + identifier, time_key(started), "question", device, text)
+
+
 def attach_reply(store, db, row, reply):
     updated = db.execute("UPDATE recordings SET reply=? WHERE id=? AND reply IS NULL AND live_handled=1",
                          (json.dumps(reply, ensure_ascii=False), row["id"]))
@@ -29,8 +34,7 @@ class LiveMemory(Store):
         self.root = Path(root)
 
     def save_spoken_question(self, identifier, device, started, text):
-        with self.connect() as db:
-            self.add_memory(db, "q-" + identifier, time_key(started), "question", device, text)
+        save_spoken_question(self, identifier, device, started, text)
 
     def observe_dialogue(self, identifier, started, text):
         with self.connect() as db:

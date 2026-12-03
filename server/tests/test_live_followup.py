@@ -190,7 +190,51 @@ class LiveFollowupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(chimes, [{"kind": "chime", "id": "followup"}])
         self.socket.send_bytes.assert_not_awaited()
 
-    async def test_every_accepted_turn_acknowledges_before_generation_and_can_be_interrupted(self):
+    async def test_noise_cannot_interrupt_a_pending_answer_or_trigger_a_pickup_chime(self):
+        from pipecat.audio.vad.vad_analyzer import VADState
+
+        from nex.live.session import Session
+
+        entered, finish = asyncio.Event(), asyncio.Event()
+        result, _ = self.dialogue.live_reply.return_value
+
+        async def slow(turn, history, emit, **kwargs):
+            entered.set()
+            await finish.wait()
+            emit(result["text"], result["language"])
+            return result, False
+
+        self.dialogue.live_reply.side_effect = slow
+        session = Session(self.socket, "iphone", "en", "UTC", False, self.session.speech,
+                          self.dialogue, self.verifier, local_chime=True)
+        session.listening.vad.analyze_audio = AsyncMock(return_value=VADState.SPEAKING)
+        session.listening.feed.return_value = "Unverified words"
+        await session.begin_with_question("Explain the phases of the Moon.")
+        response = session.playback
+        await asyncio.wait_for(entered.wait(), 2)
+        opening = self.socket.send_json.await_args_list[0].args[0]
+        self.socket.send_json.reset_mock()
+
+        try:
+            for end, transcript in ((512, ""), (1024, "...")):
+                session.listening.finish.return_value = transcript
+                self.socket.send_json.reset_mock()
+                await session.input.receive(bytes(1024))
+                self.socket.send_json.assert_not_awaited()
+                await session.input.flush()
+                self.socket.send_json.assert_awaited_once_with({"kind": "progress", "end": end})
+            self.assertIs(session.playback, response)
+            self.assertFalse(response.done())
+            self.dialogue.memory.save_result.assert_not_called()
+        finally:
+            finish.set()
+            await response
+
+        self.socket.send_json.assert_awaited_with({"kind": "reply", "id": opening["id"], "reply": result})
+        self.socket.send_bytes.assert_awaited_once()
+        self.dialogue.live_reply.assert_awaited_once()
+
+    async def test_verified_speech_can_interrupt_a_pending_answer(self):
         entered = asyncio.Event()
 
         async def slow(*args, **kwargs):
@@ -199,17 +243,32 @@ class LiveFollowupTests(unittest.IsolatedAsyncioTestCase):
 
         self.dialogue.live_reply.side_effect = slow
         await self.session.begin_with_question("Explain the phases of the Moon.")
-        await entered.wait()
+        response = self.session.playback
+        await asyncio.wait_for(entered.wait(), 2)
         self.socket.send_bytes.assert_awaited_once_with(CHIME_PCM)
+        self.socket.send_json.reset_mock()
         await self.session.start_turn("next", 100)
-        self.assertTrue(any(c.args[0]["kind"] == "stop_audio" for c in self.socket.send_json.await_args_list))
+        self.socket.send_json.assert_not_awaited()
+        self.assertIs(self.session.playback, response)
         self.dialogue.live_reply.side_effect = None
-        await self.finish("What did I just ask you?")
+        await self.session.finish_turn("next", datetime.now(UTC), 32_000, b"audio", "What did I just ask you?")
+        await self.session.playback
+        self.assertTrue(response.cancelled())
+        events = [call.args[0] for call in self.socket.send_json.await_args_list]
+        self.assertEqual([event["kind"] for event in events], ["stop_audio", "turn", "turn_end", "speaker", "reply"])
+        self.assertEqual(events[1], {"kind": "turn", "id": "next", "start": 100})
         self.assertEqual([call.args[0] for call in self.socket.send_bytes.await_args_list], [CHIME_PCM] * 2)
         history = self.dialogue.live_reply.await_args.args[1]
         self.assertEqual(history, [])
-        await self.session.finish_turn("silence", datetime.now(UTC), 65_000, b"", "")
-        self.assertEqual(self.socket.send_bytes.await_count, 2)
+
+    async def test_unverified_audio_while_a_reply_is_still_audible_keeps_playback(self):
+        await self.session.begin_with_question("Explain the phases of the Moon.")
+        await self.session.playback
+        self.session.audible_until = monotonic() + 5
+        self.socket.send_json.reset_mock()
+        await self.session.start_turn("noise", 768)
+        await self.session.finish_turn("noise", datetime.now(UTC), 2048, b"noise", "")
+        self.socket.send_json.assert_awaited_once_with({"kind": "progress", "end": 2048})
 
     async def test_suspect_followup_uses_the_second_recognizer_after_acknowledgment(self):
         self.session.history = [

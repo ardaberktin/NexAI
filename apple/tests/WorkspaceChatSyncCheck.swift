@@ -92,11 +92,38 @@ enum WorkspaceChatSyncCheck {
         precondition(chat.messages.count == 2 && chat.sendError == nil && chat.draft == "A new draft")
         await checkChatAccess()
         await checkThinkingRetry()
+        await checkVoiceQuestionSync()
         let privateAnswer = checkPrivateTimeline()
         await checkHistoryPages()
         await checkReplyActions(privateAnswer)
         checkSpeechChunks()
         print("Chat sync, message actions, and speech chunk checks passed.")
+    }
+
+    @MainActor
+    static func checkVoiceQuestionSync() async {
+        let model = Controller()
+        let chat = WorkspaceChat()
+        let question = pair("voice")[0]
+        chat.receiveVoiceMessage(question)
+        await chat.load(model)
+        precondition(chat.timeline(unlockedInbox: []).map(\.id) == [question.id])
+        precondition(chat.timeline(unlockedInbox: []).first?.isPrivate == true)
+        precondition(chat.timeline(unlockedInbox: nil).isEmpty)
+
+        model.snapshot = WorkspaceHistory(items: [question], cursor: "accepted-voice", watch: true)
+        await chat.load(model)
+        precondition(chat.timeline(unlockedInbox: []).map(\.id) == [question.id])
+        precondition(chat.timeline(unlockedInbox: []).first?.isPrivate == false)
+        chat.receiveVoiceMessage(question)
+        chat.receiveVoiceMessage(pair("unclassified")[0])
+        chat.clearPrivateReply()
+        precondition(chat.timeline(unlockedInbox: []).map(\.id) == [question.id])
+
+        let reopened = WorkspaceChat()
+        await reopened.load(model)
+        precondition(reopened.timeline(unlockedInbox: []).map(\.id) == [question.id])
+        precondition(reopened.timeline(unlockedInbox: []).first?.text == question.text)
     }
 
     @MainActor

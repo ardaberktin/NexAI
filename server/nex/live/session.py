@@ -12,6 +12,7 @@ from ..conversation_history import MAX_EXCHANGES, time_key
 from ..conversation_intent import check_earlier_audio, earlier_question
 from ..conversation_recall import last_recall
 from ..model_context import validated_thinking_mode
+from ..transcription import has_spoken_text
 from ..voice_chime import CHIME_PCM
 from ..wake import next_wake_body, spoken_wake_body
 from . import OUTPUT_RATE
@@ -45,10 +46,10 @@ class Session:
         self.local_chime = local_chime
         self.opening_chimed = opening_chimed
         self.chimed_turn = None
-        self.candidate_start = 0
+        self.candidate_start = None
         self.input = TurnAudio(self.listening, self.start_turn, self.finish_turn,
                                self.progress if archive_progress else None, room_context=gate is not None,
-                               on_words=self.chime if local_chime and gate is None else None)
+                               on_words=self.chime_for_words if local_chime and gate is None else None)
         self.playback = None
         self.history = []
         self.sending = asyncio.Lock()
@@ -56,9 +57,11 @@ class Session:
         self.last_turn = monotonic()
         self.audible_until = self.last_turn
 
+    def responding(self):
+        return self.playback is not None and not self.playback.done()
+
     def timed_out(self):
-        responding = self.playback and not self.playback.done()
-        return (not self.input.turn_id and not responding
+        return (not self.input.turn_id and not self.responding()
                 and monotonic() - max(self.last_turn, self.audible_until) > 45)
 
     async def event(self, kind, **data):
@@ -70,7 +73,8 @@ class Session:
 
     async def start_turn(self, identifier, start):
         self.turn_thinking_mode = self.thinking_mode
-        if self.gate:
+        # VAD activity alone cannot replace a question that Nex is answering.
+        if self.gate or self.responding() or monotonic() < self.audible_until:
             self.candidate_start = start
             return
         await self.accept_turn(identifier, start)
@@ -82,13 +86,10 @@ class Session:
         await self.event("turn", id=identifier, start=start)
 
     async def finish_turn(self, identifier, started, end, audio, tentative):
+        candidate_start, self.candidate_start = self.candidate_start, None
         text = await self.verifier.check(audio, self.language, tentative)
         if self.gate:
             text = await self.gate.resolve(text, audio, self.input.context, self.language, history=self.history[-4:])
-            if not text:
-                await self.progress(end)
-                return
-            await self.accept_turn(identifier, self.candidate_start)
         if self.wake:
             text = await confirm_wake_transcript(self.verifier, audio, self.language, text)
         transcript = text
@@ -97,6 +98,11 @@ class Session:
         alternate = next_wake_body(text)
         if self.wake and (alternate == "" or (alternate and possible_request(alternate, allow_question_mark_only=False))):
             text = alternate
+        if candidate_start is not None:
+            if not has_spoken_text(text):
+                await self.progress(end)
+                return
+            await self.accept_turn(identifier, candidate_start)
         if text:
             await self.chime(identifier)
             self.opening_chimed = False
@@ -129,6 +135,10 @@ class Session:
         turn = Turn(identifier, self.device, text, self.language, self.zone, datetime.now(UTC), archived=False,
                     thinking_mode=self.thinking_mode)
         self.start_reply(turn, audio)
+
+    async def chime_for_words(self, identifier):
+        if self.candidate_start is None:
+            await self.chime(identifier)
 
     async def chime(self, identifier):
         if self.opening_chimed or self.chimed_turn == identifier:
@@ -225,8 +235,7 @@ class Session:
             speaking.cancel()
             await asyncio.gather(speaking, return_exceptions=True)
             self.last_turn = monotonic()
-            if self.input.turn_id is None:
-                self.dialogue.leave()
+            self.dialogue.leave()
 
     async def speak(self, phrases):
         while (phrase := await phrases.get()) is not NEXT:

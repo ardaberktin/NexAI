@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 from datetime import UTC, datetime
@@ -16,6 +17,7 @@ from nex.http_api import API
 from nex.live.dialogue import Dialogue, Turn
 from nex.store import RecordingConflict, Store
 from nex.worker import Worker
+from nex.workspace_chat_pages import chat_page
 
 
 class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
@@ -92,14 +94,42 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
             payload = json.loads(db.execute("SELECT payload FROM requests WHERE id=?", (turn.id,)).fetchone()[0])
         self.assertEqual(payload["thinking_mode"], "on")
         self.assertFalse(any(wire["chat_template_kwargs"]["enable_thinking"] for _, wire in self.calls))
+        self.assertEqual(chat_page(self.store)["items"], [])
 
-    async def test_incomplete_review_surfaces_model_status_without_speaking_notes(self):
+    async def test_shared_question_is_available_during_generation_and_after_review_failure(self):
+        entered, finish = asyncio.Event(), asyncio.Event()
         self.review_response = {"objective": "Choose a train"}
         turn = Turn(str(uuid4()), "mac", "Which train would you take?", "en", "UTC", datetime.now(UTC),
                     thinking_mode="on")
+
+        async def delayed_review(client, messages, tokens, **options):
+            if messages[0]["content"].endswith(SPOKEN_REVIEW):
+                entered.set()
+                await finish.wait()
+            return await self.complete(client, messages, tokens, **options)
+
+        self.dialogue.complete = delayed_review
+        spoken = Mock()
+        pending = asyncio.create_task(self.dialogue.live_reply(turn, (), spoken))
+        try:
+            await asyncio.wait_for(entered.wait(), 2)
+            history = chat_page(self.store)["items"]
+            self.assertEqual([(row["id"], row["text"]) for row in history], [("q-" + turn.id, turn.text)])
+        finally:
+            finish.set()
+            result, _ = await pending
+        self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
+        spoken.assert_not_called()
+        reopened = Store(self.store.root, 0, 2**20)
+        self.assertEqual(chat_page(reopened)["items"], history)
+
+    async def test_unclassified_question_stays_out_of_shared_chat(self):
+        self.dialogue.complete = AsyncMock(return_value="")
+        turn = Turn(str(uuid4()), "iphone", "Which train would you take?", "en", "UTC", datetime.now(UTC))
         spoken = Mock()
         result, _ = await self.dialogue.live_reply(turn, (), spoken)
-        self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
+        self.assertEqual(result["engine"], "model_unavailable")
+        self.assertEqual(chat_page(self.store)["items"], [])
         spoken.assert_not_called()
 
 

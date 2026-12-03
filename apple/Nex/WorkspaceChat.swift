@@ -39,7 +39,7 @@ final class WorkspaceChat: ObservableObject {
     var sendingPrivately: Bool { replyingPrivately || access.requiresPrivateReply }
 
     func timeline(unlockedInbox: [PrivateAnswer]?) -> [WorkspaceMessage] {
-        guard let unlockedInbox else { return messages }
+        guard let unlockedInbox else { return messages.filter { !$0.privateQuestion } }
         let timeline = WorkspaceMessage.timeline(messages, privateItems: unlockedInbox)
         guard let sendingMessage, !isPrivateEcho(sendingMessage),
               !timeline.contains(where: { $0.id == sendingMessage.id }) else { return timeline }
@@ -56,6 +56,8 @@ final class WorkspaceChat: ObservableObject {
     func clearPrivateReply() {
         privateDraftGeneration = UUID()
         sendingMessage = nil
+        current.removeAll(where: \.privateQuestion)
+        publish()
         if access.requiresPrivateReply { draft = "" }
         else if let backup = privateDraftBackup { draft = backup }
         privateDraftBackup = nil
@@ -251,7 +253,10 @@ final class WorkspaceChat: ObservableObject {
     }
 
     func receiveVoiceMessage(_ message: WorkspaceMessage) {
-        add(message)
+        var preview = message
+        // The server's history or private inbox confirms where a recognized question belongs.
+        if preview.role == .user { preview.privateQuestion = true }
+        add(preview)
     }
 
     private func add(_ message: WorkspaceMessage) {

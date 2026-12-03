@@ -41,6 +41,8 @@ Live Conversation has its own device preference and defaults to Off. Off sends t
 
 For a public spoken question that needs reasoning, the reviewer weighs the listener’s stated constraints and writes a playback-ready answer. Only the spoken answer is released. Tool-backed replies use the review alongside the authorized tool results and their usual verification.
 
+During a live reply, microphone activity starts a candidate turn. Nex verifies the transcript before accepting it as an interruption. A live question routed to shared Chat is saved before tools and answer generation run. Until routing completes, the transcript appears as a device-local preview in the unlocked workspace.
+
 Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.
 
 ## Review a change
