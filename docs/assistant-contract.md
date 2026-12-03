@@ -27,6 +27,10 @@ The reply writer uses the current request, relevant history, and tool outcomes. 
 
 The model backend counts input using its chat tokenizer and reserves space for generation. Older relays use a conservative estimate. Nex first reduces older context and then shortens long excerpts while retaining the latest request, receipts, and source identifiers. Debug logs record token counts and timing without prompt or reply text.
 
+Typed Chat accepts an optional `thinking_mode` of `auto`, `on`, or `off`. Auto asks Nex to classify the work using the request, conversation, and authorized results. When reasoning is selected, Nex reviews the evidence before composing the answer. Models with native thinking also receive a bounded reasoning budget. The brief stays within generation. Queued private requests and interrupted public requests retain their original mode. Older clients that omit the field keep their existing generation behavior.
+
+Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.
+
 ## Review a change
 
 Exercise the feature through its real entry points. Use differently worded requests with the same intent, a similar request with a different intent, a follow-up with prior context, and a denial or failure. In tests, assert that the model receives the actual user input and evidence. Use synthetic model output to verify exact transport when needed. Test the operational status separately from generated answer text.

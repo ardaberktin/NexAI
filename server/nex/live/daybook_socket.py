@@ -4,7 +4,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 
-from ..model_context import ModelMessages
+from ..model_context import CHAT_MODEL_TIMEOUT, ModelMessages
 
 MAX_REQUEST = 262_144
 
@@ -13,10 +13,14 @@ MAX_REQUEST = 262_144
 async def daybook_socket(path, dialogue):
     async def complete(reader, writer):
         try:
-            async with asyncio.timeout(32):
+            async with asyncio.timeout(32) as deadline:
                 raw = await reader.readline()
                 body = json.loads(raw)
-                messages = ModelMessages(body["messages"], body.get("response_format"))
+                thinking = body.get("thinking")
+                messages = ModelMessages(body["messages"], body.get("response_format"),
+                                         thinking=thinking if isinstance(thinking, bool) else None)
+                if messages.thinking is not None:
+                    deadline.reschedule(asyncio.get_running_loop().time() + CHAT_MODEL_TIMEOUT)
                 if body.get("decision") is True:
                     async with asyncio.timeout(4.5):
                         await dialogue.idle.wait()

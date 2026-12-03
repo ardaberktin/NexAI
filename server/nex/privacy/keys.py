@@ -37,11 +37,11 @@ def signing_device(client):
 
 
 def challenge(state, client, purpose, subject):
-    if purpose not in {"unlock", "approve", "voice"} or not isinstance(subject, str) or len(subject) > 128:
+    if purpose not in ("unlock", "remember_unlock", "approve", "voice") or not isinstance(subject, str) or len(subject) > 128:
         raise ValueError("Invalid biometric request.")
     if purpose == "approve" and client.role != "iphone":
         raise AccessDenied("Approve private requests with Face ID on your signed-in iPhone.")
-    if ((purpose == "unlock" and subject)
+    if ((purpose in {"unlock", "remember_unlock"} and subject)
             or (purpose == "voice" and not re.fullmatch(r"delete|enroll-[a-f0-9]{64}", subject))):
         raise ValueError("Invalid biometric operation.")
     device = signing_device(client)
@@ -80,11 +80,15 @@ def consume(db, client, purpose, subject, proof):
 
 
 def unlock(state, client, proof):
+    purpose = proof.get("purpose", "unlock")
+    if purpose not in ("unlock", "remember_unlock"):
+        raise ValueError("Invalid workspace session duration.")
     token = secrets.token_urlsafe(32)
     with state.transaction(write=True) as db:
-        consume(db, client, "unlock", "", proof)
+        consume(db, client, purpose, "", proof)
         db.execute("DELETE FROM sessions WHERE device=? OR expires<=?", (client.role, time()))
-        db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), client.role, time() + SESSION_SECONDS))
+        expires = None if purpose == "remember_unlock" else time() + SESSION_SECONDS
+        db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), client.role, expires))
         db.execute("INSERT INTO session_devices VALUES(?,?)", (digest(token), client.id))
     return {"token": token}
 
@@ -98,7 +102,7 @@ def require_session(state, client, token):
 
 
 def validate_session(db, device, token):
-    found = db.execute("SELECT 1 FROM sessions WHERE token=? AND device=? AND expires>?",
+    found = db.execute("SELECT 1 FROM sessions WHERE token=? AND device=? AND (expires IS NULL OR expires>?)",
                        (digest(token), device, time())).fetchone()
     if not found:
         raise AccessDenied("Unlock the Nex workspace with biometrics.")

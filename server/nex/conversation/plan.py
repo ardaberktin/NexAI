@@ -88,6 +88,8 @@ class Turn:
     legacy_mail: dict | None = None
     recalled_chat: dict | None = None
     mcp_tools: dict = field(default_factory=dict)
+    thinking_mode: str | None = None
+    goal_update: dict | None = None
 
     @property
     def language(self):
@@ -116,6 +118,8 @@ class Turn:
             data["previous_mail_filter"] = self.legacy_mail
         if self.recalled_chat is not None:
             data["recalled_chat"] = self.recalled_chat
+        if self.goal_update is not None:
+            data["goal_update"] = self.goal_update
         return data
 
 

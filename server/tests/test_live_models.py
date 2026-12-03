@@ -69,6 +69,26 @@ class ModelRuntimeTests(unittest.IsolatedAsyncioTestCase):
 
 @unittest.skipUnless(importlib.util.find_spec("httpx"), "requires the live HTTP client")
 class ForegroundPriorityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_archive_thinking_setting_reaches_the_warm_model_template(self):
+        from nex.live.daybook_socket import daybook_socket
+        from nex.live.dialogue import Dialogue
+        from nex.model_context import ModelMessages
+        from nex.models import Engines
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bridge.sock"
+            dialogue = SimpleNamespace(background_text=AsyncMock(return_value="Generated result"))
+            engines = Engines(None, Path(directory) / "runtime", live_socket=path)
+            async with daybook_socket(path, dialogue):
+                for enabled in (True, False):
+                    messages = ModelMessages([{"role": "user", "content": "Question"}], thinking=enabled)
+                    result = await asyncio.to_thread(engines.generate_warm, messages, 100)
+                    forwarded, limit = dialogue.background_text.await_args.args
+                    options = Dialogue.request(forwarded, limit, thinking=not enabled)
+                    self.assertEqual(result, "Generated result")
+                    self.assertEqual(options["chat_template_kwargs"]["enable_thinking"], enabled)
+                    self.assertEqual(options.get("reasoning_budget_tokens"), 50 if enabled else None)
+
     async def test_standby_classifier_preempts_background_and_preserves_an_overlapping_voice_turn(self):
         from nex.live.dialogue import Dialogue
         with tempfile.TemporaryDirectory() as path:

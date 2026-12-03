@@ -52,7 +52,8 @@ struct PrivacyGate<Content: View>: View {
             }
         }
         .task(id: isActive) {
-            guard model.serverProfile != nil, isActive, !Task.isCancelled, !privacy.unlocked, !privacy.authenticating,
+            let needsOpening = !privacy.unlocked || (autoLock.delay == .dontLock && !privacy.connected)
+            guard model.serverProfile != nil, isActive, !Task.isCancelled, needsOpening, !privacy.authenticating,
                   autoLock.takeAutomaticUnlockAttempt() else { return }
             Task { await privacy.unlock(model) }
         }
@@ -80,7 +81,9 @@ final class MacWorkspaceVisibility {
             DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))
         )
         .receive(on: DispatchQueue.main)
-        .sink { [weak privacy] _ in privacy?.lock() }
+        .sink { [weak privacy] _ in
+            if let privacy, privacy.autoLock.delay != .dontLock { privacy.lock() }
+        }
         .store(in: &observers)
 
         Publishers.Merge(

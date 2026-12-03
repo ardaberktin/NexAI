@@ -6,6 +6,7 @@ import LocalAuthentication
 final class WatchWorkspace: ObservableObject {
     @Published private(set) var features: WorkspaceFeatures?
     @Published private(set) var unlocking = false
+    @Published private(set) var dontLock: Bool
     @Published private(set) var playing = false
     @Published var issue: String?
     @Published var language = NexLanguage(rawValue: UserDefaults.standard.string(forKey: "watch.language") ?? "") ?? .auto {
@@ -13,6 +14,7 @@ final class WatchWorkspace: ObservableObject {
     }
 
     private let link: WatchSync
+    private let preference = WatchWorkspaceLock()
     private var generation = UUID()
     private var player: AVAudioPlayer?
     private var playerTask: Task<Void, Never>?
@@ -22,25 +24,60 @@ final class WatchWorkspace: ObservableObject {
         return decoder
     }()
 
-    init(link: WatchSync) { self.link = link }
+    init(link: WatchSync) {
+        self.link = link
+        dontLock = preference.remembers(link.scope)
+    }
 
-    func unlock() async {
+    func resumeIfRemembered() async {
+        guard features == nil, preference.canResume(link.scope) else { return }
+        await unlock()
+    }
+
+    func changeDontLock(_ enabled: Bool) async {
+        if enabled { await unlock(remember: true) }
+        else { forgetPreference() }
+    }
+
+    func forgetPreference() {
+        preference.forget()
+        dontLock = false
+    }
+
+    func unlock(remember: Bool = false) async {
         guard !unlocking else { return }
+        guard let scope = link.scope else {
+            issue = "Connect your paired iPhone to open the workspace."
+            return
+        }
         unlocking = true
         issue = nil
         let attempt = generation
         defer { unlocking = false }
         do {
-            let context = LAContext()
-            defer { context.invalidate() }
-            guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithWristDetection,
-                    localizedReason: "Open your private Nex workspace on Apple Watch.") else { return }
+            if remember || !preference.canResume(scope) {
+                let context = LAContext()
+                defer { context.invalidate() }
+                let reason = remember ? "Allow Nex to open without wrist authentication on this Watch." :
+                    "Open your private Nex workspace on Apple Watch."
+                guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithWristDetection,
+                                                       localizedReason: reason) else { return }
+            }
             try Task.checkCancellation()
             guard generation == attempt else { return }
             let data = try await response(WatchRequest(.open), generation: attempt)
             features = try decoder.decode(WorkspaceFeatures.self, from: data)
+            if remember || dontLock {
+                preference.remember(scope)
+                dontLock = true
+            }
         } catch is CancellationError { }
         catch { issue = error.localizedDescription }
+    }
+
+    func lockManually() {
+        preference.requireConfirmation(link.scope)
+        lock()
     }
 
     func lock() {
@@ -54,10 +91,11 @@ final class WatchWorkspace: ObservableObject {
         return try decoder.decode(Value.self, from: data)
     }
 
-    func ask(_ text: String, day: DaybookContext?, access: ChatAccess) async throws -> Reply {
+    func ask(_ text: String, day: DaybookContext?, access: ChatAccess, thinking: ChatThinkingMode,
+             afterGoalUpdate: String?) async throws -> Reply {
         let request = WatchRequest(.ask, id: nexID(), day: day, text: text,
                                    language: language.rawValue, timeZone: NexDate.timeZone,
-                                   value: access.requestValue, deviceClock: .current)
+                                   value: access.requestValue, deviceClock: .current, thinking: thinking, afterGoalUpdate: afterGoalUpdate)
         let expires = Date.now.addingTimeInterval(230)
         repeat {
             let progress: WatchAnswerProgress = try await get(request)

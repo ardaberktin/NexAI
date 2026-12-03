@@ -84,6 +84,7 @@ final class PhoneWatchWorkspace {
                 let language = NexLanguage(rawValue: request.language ?? "") ?? model.language
                 let response = try await model.ask(text, id: id, context: request.day, publishReply: false,
                                                    access: request.value.flatMap(ChatAccess.init(rawValue:)) ?? .automatic,
+                                                   thinking: request.thinking, afterGoalUpdate: request.afterGoalUpdate,
                                                    languageOverride: language,
                                                    timeZoneOverride: request.timeZone, clock: request.deviceClock)
                 result = .success(response)

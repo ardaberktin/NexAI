@@ -55,6 +55,7 @@ final class WatchServices {
         capture.setPlaybackStop { [weak workspace] in workspace?.stopPlayback() }
         sync.accountChanged = { [weak workspace, weak capture, weak live] spool in
             workspace?.lock()
+            workspace?.forgetPreference()
             live?.useSpool(spool)
             capture?.useSpool(spool)
         }
@@ -80,6 +81,14 @@ private struct WatchHome: View {
         .environmentObject(services.capture)
         .environmentObject(services.live)
         .environmentObject(services.workspace)
+        .task(id: phase == .active && sync.enabled && sync.reachable) {
+            if phase == .active, sync.enabled, sync.reachable {
+                await services.workspace.resumeIfRemembered()
+            }
+        }
+        .onChange(of: sync.enabled) {
+            if !sync.enabled { services.workspace.lock() }
+        }
         .onChange(of: phase, initial: true) { _, next in
             services.capture.isForeground = next != .background
             if next == .background {

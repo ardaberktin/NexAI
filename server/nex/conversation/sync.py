@@ -3,6 +3,7 @@ import asyncio
 from datetime import UTC, datetime
 
 from ..mcp.connections import catalog
+from ..model_context import ModelMessages
 from .plan import Turn, choose
 from .reply import run
 
@@ -16,6 +17,8 @@ def generator(assistant, turn):
     config = assistant.settings.read() if assistant.settings else {}
 
     async def generate(messages, tokens):
+        if turn.thinking_mode is not None and getattr(messages, "thinking", None) is None:
+            messages = ModelMessages(messages, getattr(messages, "response_format", None), thinking=False)
         value = await asyncio.to_thread(assistant.generate_conversation, messages, config, turn.language,
                                         tokens, None, use_warm=True, temperature=0)
         return value if isinstance(value, str) else None

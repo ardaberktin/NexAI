@@ -9,20 +9,24 @@ final class AppPrivacy: ObservableObject {
     @Published private(set) var connected = false
     @Published private(set) var authenticating = false
     private(set) var presentingBiometrics = false
-    @Published private(set) var items: [PrivateAnswer] = []
-    @Published private(set) var resolvingRequest: String?
+    @Published var items: [PrivateAnswer] = []
+    @Published var resolvingRequest: String?
     @Published var error: String?
     private var context: LAContext?
-    private weak var activeAPI: NexAPI?
-    private var inboxFetch = 0
+    private(set) weak var activeAPI: NexAPI?
+    var inboxFetch = 0
     private(set) var generation = UUID()
     #if os(macOS)
-    private var screenWork: String?
+    var screenWork: String?
     private(set) lazy var macVisibility = MacWorkspaceVisibility(privacy: self)
     #endif
 
     func lock() {
         autoLock.cancelExpiry()
+        if autoLock.delay == .dontLock, let slot = autoLock.deviceSlot {
+            do { try RememberedWorkspace.remove(slot) }
+            catch { autoLock.setDelay(.immediately) }
+        }
         unlocked = false
         disconnect()
     }
@@ -32,7 +36,7 @@ final class AppPrivacy: ObservableObject {
         cancelBiometrics()
         if let api = activeAPI, let token = api.workspaceToken {
             api.workspaceToken = nil
-            Task { _ = try? await api.bytes("/v1/privacy/lock", method: "POST", headers: ["X-Nex-Workspace": token]) }
+            revoke(token, on: api)
         }
         activeAPI = nil
         #if os(macOS)
@@ -55,10 +59,15 @@ final class AppPrivacy: ObservableObject {
         guard !authenticating, !autoLock.isAway else { return }
         let opening = generation
         do {
+            if autoLock.delay == .dontLock, let profile = model.serverProfile,
+               let token = try RememberedWorkspace.read(profile.biometricSlot) {
+                try await restore(token, on: model.connection())
+                return
+            }
             try await withBiometrics("Open your Nex workspace") { context in
                 self.unlocked = true
                 if model.serverProfile != nil {
-                    try await self.startSession(model.connection(), context: context)
+                    try await self.startSession(model.connection(), context: context, remember: self.autoLock.delay == .dontLock)
                 }
             }
         } catch NexError.api(401, _) {
@@ -70,16 +79,85 @@ final class AppPrivacy: ObservableObject {
         }
     }
 
-    private func startSession(_ api: NexAPI, context: LAContext) async throws {
+    private func restore(_ token: String, on api: NexAPI) async throws {
+        let opening = generation
+        authenticating = true
+        error = nil
+        defer { if generation == opening { authenticating = false } }
+        do {
+            _ = try await api.bytes("/v1/privacy/session", headers: ["X-Nex-Workspace": token])
+        } catch NexError.api(403, _) {
+            if generation == opening { lock() }
+            return
+        } catch let failure as URLError {
+            // This device can still open local features while the archive is offline.
+            if generation == opening { unlocked = true }
+            throw failure
+        }
+        guard opening == generation else { throw CancellationError() }
+        attach(token, to: api)
+        unlocked = true
+    }
+
+    private func startSession(_ api: NexAPI, context: LAContext, remember: Bool = false) async throws {
         let opening = generation
         let key = try OwnerKey.load(using: context, slot: api.biometricSlot)
-        let proof = try await OwnerKey.proof(api, key: key, purpose: "unlock")
-        guard opening == generation else { throw CancellationError() }
+        let purpose = remember ? "remember_unlock" : "unlock"
+        var proof = try await OwnerKey.proof(api, key: key, purpose: purpose)
+        proof["purpose"] = purpose
+        guard opening == generation, self.context === context, !Task.isCancelled else { throw CancellationError() }
         let reply: [String: String] = try await api.send("/v1/privacy/unlock", body: proof)
-        guard opening == generation, let token = reply["token"] else { throw CancellationError() }
+        guard let token = reply["token"], !token.isEmpty else { throw NexError.connection("Missing workspace session.") }
+        guard opening == generation, self.context === context, !Task.isCancelled else {
+            revoke(token, on: api)
+            throw CancellationError()
+        }
+        if remember {
+            do {
+                try RememberedWorkspace.save(token, for: api.biometricSlot)
+                autoLock.setDelay(.dontLock)
+            }
+            catch {
+                revoke(token, on: api)
+                lock()
+                throw error
+            }
+        }
+        attach(token, to: api)
+    }
+
+    private func attach(_ token: String, to api: NexAPI) {
         api.workspaceToken = token
         activeAPI = api
         connected = true
+    }
+
+    private func revoke(_ token: String, on api: NexAPI) {
+        Task { _ = try? await api.bytes("/v1/privacy/lock", method: "POST", headers: ["X-Nex-Workspace": token]) }
+    }
+
+    func changeDelay(_ delay: ReauthenticationDelay) async throws {
+        guard delay != autoLock.delay else { return }
+        if delay == .dontLock {
+            guard let api = activeAPI, connected else { throw NexError.connection("Connect to your workspace to enable Don’t Lock.") }
+            try await withBiometrics("Allow Nex to open without biometrics on this device") { context in
+                try await self.startSession(api, context: context, remember: true)
+            }
+        } else if autoLock.delay == .dontLock, let slot = autoLock.deviceSlot {
+            try RememberedWorkspace.remove(slot)
+            autoLock.setDelay(delay)
+            let opening = generation
+            do {
+                if let api = activeAPI, let token = api.workspaceToken {
+                    _ = try await api.bytes("/v1/privacy/forget", method: "POST", headers: ["X-Nex-Workspace": token])
+                }
+            } catch {
+                if generation == opening, autoLock.delay == delay { lock() }
+                throw error
+            }
+        } else {
+            autoLock.setDelay(delay)
+        }
     }
 
     func signIn(_ link: NexServerLink, username: String, password: String,
@@ -127,81 +205,5 @@ final class AppPrivacy: ObservableObject {
               context === current else { throw CancellationError() }
         presentingBiometrics = false
         return try await perform(current)
-    }
-
-    func resolve(_ item: PrivateAnswer, model: Controller) async {
-        struct Resolution: Encodable {
-            let id: String
-            let latitude: Double?
-            let longitude: Double?
-        }
-        guard unlocked, connected, resolvingRequest == nil, let api = activeAPI else { return }
-        let opening = generation
-        resolvingRequest = item.id
-        error = nil
-        defer { if generation == opening { resolvingRequest = nil } }
-        do {
-            let location = item.needsLocation ? await WeatherLocationResult.current(for: item.id) : nil
-            guard generation == opening, unlocked, api.workspaceToken != nil else { return }
-            let request = Resolution(id: item.id, latitude: location?.latitude, longitude: location?.longitude)
-            let _: [String: Bool] = try await api.send("/v1/privacy/resolve", body: request, timeout: 220)
-            guard generation == opening else { return }
-            try await refresh(model)
-            if let alert = items.first(where: { $0.id == item.id })?.clockAlert {
-                Task { await ClockNotifications.enable(for: alert, using: model) }
-            }
-        } catch { if generation == opening, unlocked { self.error = error.localizedDescription } }
-    }
-
-    func dismiss(_ item: PrivateAnswer, model: Controller) async {
-        do {
-            let _: [String: Bool] = try await model.connection().send("/v1/privacy/dismiss", body: ["id": item.id])
-            try await refresh(model)
-        } catch { if unlocked { self.error = error.localizedDescription } }
-    }
-
-    func observeInbox(_ model: Controller) async {
-        guard connected else { return }
-        while !Task.isCancelled {
-            do {
-                try await refresh(model)
-            } catch NexError.api(403, _) {
-                lock()
-                return
-            } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
-            }
-            do { try await Task.sleep(for: .seconds(3)) } catch { return }
-        }
-    }
-
-    func refresh(_ model: Controller) async throws {
-        struct Inbox: Decodable { let items: [PrivateAnswer] }
-        let opening = generation
-        guard unlocked, connected, let api = activeAPI else { return }
-        inboxFetch += 1
-        let fetch = inboxFetch
-        let result: Inbox
-        do { result = try await api.get("/v1/privacy/inbox") }
-        catch {
-            guard !Task.isCancelled, opening == generation, fetch == inboxFetch else { return }
-            throw error
-        }
-        guard !Task.isCancelled, opening == generation, fetch == inboxFetch, unlocked else { return }
-        if items != result.items { items = result.items }
-        #if os(macOS)
-        if screenWork == nil, let work = items.first(where: { $0.state == "screen" }) {
-            screenWork = work.id
-            defer { if opening == generation { screenWork = nil } }
-            let answer: String
-            if model.screenSharing.isSharing {
-                answer = try await model.screenSharing.answer(work.question, language: model.language.rawValue, spoken: false).text
-            } else {
-                answer = "Start sharing your Mac screen and ask again."
-            }
-            guard opening == generation, unlocked else { return }
-            let _: [String: Bool] = try await api.send("/v1/privacy/screen", body: ["id": work.id, "answer": answer])
-        }
-        #endif
     }
 }

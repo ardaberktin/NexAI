@@ -22,6 +22,7 @@ from .goal_writing import (
     ask,
     mail_context,
     prioritize_mail,
+    write_report,
     yes_no,
 )
 from .mcp import MCPError
@@ -41,6 +42,7 @@ from .pdf.document import PDFError
 from .pdf.render import ValidatedPDF
 from .pdf.scheduled import VERIFY_SKIP_PDF, prepare_pdf
 from .recall_dates import recall_dates, time_key, time_zone
+from .response_style import INTERPRET
 from .scheduled_plan import plan_for
 from .store import excerpt
 from .tool_dates import date_selection, local_bounds
@@ -62,10 +64,16 @@ Report an external action only when a successful connected tool receipt explicit
 If a write result is unconfirmed or failed, state that status without implying that the action happened.
 Include URLs for public findings only when the exact URL appears in the evidence. Never invent links.
 Return only NO_UPDATE when a conditional trigger is unmet or a change alert has nothing new. Never append it to an update.
-Include only the information the goal asks for. Mention an unavailable source only if the goal asks for it.
-For a calendar briefing, list the requested appointments and tasks with times, deadlines, and sources.
+Stay within the saved goal. Mention an unavailable source only if the goal asks for it.
+For briefings, use the current evidence to identify what most needs attention. Relate appointments,
+deadlines or changes across the requested sources. Explain an overlap or a preparation window when the
+times support it. Keep each appointment's actual boundaries. An overlap alone establishes no dependency
+between the tasks. Check that any proposed timing meets the deadline. A calendar or task source identifies
+where an item was found. Only state a submission destination if supplied. Keep the requested times,
+tasks and sources, including later commitments. For a conflict, offer one specific piece of preparation you
+can do for the person in Chat. Use previous_update only for comparison.
 For a mail watch, cover each new match. Include older messages only when the user requested them.
-For a regular report with nothing to report, give a short update. Honor the requested length and format."""
+For a regular report with nothing to report, give a short update. Honor the requested length and format.""" + "\n" + INTERPRET
 
 MAIL_EXECUTE = EXECUTE + "\n\nIdentify subject and sender for each email when available. " + MAIL_GUIDANCE
 MODEL_ERROR = "The local AI couldn’t run this goal."
@@ -244,7 +252,9 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     if pdf_tool:
         instructions += ("\nWrite the content for the requested PDF now. The scheduler has already evaluated "
                          "any trigger. Use the saved task's supplied facts and requested sources.")
-    text = ask(generate, instructions, context, 900 if has_mail or "agenda" in evidence or pdf_tool else 425)
+    report_tokens = 1000 if has_mail or "agenda" in evidence or pdf_tool else 700
+    writer = write_report if evidence and not pdf_tool else ask
+    text = writer(generate, instructions, context, report_tokens)
     if not text:
         return PromptResult(error=MODEL_ERROR)
     lines = (line for line in text.splitlines() if line.strip().upper().rstrip(".") != "NO_UPDATE")

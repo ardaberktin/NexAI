@@ -15,12 +15,14 @@ from pathlib import Path
 
 from .audio_files import open_audio
 from .model_context import (
+    CHAT_MODEL_TIMEOUT,
     INPUT_TOKENS_PATH,
     ContextBudget,
     context_size,
     input_tokens,
     log_completion,
     response_options,
+    thinking_options,
 )
 from .settings import chat_route
 from .transcription import has_audible_input, read_whisper_transcript
@@ -279,13 +281,17 @@ class Engines:
     def generate_warm(self, messages, tokens, *, decision=False, temperature=None):
         # The live daemon gives its active voice conversation priority over archive clients.
         body = {"messages": messages, "max_tokens": tokens} | response_options(messages)
+        mode = getattr(messages, "thinking", None)
+        if mode is not None:
+            body["thinking"] = mode
         if decision:
             body["decision"] = True
         if temperature is not None:
             body["temperature"] = temperature
         try:
             with socket.socket(socket.AF_UNIX) as client:
-                client.settimeout(5 if decision else 34)
+                timeout = CHAT_MODEL_TIMEOUT + 2 if mode is not None else 34
+                client.settimeout(5 if decision else timeout)
                 client.connect(str(self.live_socket))
                 client.sendall(json.dumps(body, ensure_ascii=False).encode() + b"\n")
                 with client.makefile("rb") as response:
@@ -315,8 +321,7 @@ class Engines:
             return None
         options = {"messages": messages, "max_tokens": tokens, "temperature": 0.25 if temperature is None else temperature,
                    "stream": on_text is not None} | response_options(messages)
-        if decision or not thinking:
-            options["chat_template_kwargs"] = {"enable_thinking": False}
+        options.update(thinking_options(messages, tokens, disable=decision or not thinking))
         if decision:
             options["temperature"] = 0
         if not self.lock.acquire(blocking=wait):

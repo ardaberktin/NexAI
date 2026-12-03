@@ -16,6 +16,7 @@ from ..personal_learning import enqueue_context
 from ..store import now
 from . import chat_settings
 from .chat_recall import recall_chat
+from .goal_update_context import resolve_update
 from .keys import validate_session
 from .requests import queue, request_notice, resolve
 from .voice import with_approval_notice
@@ -28,7 +29,8 @@ def location_request(turn):
 def handoff(assistant, turn, plan, **options):
     return queue(assistant.store.privacy, turn.id, turn.device, turn.text, turn.language, turn.zone,
                  journal=turn.journal, screen=plan.screen, plan=plan, history=turn.history, assistant=assistant,
-                 exclude=turn.exclude, device_clock=turn.device_clock, recalled_chat=turn.recalled_chat, **options)
+                 exclude=turn.exclude, device_clock=turn.device_clock, recalled_chat=turn.recalled_chat,
+                 thinking_mode=turn.thinking_mode, goal_update=turn.goal_update, **options)
 
 
 def answer(assistant, state, identifier, device, text, preference, zone, *, journal=None, force=False, spoken=False,
@@ -118,6 +120,7 @@ def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
         turn.resolved_language = saved.get("language")
         turn.device_clock = DeviceClock.read(saved.get("device_clock"))
         turn.recalled_chat = saved.get("recalled_chat")
+        turn.thinking_mode = saved.get("thinking_mode")
         plan = replace(validated(saved["pending_tools"]), clarify=bool(saved.get("clarify")))
     else:
         turn.history = with_goal_state(store, history)
@@ -136,11 +139,16 @@ def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
 
 def chat(assistant, identifier, device, text, preference, zone, *, journal=None, force=False, lookup_only=False,
          followups=None, session=None, ask_location=False, location=None, device_clock=None,
-         standard=False, private_reply=False):
+         standard=False, private_reply=False, thinking_mode=None, after_goal_update=None):
+    if thinking_mode not in (None, "auto", "on", "off"):
+        raise ValueError("Choose auto, on, or off for Chat thinking.")
+    if after_goal_update is not None and (not isinstance(after_goal_update, str) or not 1 <= len(after_goal_update) <= 128):
+        raise ValueError("Invalid goal update ID.")
     store = assistant.store
     history = followups.previous(device, session) if followups else ()
     clock = DeviceClock.read(device_clock)
-    turn = make_turn(identifier, device, text, preference, zone, history=history, journal=journal, device_clock=clock)
+    turn = make_turn(identifier, device, text, preference, zone, history=history, journal=journal, device_clock=clock,
+                     thinking_mode=thinking_mode)
     existing = previous_private(store, turn, session, location, ask_location, lookup_only)
     if existing is not None:
         if isinstance(existing, tuple):
@@ -162,6 +170,10 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
     if force and not preferences["enabled"] and not (private_reply or journal):
         return None if lookup_only else reply(turn, "", "private_chat_disabled")
     defaults = preferences if preferences["enabled"] and not standard else {}
+    # previous_private has validated the session before any goal content is read.
+    if (after_goal_update and session and not (saved or lookup_only or journal)
+            and not resolve_update(assistant, turn, after_goal_update)):
+        return reply(turn, "", "model_unavailable")
     plan, private = plan_chat(assistant, turn, saved, session, force=force, defaults=defaults, lookup_only=lookup_only)
     if plan.error == "model_unavailable":
         return None if lookup_only else reply(turn, "", plan.error)
@@ -179,6 +191,8 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
         return result
     if not saved and not lookup_only:
         pending = {"pending_tools": plan.tools, "started": turn.started.isoformat(), "language": turn.language}
+        if turn.thinking_mode is not None:
+            pending["thinking_mode"] = turn.thinking_mode
         if turn.device_clock is not None:
             pending["device_clock"] = asdict(turn.device_clock)
         if turn.recalled_chat is not None:

@@ -1,0 +1,113 @@
+"""Trace the requested reasoning mode through real Chat storage and model boundaries."""
+
+import json
+import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock
+from uuid import uuid4
+
+from conversation_fixtures import unlock
+from nex.conversation.reply import WRITE
+from nex.conversation.routing_prompt import ROUTE_HEADER
+from nex.conversation.thinking import DECIDE, REVIEW
+from nex.model_context import thinking_options
+from nex.privacy import public, requests
+from nex.privacy.chat_history import ChatFollowups
+from nex.store import Store
+
+
+class ChatThinkingTests(unittest.TestCase):
+    def setUp(self):
+        self.store = Store(self.enterContext(TemporaryDirectory()), 0, 2**20)
+        self.session = unlock(self.store)
+        self.history = ChatFollowups()
+        self.assistant = Mock(store=self.store, settings=None)
+        self.assistant.generate_conversation.side_effect = self.generate
+        self.calls = []
+        self.decision = "direct"
+        self.time_basis = "supplied"
+        self.brief = "The appointment and the deadline overlap."
+        self.answer = "Model-written answer."
+
+    def generate(self, messages, *_args, **_kwargs):
+        prompt = messages[0]["content"]
+        self.calls.append((prompt, json.loads(messages[1]["content"]), thinking_options(messages, 800)))
+        if prompt.startswith(ROUTE_HEADER):
+            return '{"capabilities":["answer"],"language":"en"}'
+        if prompt == DECIDE:
+            return json.dumps({"work": self.decision, "time_basis": self.time_basis})
+        if prompt == REVIEW:
+            return self.brief
+        if prompt.startswith(WRITE):
+            return self.answer
+        self.fail(f"Unexpected model call: {prompt[:70]}")
+
+    def ask(self, text, mode, *, identifier=None, **options):
+        return public.chat(self.assistant, identifier or str(uuid4()), "mac", text, "en", "UTC",
+                           thinking_mode=mode, followups=self.history, **options)
+
+    def test_auto_uses_the_model_decision_for_actual_request_and_history(self):
+        for request, work in (("Which appointment is first?", "direct"),
+                              ("Do the two fit together?", "plan"),
+                              ("How would those times work together?", "compare")):
+            with self.subTest(request=request):
+                self.calls.clear()
+                self.decision = work
+                reply = self.ask(request, "auto", session=self.session)
+                self.assertEqual(reply["text"], self.answer)
+                decision, = [data for prompt, data, _ in self.calls if prompt == DECIDE]
+                self.assertEqual(decision["question"], request)
+                notes = [options for prompt, _, options in self.calls if prompt == REVIEW]
+                self.assertEqual(bool(notes), work != "direct")
+                _, writer, options = self.calls[-1]
+                self.assertFalse(options["chat_template_kwargs"]["enable_thinking"])
+                if notes:
+                    self.assertTrue(notes[0]["chat_template_kwargs"]["enable_thinking"])
+                    self.assertTrue(decision["history"])
+                    self.assertEqual(writer["working_brief"], self.brief)
+                    self.assertNotIn("local_date", writer)
+                else:
+                    self.assertNotIn("working_brief", writer)
+                self.assertNotIn(self.brief, json.dumps(reply))
+
+    def test_explicit_modes_and_legacy_clients(self):
+        for mode in ("on", "off", None):
+            with self.subTest(mode=mode):
+                self.calls.clear()
+                self.ask("Explain my options.", mode)
+                self.assertEqual(any(prompt == DECIDE for prompt, _, _ in self.calls), mode == "on")
+                self.assertEqual(any(prompt == REVIEW for prompt, _, _ in self.calls), mode == "on")
+        with self.assertRaises(ValueError):
+            self.ask("Explain.", "sometimes")
+
+    def test_live_clock_reaches_the_review_when_the_model_needs_it(self):
+        self.time_basis = "device_clock"
+        self.decision = "plan"
+        self.ask("Which preparations still fit before my appointment today?", "auto", session=self.session)
+        review, = [data for prompt, data, _ in self.calls if prompt == REVIEW]
+        self.assertEqual(review["local_time"], self.calls[-1][1]["local_time"])
+
+    def test_private_approval_uses_the_original_mode_and_never_publishes_the_brief(self):
+        identifier = str(uuid4())
+        self.ask("Review these alternatives.", "on", identifier=identifier, force=True)
+        self.assertFalse(any(prompt == REVIEW for prompt, _, _ in self.calls))
+        self.ask("Review these alternatives.", "off", identifier=identifier, session=self.session)
+        self.assertTrue(any(prompt == REVIEW for prompt, _, _ in self.calls))
+        self.assertEqual(requests.inbox(self.store.privacy)["items"][0]["answer"], self.answer)
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM public_chat").fetchone()[0], 0)
+
+    def test_failed_model_review_has_status_and_retry_keeps_the_request_mode(self):
+        identifier = str(uuid4())
+        self.brief = None
+        self.assertEqual(self.ask("Compare the deadlines.", "on", identifier=identifier)["engine"], "model_unavailable")
+        self.brief = "A validated point for the writer."
+        self.calls.clear()
+        self.assertEqual(self.ask("Compare the deadlines.", "off", identifier=identifier)["text"], self.answer)
+        self.assertTrue(any(prompt == REVIEW for prompt, _, _ in self.calls))
+        self.calls.clear()
+        self.ask("Compare the deadlines.", "auto", identifier=identifier)
+        self.assertEqual(self.calls, [])
+        self.decision = None
+        result = self.ask("A new question.", "auto")
+        self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))

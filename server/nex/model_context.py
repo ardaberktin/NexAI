@@ -9,6 +9,8 @@ INPUT_TOKENS_PATH = "/v1/chat/completions/input_tokens"
 DEFAULT_CONTEXT = 4096
 TEMPLATE_MARGIN = 8
 LARGE_REPLY_FLOOR = 900
+REASONING_BUDGET = 384
+CHAT_MODEL_TIMEOUT = 120
 HISTORY_FIELDS = ("history", "recent", "earlier_answers", "conversation")
 EVIDENCE_FIELDS = ("tools", "evidence", "cited_pages", "other_tools", "recalled_chat")
 EXCERPT_FIELDS = {"body", "content", "excerpt", "preview", "text"}
@@ -22,9 +24,10 @@ class ContextLimit(ValueError):
 class ModelMessages(list):
     """A normal message list with optional decoding constraints for the model transport."""
 
-    def __init__(self, messages, response_format):
+    def __init__(self, messages, response_format=None, *, thinking=None):
         super().__init__(messages)
         self.response_format = response_format
+        self.thinking = thinking
 
 
 def constrained_messages(messages, schema):
@@ -34,6 +37,17 @@ def constrained_messages(messages, schema):
 def response_options(messages):
     value = getattr(messages, "response_format", None)
     return {"response_format": value} if value else {}
+
+
+def thinking_options(messages, limit, *, disable=False):
+    chosen = getattr(messages, "thinking", None)
+    if chosen is None:
+        return {"chat_template_kwargs": {"enable_thinking": False}} if disable else {}
+    options = {"chat_template_kwargs": {"enable_thinking": chosen}}
+    if chosen:
+        # Leave room in the review completion for the brief, including on Qwen.
+        options["reasoning_budget_tokens"] = min(REASONING_BUDGET, limit // 2)
+    return options
 
 
 def input_tokens(payload):

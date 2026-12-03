@@ -1,7 +1,9 @@
 """Owner-only workspace routes for native app accounts."""
 
+from time import time
+
 from ..live.weather_location import Coordinates
-from .keys import challenge, require_session, unlock
+from .keys import SESSION_SECONDS, challenge, require_session, unlock
 from .requests import approve, finish, inbox, resolve
 from .state import AccessDenied, digest
 
@@ -14,12 +16,19 @@ def route(api, method, path, device, problem):
         return {"version": 1}
     if method == "POST" and path == "challenge":
         data = api.object(1500)
-        if data.get("purpose") != "unlock":
+        if data.get("purpose") not in ("unlock", "remember_unlock"):
             require_session(state, client, token)
         return challenge(state, client, data.get("purpose"), data.get("subject", ""))
     if method == "POST" and path == "unlock":
         return unlock(state, client, api.object(3000))
     require_session(state, client, token)
+    if method == "GET" and path == "session":
+        return {"ok": True}
+    if method == "POST" and path == "forget":
+        with state.transaction(write=True) as db:
+            db.execute("UPDATE sessions SET expires=? WHERE token=? AND expires IS NULL",
+                       (time() + SESSION_SECONDS, digest(token)))
+        return {"ok": True}
     if method == "GET" and path == "inbox":
         return inbox(state, api.app.store)
     if method == "POST" and path in {"approve", "resolve"}:

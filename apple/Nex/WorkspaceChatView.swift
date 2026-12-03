@@ -41,9 +41,9 @@ struct WorkspaceChatView: View {
                     WorkspaceIssue(message: error)
                         .padding(.horizontal, WorkspaceStyle.inset)
                 }
-                ChatComposer(model: model, chat: chat) { web in
+                ChatComposer(model: model, chat: chat) { web, thinking in
                     sourceError = nil
-                    Task { await chat.send(model, web: web) }
+                    Task { await chat.send(model, web: web, thinking: thinking, afterGoalUpdate: messages.last?.goalUpdateID) }
                 }
             }
         }
@@ -83,7 +83,7 @@ struct WorkspaceChatView: View {
                 row(message).id(message.id)
             }
             if chat.sending {
-                ProgressView("Nex is thinking…").controlSize(.small)
+                ProgressView("Nex is replying…").controlSize(.small)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let voice = model.liveState {

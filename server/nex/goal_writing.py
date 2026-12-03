@@ -2,7 +2,7 @@
 
 import json
 
-from .model_context import constrained_messages
+from .model_context import REASONING_BUDGET, ModelMessages, constrained_messages
 from .store import excerpt
 
 MAIL_GUIDANCE = """Explain what the sender says and what it means for the user.
@@ -23,6 +23,17 @@ MAIL_TRIAGE = (
     "Return only the comma-separated message numbers or NONE."
 )
 
+REPORT_FORMAT = """Return JSON with update and offer. In update, write the complete requested briefing,
+including the remaining agenda after the most important finding. Respect the user's requested format.
+In offer, write a single natural question asking whether the user would like you to prepare one specific
+piece of work arising from the briefing. Choose something you can actually produce in Chat. Put that
+question and any invitation only in offer. The update itself needs no recap of the proposed help.
+Asking the reader to finish the task themselves does not offer them help.
+Leave offer empty when there is no useful work to propose, when the requested format excludes it, or when
+the update is NO_UPDATE. Treat deadlines as fixed unless the user has said they are flexible."""
+REPORT_SCHEMA = {"type": "object", "required": ["update", "offer"], "additionalProperties": False,
+                 "properties": {"update": {"type": "string"}, "offer": {"type": "string"}}}
+
 
 def model_messages(system, data, *, schema=None):
     messages = [{"role": "system", "content": system},
@@ -32,9 +43,28 @@ def model_messages(system, data, *, schema=None):
     return constrained_messages(messages, schema)
 
 
-def ask(generate, system, data, tokens, *, schema=None):
-    result = generate(model_messages(system, data, schema=schema), tokens) if generate else None
+def ask(generate, system, data, tokens, *, schema=None, thinking=None):
+    messages = model_messages(system, data, schema=schema)
+    if thinking is not None:
+        messages = ModelMessages(messages, getattr(messages, "response_format", None), thinking=thinking)
+    result = generate(messages, tokens) if generate else None
     return result.strip() if isinstance(result, str) else ""
+
+
+def write_report(generate, instructions, context, tokens):
+    raw = ask(generate, instructions + "\n" + REPORT_FORMAT, context, tokens + REASONING_BUDGET,
+              schema=REPORT_SCHEMA, thinking=True)
+    parsed = json_value(raw)
+    if not isinstance(parsed, dict):
+        # Text-only relays can still return a complete model-written report.
+        return "" if raw.startswith(("{", "```json")) else raw
+    body, offer = parsed.get("update"), parsed.get("offer")
+    if not isinstance(body, str) or not isinstance(offer, str):
+        return ""
+    body = body.strip()
+    if not body or body.upper().rstrip(".") == "NO_UPDATE":
+        return body
+    return "\n\n".join(part for part in (body, offer.strip()) if part)
 
 
 def yes_no(result):

@@ -7,6 +7,8 @@ final class Controller {
     var pages: [String: WorkspaceHistoryPage] = [:]
     var answer: (String) async throws -> Reply = { _ in throw URLError(.notConnectedToInternet) }
     var requestedAccess = ChatAccess.automatic
+    var requestedThinking: ChatThinkingMode?
+    var requestedUpdate: String?
     var requestedText = ""
 
     func workspaceHistory(cursor: String?, wait: Bool) async throws -> WorkspaceHistory { snapshot }
@@ -16,7 +18,10 @@ final class Controller {
         return page
     }
 
-    func ask(_ question: String, id: String, publishReply: Bool, access: ChatAccess) async throws -> Reply {
+    func ask(_ question: String, id: String, publishReply: Bool, access: ChatAccess,
+             thinking: ChatThinkingMode, afterGoalUpdate: String?) async throws -> Reply {
+        requestedThinking = thinking
+        requestedUpdate = afterGoalUpdate
         requestedAccess = access
         requestedText = question
         return try await answer(id)
@@ -48,6 +53,7 @@ enum WorkspaceChatSyncCheck {
             chat.draft = "Ready?"
             await chat.send(model)
             precondition(model.requestedAccess == .automatic)
+            precondition(model.requestedThinking == .auto)
             precondition(chat.messages.map(\.text) == ["Ready?", "Ready."])
             precondition(chat.messages[0].date == chat.messages[1].date)
             precondition(chat.sendError == nil && chat.draft.isEmpty)
@@ -70,11 +76,32 @@ enum WorkspaceChatSyncCheck {
         await chat.load(model)
         precondition(chat.messages.count == 2 && chat.sendError == nil && chat.draft == "A new draft")
         await checkChatAccess()
+        await checkThinkingRetry()
         let privateAnswer = checkPrivateTimeline()
         await checkHistoryPages()
         await checkReplyActions(privateAnswer)
         checkSpeechChunks()
         print("Chat sync, message actions, and speech chunk checks passed.")
+    }
+
+    @MainActor
+    static func checkThinkingRetry() async {
+        let model = Controller()
+        let chat = WorkspaceChat()
+        var attempts: [String] = []
+        model.answer = { id in
+            attempts.append(id)
+            if attempts.count == 1 { throw URLError(.networkConnectionLost) }
+            return reply
+        }
+        chat.draft = "Compare the two schedules."
+        await chat.send(model, thinking: .on, afterGoalUpdate: "first")
+        await chat.send(model, thinking: .off, afterGoalUpdate: "second")
+        precondition(attempts.count == 2 && attempts[0] == attempts[1] && model.requestedThinking == .on)
+        precondition(model.requestedUpdate == "first")
+        chat.draft = "What's next?"
+        await chat.send(model, web: true, thinking: .off)
+        precondition(attempts.last != attempts.first && model.requestedThinking == .off)
     }
 
     @MainActor

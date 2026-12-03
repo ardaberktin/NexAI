@@ -27,7 +27,7 @@ struct WatchWorkspaceMenu: View {
                     }
                     NavigationLink(destination: WatchLibraryView()) { Label("Files", systemImage: "folder") }
                     NavigationLink(destination: WatchMemoryView()) { Label("Memory", systemImage: "brain") }
-                    Button("Lock", systemImage: "lock") { workspace.lock() }
+                    Button("Lock", systemImage: "lock") { workspace.lockManually() }
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
                     WatchWorkspaceRecordingStatus(workspace: workspace, sync: sync)

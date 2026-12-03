@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from conversation_fixtures import goal_clock, model
 from nex.assistant import Assistant
 from nex.goal_schedule import DEFAULT_TIME, next_local_run
+from nex.goal_writing import write_report
 from nex.goals import Goals
 from nex.privacy import public, requests
 from nex.privacy.state import digest
@@ -70,7 +71,8 @@ class MorningReportTests(unittest.TestCase):
                                        "scheduled_at": (due + timedelta(hours=2)).isoformat()}, anchor=anchor)
         Weather(self.store).remember("mac", Place("Victoria", "British Columbia", "Canada", 48.4, -123.4))
         responses = {
-            "calendar": ("Google Calendar", [{"title": "Lab meeting", "start": "2026-11-27 10:00"}], ""),
+            "calendar": ("Google Calendar", [{"title": "Lab meeting", "start": "2026-11-27 10:00",
+                                              "end": "2026-11-27 11:30"}], ""),
             "ticktick": ("TickTick", [{"title": "Submit worksheet", "due": "2026-11-27 15:00"}], ""),
             "gmail": ("Gmail", [
                 {"subject": "Club newsletter", "body": "Read our club news."},
@@ -90,8 +92,9 @@ class MorningReportTests(unittest.TestCase):
         generate = Mock(side_effect=[
             ('{"tools":[{"name":"agenda","query":"today"},{"name":"weather"},'
              '{"name":"gmail","unread":true,"priority":true}]}'),
-            "2", ("Lab meeting at 10. Submit worksheet at 15:00. Call a classmate. "
-                  f"It is 9 degrees Celsius in Victoria. Lab report due today from Course team. {summary}\n\n{offer}"),
+            "2", json.dumps({"update": ("Lab meeting at 10. Submit worksheet at 15:00. Call a classmate. "
+                                        f"It is 9 degrees Celsius in Victoria. Lab report due today from Course team. {summary}"),
+                             "offer": offer}),
         ])
         goals = Goals(self.store, generate=generate)
         with self.store.connect() as db:
@@ -108,11 +111,21 @@ class MorningReportTests(unittest.TestCase):
         evidence = json.loads(generate.call_args.args[0][1]["content"])["evidence"]
         self.assertCountEqual([item["title"] for item in evidence["agenda"]["items"]],
                               ["Lab meeting", "Submit worksheet", "Call a classmate"])
+        items = {item["title"]: item for item in evidence["agenda"]["items"]}
+        self.assertEqual((items["Lab meeting"]["time_kind"], items["Lab meeting"]["end"]), ("start", "11:30"))
+        self.assertEqual(items["Submit worksheet"]["time_kind"], "due")
+        self.assertNotIn("end", items["Submit worksheet"])
         selected, = evidence["gmail"]
         self.assertIn("Reply if you need an extension", selected["excerpt"])
         self.assertEqual(update["goal_id"], self.identifier)
         with self.store.connect() as db:
             self.assertEqual([row["id"] for row in db.execute("SELECT id FROM goal_push_delivery")], [update["id"]])
+
+    def test_report_without_an_update_cannot_deliver_a_follow_up_offer(self):
+        for body in ("", "NO_UPDATE"):
+            report = json.dumps({"update": body, "offer": "Should I draft the message?"})
+            self.assertEqual(write_report(Mock(return_value=report), "Prepare a report.", {}, 700), body)
+        self.assertEqual(write_report(Mock(return_value='{"update":'), "Prepare a report.", {}, 700), "")
 
     def test_recurrence_keeps_its_local_time_across_daylight_saving(self):
         anchor = datetime(2026, 10, 31, 15, tzinfo=UTC)

@@ -16,6 +16,7 @@ from ..model_context import (
     input_tokens,
     log_completion,
     response_options,
+    thinking_options,
 )
 from .public_reply import public_reply
 from .weather_location import Coordinates
@@ -96,8 +97,7 @@ class Dialogue:
     @staticmethod
     def request(messages, limit, *, stream=False, thinking=False):
         result = {"messages": messages, "max_tokens": limit, "temperature": 0.4, "stream": stream} | response_options(messages)
-        if not thinking:
-            result["chat_template_kwargs"] = {"enable_thinking": False}
+        result.update(thinking_options(messages, limit, disable=not thinking))
         return result
 
     async def complete(self, client, messages, limit, *, temperature=None):

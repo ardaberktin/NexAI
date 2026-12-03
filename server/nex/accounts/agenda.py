@@ -7,7 +7,12 @@ from ..recall_dates import time_key
 from ..tool_dates import local_bounds
 from ..workspace_features import enabled
 from .intent import AccountIntent, date_window
-from .read import account_reply, prepare_account
+from .read import prepare_account
+
+
+def display_time(stamp, first_day):
+    when = stamp.removeprefix(first_day).strip()
+    return "all day" if when == "(all day)" else when
 
 
 def agenda_evidence(store, query, zone, reference, *, limit=12, selection=None, exclude_goal=None):
@@ -19,7 +24,7 @@ def agenda_evidence(store, query, zone, reference, *, limit=12, selection=None, 
             (time_key(start), time_key(end), exclude_goal),
         ).fetchall() if enabled(db, "goals") else []
     items = [(datetime.fromisoformat(row["scheduled_at"]).astimezone(start.tzinfo).strftime("%Y-%m-%d %H:%M"),
-              "Nex goal", row["title"]) for row in scheduled]
+              "Nex goal", row["title"], "scheduled", "") for row in scheduled]
     unavailable = []
     with ThreadPoolExecutor(max_workers=2) as pool:
         calls = [pool.submit(prepare_account, store.root, AccountIntent(provider, False, date_selection=selection),
@@ -30,7 +35,8 @@ def agenda_evidence(store, query, zone, reference, *, limit=12, selection=None, 
             if status and not status.startswith("I found no matching items"):
                 unavailable.append(status)
             for row in rows:
-                items.append((row.get("due") or row.get("start") or "", label, row["title"]))
+                kind = "due" if row.get("due") else "start"
+                items.append((row.get(kind) or "", label, row["title"], kind, row.get("end") or ""))
     date = start.strftime("%A, %B %d").replace(" 0", " ")
     last_day = end.date() - timedelta(days=1)
     if last_day > start.date():
@@ -38,23 +44,10 @@ def agenda_evidence(store, query, zone, reference, *, limit=12, selection=None, 
     if len(unavailable) == 2 and all(message.startswith("Connect ") for message in unavailable):
         unavailable = ["Connect Google Calendar and TickTick in Settings to include events and tasks."]
     rows = []
-    for stamp, label, title in sorted(items)[:limit]:
-        when = stamp.removeprefix(start.date().isoformat()).strip()
-        rows.append({"time": "all day" if when == "(all day)" else when, "source": label, "title": title})
+    first_day = start.date().isoformat()
+    for stamp, label, title, kind, end_stamp in sorted(items)[:limit]:
+        item = {"time": display_time(stamp, first_day), "time_kind": kind, "source": label, "title": title}
+        if end_stamp:
+            item["end"] = display_time(end_stamp, first_day)
+        rows.append(item)
     return {"date": date, "items": rows, "more": max(0, len(items) - limit), "unavailable": unavailable}
-
-
-def daily_agenda(store, query, zone, reference, language, *, spoken, emit=None):
-    agenda = agenda_evidence(store, query, zone, reference, limit=5 if spoken else 12)
-    date = agenda["date"]
-    if agenda["items"]:
-        lines = [f"For {date}, here's what's on your agenda."]
-        for item in agenda["items"]:
-            when, label, title = item["time"], item["source"], item["title"]
-            lines.append(f"{when + ' — ' if when else ''}{title} ({label}).")
-        if more := agenda["more"]:
-            lines.append(f"There are {more} more items in the results.")
-    else:
-        lines = [f"I found no items for {date} in the sources I could check."]
-    lines.extend(agenda["unavailable"])
-    return account_reply("agenda", [], "", " ".join(lines), language, spoken=spoken, emit=emit)
