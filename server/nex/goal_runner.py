@@ -19,6 +19,8 @@ from .goal_checks import check_watch
 from .goal_definition import plan_state
 from .goal_inline_report import inline_context
 from .goal_progress import compare_observations, progress_after_run
+from .goal_timing import GUIDANCE as TIMING_GUIDANCE
+from .goal_timing import scheduled_overlaps, timing_issue
 from .goal_web_verification import verify_web_update
 from .goal_writing import (
     MAIL_GUIDANCE,
@@ -226,6 +228,10 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
             instructions += "\n" + ACTION_GUIDANCE
     context.update(evidence={key: format_evidence(key, value) for key, value in evidence.items()},
                    unavailable=unavailable, previous_update=excerpt(goal["latest"] or "", 550))
+    overlaps = scheduled_overlaps(evidence)
+    if overlaps:
+        context["deadline_overlaps"] = overlaps
+        instructions += "\n" + TIMING_GUIDANCE
     if goal_state:
         context["goal_state"] = goal_state
         if evidence.get("web") and (pair := compare_observations(generate, goal["prompt"], goal_state, evidence["web"])):
@@ -252,16 +258,18 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         if evidence.get("web") and not verify_web_update(generate, context, evidence, draft):
             return ("Revise web claims using the supplied page excerpts for current observations "
                     "and saved goal_state only for prior observations.")
-        return None
+        return timing_issue(generate, overlaps, draft)
 
     budget = 1000 if has_mail or "agenda" in evidence or pdf_tool else 700
     writer = inline_context(generate, context) if pdf_disabled else context
     if writer is None:
         return PromptResult(error=MODEL_ERROR)
     report_writer = write_report if evidence and not (pdf_tool or pdf_copy or receipts) else ask
-    update, unverified = write_update(generate, instructions, writer, budget, verify if receipts or evidence.get("web") else None,
-                                      writer=report_writer)
+    update, unverified = write_update(generate, instructions, writer, budget,
+                                      verify if receipts or evidence.get("web") or overlaps else None, writer=report_writer)
     if unverified:
+        if overlaps:
+            return PromptResult(error="Nex couldn’t verify the briefing against the current evidence.")
         return PromptResult(error="Nex couldn’t verify the update against this occurrence's receipts."
                             if receipts else "Nex couldn’t verify the web findings for this goal.")
     if update is None:

@@ -7,7 +7,7 @@ from uuid import uuid4
 from conversation_fixtures import model
 from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC
 from nex.conversation.reply import WRITE
-from nex.conversation.routing_prompt import ROUTE_HEADER
+from nex.conversation.routing_prompt import ROUTE_HEADER, SAVED_ACTION
 from nex.conversation.thinking import DECIDE
 from nex.goals import Goals
 from nex.privacy.goal_update_context import REFERENCE
@@ -31,7 +31,7 @@ class GoalUpdateReplyTests(HostedAccountFixture):
             self.activity = Goals.record(db, goal, self.delivered_at, "Goal update", self.update, artifact=True)
         self.other_model = model([])
         self.calls = []
-        self.reference = "goal_update"
+        self.reference = "answer_in_chat"
         self.host.owner.assistant.generate_conversation = Mock(side_effect=self.generate)
 
     def generate(self, messages, *_args, **_options):
@@ -60,12 +60,23 @@ class GoalUpdateReplyTests(HostedAccountFixture):
                 result = self.send(question, thinking_mode="auto")
                 self.assertEqual(result["engine"], "private_request")
                 self.assertTrue(any(prompt == DECIDE for prompt, _ in self.calls))
+                self.assertFalse(any(prompt == SAVED_ACTION or prompt.startswith(ROUTE_HEADER)
+                                     for prompt, _ in self.calls))
                 writer = next(data for prompt, data in self.calls if prompt.startswith(WRITE))
                 self.assertEqual((writer["question"], writer["goal_update"]["text"]), (question, self.update))
                 self.assertEqual(writer["goal_update"]["delivered_at"], self.delivered_at)
                 self.assertEqual(inbox(self.store.privacy)["items"][0]["answer"], "Model-generated checklist.")
         with self.store.connect() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM public_chat").fetchone()[0], 0)
+
+    def test_follow_up_requiring_tools_keeps_the_briefing_in_the_tool_decision(self):
+        self.reference = "use_tools"
+        result = self.send("Can you look up whether that meeting has moved?")
+        self.assertEqual(result["engine"], "private_request")
+        saved = next(data for prompt, data in self.calls if prompt == SAVED_ACTION)
+        self.assertEqual(saved["preceding_briefing"], self.update)
+        full = next(data for prompt, data in self.calls if prompt.startswith(ROUTE_HEADER) and prompt != SAVED_ACTION)
+        self.assertEqual(full["goal_update"]["text"], self.update)
 
     def test_new_subject_and_locked_requests_keep_the_update_out_of_the_answer(self):
         self.reference = "independent"

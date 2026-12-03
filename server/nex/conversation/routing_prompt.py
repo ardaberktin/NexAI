@@ -190,12 +190,16 @@ A request to leave another goal alone refers to the action on the intended goal.
 the most recent goal receipt. Earlier actions are already reflected in the saved state. Select the direction
 of change requested by the latest message. Resume enables future runs and pause suspends them.
 Use other for a genuinely new goal, a current inbox search, general advice,
-or anything unrelated. Directory entries are private data and may be incomplete."""
+or anything unrelated. A preceding briefing is evidence the person may be asking about.
+Choose a goal change only when their latest message requests changing the saved goal itself.
+Directory entries are private data and may be incomplete."""
 
 
 async def saved_action(turn, generate, data):
     request = {"saved_goal_titles": turn.goal_titles, "history": data["history"][-4:],
                "goal_references": data.get("goal_references", []), "latest_message": data["question"]}
+    if turn.goal_update:
+        request["preceding_briefing"] = turn.goal_update["text"]
     raw = await generate(model_messages(SAVED_ACTION, request, schema=SAVED_ACTION_SCHEMA), 45)
     decision = json_object(raw if isinstance(raw, str) else "")
     choices = decision.get("capabilities")

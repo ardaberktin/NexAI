@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from ..recall_dates import time_key
 from ..tool_dates import local_bounds
 from ..workspace_features import enabled
+from .agenda_timing import deadline_overlaps
 from .intent import AccountIntent, date_window
 from .read import prepare_account
 
@@ -45,12 +46,19 @@ def agenda_evidence(store, query, zone, reference, *, limit=12, selection=None, 
         date += " through " + last_day.strftime("%A, %B %d").replace(" 0", " ")
     if len(unavailable) == 2 and all(message.startswith("Connect ") for message in unavailable):
         unavailable = ["Connect Google Calendar and TickTick in Settings to include events and tasks."]
-    rows = []
+    rows, events, tasks = [], [], []
     first_day = start.date().isoformat()
     for stamp, label, title, kind, end_stamp in sorted(items)[:limit]:
         item = {"time": display_time(stamp, first_day), "time_kind": kind, "source": label, "title": title}
         if end_stamp:
             item["end"] = display_time(end_stamp, first_day)
+            if kind == "start":
+                events.append({"title": title, "start": stamp, "end": end_stamp})
+        if kind == "due":
+            tasks.append({"title": title, "due": stamp})
         rows.append(item)
-    return {"date": date, "items": rows, "more": max(0, len(items) - limit), "unavailable": unavailable,
-            "unavailable_sources": unavailable_sources}
+    result = {"date": date, "items": rows, "more": max(0, len(items) - limit), "unavailable": unavailable,
+              "unavailable_sources": unavailable_sources}
+    if overlaps := deadline_overlaps(events, tasks):
+        result["deadline_overlaps"] = overlaps
+    return result

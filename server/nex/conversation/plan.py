@@ -186,17 +186,11 @@ def validate_context(turn, plan):
 
 async def choose(turn, generate, *, recall=None):
     data = turn.prompt(planning=True) | {"language": turn.preference}
-    mcp_route = None
-    if turn.mcp_tools:
-        matches, workflow, language, required = await choose_connected(generate, turn.mcp_tools, data["question"], data["history"])
-        if workflow == "model_unavailable":
-            return Plan((), "model_unavailable")
-        turn.mcp_tools = matches
-        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document", "clarify", "clarify_source"}:
-            if turn.preference == "auto" and language in ("en", "tr"):
-                turn.resolved_language = language
-            mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset(), required_reads=required)
-    plan = await select_tools(turn, generate, data, recall=recall, mcp_route=mcp_route)
+    if turn.goal_update and turn.goal_update.get("response_scope") == "answer_in_chat":
+        # The model already chose to fulfil the offer in Chat with the supplied evidence.
+        plan = Plan(())
+    else:
+        plan = await choose_capabilities(turn, generate, data, recall)
     if turn.preference == "auto" and turn.resolved_language is None and plan.error != "model_unavailable":
         language_data = {"history": data["history"][-4:], "latest_message": data["question"]}
         raw = await generate(model_messages(CHOOSE_LANGUAGE, language_data), 8)
@@ -204,6 +198,23 @@ async def choose(turn, generate, *, recall=None):
         if selected in ("en", "tr"):
             turn.resolved_language = selected
     return plan
+
+
+async def choose_capabilities(turn, generate, data, recall):
+    mcp_route = None
+    if turn.mcp_tools:
+        history = data["history"]
+        if turn.goal_update:
+            history = [*history, {"role": "assistant", "content": turn.goal_update["text"]}]
+        matches, workflow, language, required = await choose_connected(generate, turn.mcp_tools, data["question"], history)
+        if workflow == "model_unavailable":
+            return Plan((), "model_unavailable")
+        turn.mcp_tools = matches
+        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document", "clarify", "clarify_source"}:
+            if turn.preference == "auto" and language in ("en", "tr"):
+                turn.resolved_language = language
+            mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset(), required_reads=required)
+    return await select_tools(turn, generate, data, recall=recall, mcp_route=mcp_route)
 
 
 async def route_with_context(turn, generate, data, recall):
