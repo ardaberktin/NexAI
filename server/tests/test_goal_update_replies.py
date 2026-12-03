@@ -6,7 +6,12 @@ from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 from conversation_fixtures import model
-from nex.conversation.goal_reply_grounding import EXTRACT, SUPPORT, unsupported_claims
+from nex.conversation.goal_reply_grounding import (
+    EXTRACT,
+    SUPPORT,
+    grounded_goal_reply,
+    unsupported_claims,
+)
 from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC
 from nex.conversation.reply import WRITE
 from nex.conversation.reply_instructions import DELIVER_GOAL_REPLY
@@ -47,7 +52,7 @@ class GoalUpdateReplyTests(HostedAccountFixture):
             return json.dumps({"briefing_quote": self.briefing_quote}) if self.reference != "unknown" else "{}"
         if prompt == FULFILL:
             method = {"answer_in_chat": "compose", "use_tools": "lookup"}.get(self.reference)
-            return json.dumps({"method": method, "requested_work": "Prepare a filing checklist."})
+            return json.dumps({"method": method})
         if prompt.startswith(ROUTE_HEADER):
             return '{"capabilities":["answer"],"language":"en"}'
         if prompt == DECIDE:
@@ -79,7 +84,8 @@ class GoalUpdateReplyTests(HostedAccountFixture):
                                      for prompt, _ in self.calls))
                 writer = next(data for prompt, data in self.calls if prompt.startswith(DELIVER_GOAL_REPLY))
                 self.assertEqual((writer["question"], writer["briefing"]), (question, self.update))
-                self.assertEqual(writer["requested_work"], "Prepare a filing checklist.")
+                self.assertEqual(writer["requested_work"], {"user_request": question,
+                                                            "briefing_excerpt": self.briefing_quote})
                 self.assertEqual(inbox(self.store.privacy)["items"][0]["answer"], "Model-generated checklist.")
         with self.store.connect() as db:
             self.assertEqual(db.execute("SELECT count(*) FROM public_chat").fetchone()[0], 0)
@@ -138,10 +144,27 @@ class GoalUpdateReplyTests(HostedAccountFixture):
 
 
 class GoalReplyEvidenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unreadable_first_verification_can_recover_with_a_verified_revision(self):
+        generate = AsyncMock(side_effect=["{}", '{"claims":[]}'])
+        revise = AsyncMock(return_value="Could you confirm the filing status?")
+        data = {"briefing": "The filing is due today.", "question": "Draft a note.", "history": []}
+        self.assertEqual(await grounded_goal_reply("First draft.", data, generate, revise), revise.return_value)
+
     async def test_confirmed_status_requires_an_actual_source_quote(self):
         claim = "The package was delivered."
         source = "The courier confirmed delivery at 16:00."
         for quote, expected in ((source, []), ("A different delivery receipt.", [claim])):
             generate = AsyncMock(side_effect=[json.dumps({"claims": [claim]}),
-                                              json.dumps({"source_state": "completed", "quote": quote})])
+                                              json.dumps({"source_state": "confirmed", "quote": quote}),
+                                              json.dumps({"support": "explicit"})])
             self.assertEqual(await unsupported_claims(claim, [source], generate), expected)
+
+    async def test_agreeing_to_a_draft_is_not_evidence_of_progress_on_the_task(self):
+        claim = "We are finalizing the files."
+        acceptance = "Please put that message together."
+        generate = AsyncMock(side_effect=[json.dumps({"claims": [claim]}),
+                                          json.dumps({"source_state": "confirmed", "quote": acceptance}),
+                                          json.dumps({"support": "insufficient"})])
+        self.assertEqual(await unsupported_claims(claim, [acceptance], generate), [claim])
+        check = json.loads(generate.await_args.args[0][1]["content"])
+        self.assertEqual(check, {"source_quotation": acceptance, "draft_claim": claim})
