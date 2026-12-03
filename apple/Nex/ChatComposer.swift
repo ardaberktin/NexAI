@@ -27,9 +27,6 @@ struct ChatComposer: View {
                 }
                 .padding(.horizontal, WorkspaceStyle.inset)
             }
-            if model.liveState != nil || chat.draft.isEmpty {
-                LiveThinkingPicker().padding(.horizontal, WorkspaceStyle.inset)
-            }
             composerBar
         }
         .fileImporter(isPresented: $pickingImage, allowedContentTypes: [.jpeg, .png, .webP]) { result in

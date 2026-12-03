@@ -89,7 +89,6 @@ struct WatchChatView: View {
                     live.start(language: workspace.language)
                 }
                 .disabled(capture.busy || capture.voice || question != nil)
-                LiveThinkingPicker()
                 if let issue = live.issue {
                     WatchLiveIssue(message: issue, reply: live.reply)
                 }

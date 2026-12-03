@@ -109,7 +109,6 @@ struct DaybookAskSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.playing)
-                LiveThinkingPicker()
                 if live, let state = model.liveState {
                     Text(state.label).font(.subheadline)
                     if let transcript = model.liveTranscript {

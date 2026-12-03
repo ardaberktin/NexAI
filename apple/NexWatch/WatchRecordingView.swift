@@ -9,12 +9,15 @@ struct WatchRecordingView: View {
 
     var body: some View {
         ScrollView {
-            if let state = live.state {
-                WatchLiveControls(state: state, live: live)
-                    .padding(.horizontal, 3)
-            } else {
-                recorder
+            VStack(spacing: 12) {
+                LiveThinkingPicker()
+                if let state = live.state {
+                    WatchLiveControls(state: state, live: live)
+                } else {
+                    recorder
+                }
             }
+            .padding(.horizontal, 3)
         }
         .navigationTitle("Nex")
     }
@@ -29,7 +32,6 @@ struct WatchRecordingView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(capture.busy || capture.voice)
-            LiveThinkingPicker()
             if let issue = live.issue {
                 WatchLiveIssue(message: issue, reply: live.reply)
             }
@@ -65,7 +67,6 @@ struct WatchRecordingView: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, 3)
     }
 
     private var recordingStatus: some View {
