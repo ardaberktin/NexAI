@@ -1,13 +1,14 @@
 import json
+import socket
 import ssl
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from nex.initialize import initialize
-from nex.network import TailnetEndpoint
+from nex.network import TAILSCALE_INTERFACE, InterfaceBinding, TailnetEndpoint
 
 
 class TailnetEndpointTests(unittest.TestCase):
@@ -35,6 +36,35 @@ class TailnetEndpointTests(unittest.TestCase):
             with (self.subTest(address=address), patch("nex.network.subprocess.run", return_value=result),
                   self.assertRaises(ValueError)):
                 TailnetEndpoint.current(Path("/unused"))
+
+
+class InterfaceBindingTests(unittest.TestCase):
+    def test_keeps_current_binding_and_waits_for_replacement_to_be_ready(self):
+        address = "100.64.10.20"
+        listener = Mock()
+        with (patch.object(socket, "SO_BINDTODEVICE", 25, create=True),
+              patch.object(socket, "if_nametoindex", return_value=4) as interface_index,
+              patch.object(socket, "socket") as make_socket):
+            binding = InterfaceBinding.bind(listener, TAILSCALE_INTERFACE)
+            listener.setsockopt.assert_called_once_with(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"tailscale0\0")
+            self.assertFalse(binding.replacement_ready(address))
+
+            interface_index.side_effect = OSError("Interface removed")
+            self.assertFalse(binding.replacement_ready(address))
+            make_socket.assert_not_called()
+
+            interface_index.side_effect = None
+            interface_index.return_value = 16
+            probe = make_socket.return_value.__enter__.return_value
+            probe.bind.side_effect = OSError("Address not assigned")
+            self.assertFalse(binding.replacement_ready(address))
+
+            probe.reset_mock(side_effect=True)
+            self.assertTrue(binding.replacement_ready(address))
+            probe.setsockopt.assert_called_once_with(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, b"tailscale0\0")
+            probe.bind.assert_called_once_with((address, 0))
+            probe.listen.assert_not_called()
+            self.assertEqual(make_socket.return_value.__exit__.call_count, 2)
 
 
 class ArchiveInitializationTests(unittest.TestCase):

@@ -89,7 +89,7 @@ struct WorkspaceChatView: View {
         ChatThreadScrollView(firstMessageID: messages.first?.id, latestMessageID: messages.last?.id, isSending: chat.sending,
                              nextBefore: chat.olderError == nil ? chat.nextBefore : nil,
                              loadOlder: { await chat.loadOlder(model) },
-                             refresh: { if model.serverProfile != nil { await chat.load(model) } }) {
+                             refresh: { if privacy.connected { await chat.load(model) } }) {
             #if os(iOS)
             if messages.isEmpty && !chat.sending { welcome }
             #endif
@@ -134,9 +134,9 @@ struct WorkspaceChatView: View {
             #if os(iOS)
             .padding(.top, 46)
             #endif
-        } else if !chat.loaded {
+        } else if chat.isOpeningHistory(connected: privacy.connected) {
             ProgressView("Opening Chat…").frame(maxWidth: .infinity).padding(.vertical, 44)
-        } else if chat.historyError == nil {
+        } else if privacy.connected && chat.historyError == nil {
             WorkspaceEmpty(
                 title: "What’s on your mind?", symbol: "bubble.left.and.bubble.right",
                 detail: "Ask Nex about your day, your connected accounts, or something on the web.")
@@ -144,7 +144,7 @@ struct WorkspaceChatView: View {
     }
 
     @ViewBuilder private var historyIssue: some View {
-        if let error = chat.historyError {
+        if privacy.connected, let error = chat.historyError {
             WorkspaceIssue(message: error, retry: { await chat.load(model) })
         }
     }

@@ -77,7 +77,11 @@ def run_archive(root, runtime, ssd_audio):
     logger.info("Browser setup is available over SSH at %s.", setup.path)
     restart = False
     while not ending.wait(0.5):
-        if hosted.accounts.resets_pending():
+        if ingress.interface_binding.replacement_ready(endpoint.address):
+            logger.info("Tailscale recreated its interface. Restarting the Nex archive listener.")
+            restart = True
+            ending.set()
+        elif hosted.accounts.resets_pending():
             restart = True
             ending.set()
     for server in servers:

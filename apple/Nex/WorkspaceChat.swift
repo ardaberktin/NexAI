@@ -10,7 +10,7 @@ final class WorkspaceChat: ObservableObject {
     @Published private(set) var replyInsertion = 0
     @Published private(set) var messages: [WorkspaceMessage] = []
     @Published private(set) var sending = false
-    @Published private(set) var loaded = false
+    @Published private var loaded = false
     @Published private(set) var historyError: String?
     @Published private(set) var sendError: String?
     @Published private(set) var nextBefore: String?
@@ -37,6 +37,10 @@ final class WorkspaceChat: ObservableObject {
 
     var replyingPrivately: Bool { privateDraftBackup != nil }
     var sendingPrivately: Bool { replyingPrivately || access.requiresPrivateReply }
+
+    func isOpeningHistory(connected: Bool) -> Bool {
+        connected && !loaded
+    }
 
     func timeline(unlockedInbox: [PrivateAnswer]?) -> [WorkspaceMessage] {
         guard let unlockedInbox else { return messages.filter { !$0.privateQuestion } }
