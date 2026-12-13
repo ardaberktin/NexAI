@@ -84,9 +84,13 @@ def reply(turn, text, engine="local_model", sources=()):
     return {"text": text, "engine": engine, "sources": list(dict.fromkeys(sources)), "language": turn.language}
 
 
+def without_citations(text):
+    return CITATION.sub("", text).replace(" .", ".")
+
+
 def spoken_text(answer):
     """Verified source code and citation markers stay available in the Chat transcript."""
-    return CITATION.sub("", voice_reply_text(answer).partition("\n\n```python\n")[0]).strip()
+    return without_citations(voice_reply_text(answer).partition("\n\n```python\n")[0]).strip()
 
 
 def may_search(turn, plan, tool):
@@ -369,7 +373,7 @@ def _with_attachments(messages, attachments):
 
 
 async def compose(turn, evidence, generate, *, clarify=False, clarification_tool="", preferences="", active_memory=None,
-                  verify_actions=False):
+                  verify_actions=False, stream_answer=None):
     tokens = 320 if turn.spoken else 800
     if not evidence and clarify and clarification_tool in {"recurring_task", "recurring_start"}:
         return await compose_recurring_clarification(turn, clarification_tool, generate, preferences)
@@ -514,7 +518,12 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
     messages = _with_attachments(model_messages(instructions, data), turn.attachments)
     # The reviewer writes a playback-ready answer for an ordinary public conversation.
     reviewed_voice = data.get("working_brief") if public_conversation and turn.spoken else None
-    text = reviewed_voice["spoken_answer"] if isinstance(reviewed_voice, dict) else await generate(messages, tokens)
+    if isinstance(reviewed_voice, dict):
+        text = reviewed_voice["spoken_answer"]
+    elif public_conversation and turn.spoken and stream_answer and not turn.recalled_chat:
+        text = await stream_answer(messages, tokens, original_context["history"])
+    else:
+        text = await generate(messages, tokens)
     if repeats_previous_reply(original_context, text):
         messages = _with_attachments(model_messages(instructions + "\n" + REVIEW_REPLY, data), turn.attachments)
         text = await generate(messages, tokens)
@@ -560,11 +569,11 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
 
         text = await grounded_goal_reply(text, data, generate, revise_goal)
     if not (web and web.sources):
-        text = CITATION.sub("", text).replace(" .", ".")
+        text = without_citations(text)
     return without_fenced_code(text) if "python" in evidence else text.strip()
 
 
-async def run(store, turn, plan, generate, *, private=False, coordinates=None):
+async def run(store, turn, plan, generate, *, private=False, coordinates=None, stream_answer=None):
     if plan.private and not private:
         raise PermissionError("Unlock Nex to use the selected tools.")
     if plan.error in {"invalid_goal_plan", "unsupported_goal_schedule"}:
@@ -606,7 +615,8 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None):
         generate = direct_generation(generate)
     try:
         text = await compose(turn, evidence, generate, clarify=plan.clarify, clarification_tool=plan.clarification_tool,
-                             preferences=preferences, active_memory=active_memory, verify_actions=verify_actions)
+                             preferences=preferences, active_memory=active_memory, verify_actions=verify_actions,
+                             stream_answer=None if private or plan.tools else stream_answer)
     except ThinkingUnavailable:
         text = ""
     if text is None:

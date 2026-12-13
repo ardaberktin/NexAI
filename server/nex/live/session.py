@@ -1,6 +1,7 @@
 """A bounded duplex conversation and its relationship to archived turns."""
 
 import asyncio
+import logging
 import re
 from datetime import UTC, datetime
 from time import monotonic
@@ -8,7 +9,7 @@ from uuid import uuid4
 
 import httpx
 
-from ..conversation_history import MAX_EXCHANGES, time_key
+from ..conversation_history import MAX_EXCHANGES, prompt_history, time_key
 from ..conversation_intent import check_earlier_audio, earlier_question
 from ..conversation_recall import last_recall
 from ..model_context import validated_thinking_mode
@@ -20,16 +21,18 @@ from .attention import confirm_wake_transcript, possible_request
 from .control import control_payload
 from .device_clock import DeviceClockTurn
 from .dialogue import Turn, reply
+from .pickup_preview import PickupPreview
 from .turn_audio import TurnAudio
 from .weather_location import WeatherLocationTurn
 
 NEXT = object()
+LOG = logging.getLogger(__name__)
 
 
 class Session:
     def __init__(self, ws, device, language, zone, wake, speech, dialogue, verifier,
                  *, journal=None, archive_progress=False, gate=None, local_chime=False, opening_chimed=False,
-                 thinking_mode="off"):
+                 thinking_mode="off", early_pickup=False):
         self.ws, self.device, self.language, self.zone = ws, device, language, zone
         self.thinking_mode = validated_thinking_mode(thinking_mode)
         self.turn_thinking_mode = self.thinking_mode
@@ -47,8 +50,13 @@ class Session:
         self.opening_chimed = opening_chimed
         self.chimed_turn = None
         self.candidate_start = None
+        self.preview_id = None
+        self.preview = None
+        if gate and local_chime and early_pickup:
+            self.preview = PickupPreview(dialogue, self.preview_context, self.preview_cue)
         self.input = TurnAudio(self.listening, self.start_turn, self.finish_turn,
                                self.progress if archive_progress else None, room_context=gate is not None,
+                               on_partial=self.preview.consider if self.preview else None,
                                on_words=self.chime_for_words if local_chime and gate is None else None)
         self.playback = None
         self.history = []
@@ -71,8 +79,21 @@ class Session:
     async def progress(self, end):
         await self.event("progress", end=end)
 
+    def preview_context(self, identifier):
+        if self.preview_id == identifier:
+            return self.gate.recent, prompt_history(self.history[-4:])
+        return None
+
+    async def preview_cue(self, identifier):
+        if self.input.turn_id == self.preview_id == identifier:
+            self.chimed_turn = identifier
+            await self.event("pickup_chime", id=identifier)
+
     async def start_turn(self, identifier, start):
         self.turn_thinking_mode = self.thinking_mode
+        # An interruption must still be verified before it can affect a pending or audible reply.
+        if self.preview and not self.responding() and monotonic() >= self.audible_until:
+            self.preview_id = identifier
         # VAD activity alone cannot replace a question that Nex is answering.
         if self.gate or self.responding() or monotonic() < self.audible_until:
             self.candidate_start = start
@@ -86,6 +107,9 @@ class Session:
         await self.event("turn", id=identifier, start=start)
 
     async def finish_turn(self, identifier, started, end, audio, tentative):
+        if self.preview:
+            self.preview_id = None
+            await self.preview.reset()
         candidate_start, self.candidate_start = self.candidate_start, None
         text = await self.verifier.check(audio, self.language, tentative)
         if self.gate:
@@ -123,7 +147,7 @@ class Session:
         self.start_reply(turn, audio)
 
     async def begin_with_question(self, text, *, audio=None):
-        # The opening is already in the ambient journal. Its followups wait for acceptance.
+        # The opening is already in the ambient journal. Only accepted followups enter the live archive.
         self.input.on_words = None
         identifier = str(uuid4())
         self.last_turn = monotonic()
@@ -200,8 +224,13 @@ class Session:
         await asyncio.gather(task, return_exceptions=True)
 
     async def respond(self, turn, audio):
+        started = monotonic()
         phrases = asyncio.Queue()
-        speaking = asyncio.create_task(self.speak(phrases))
+        speaking = asyncio.create_task(self.speak(phrases, started))
+        clock = asyncio.create_task(self.read_clock(turn.id)) if self.clock_supported else None
+
+        async def clock_reading(identifier):
+            return await clock if identifier == turn.id else None
 
         def enqueue(text, language):
             phrases.put_nowait((text, language))
@@ -212,8 +241,8 @@ class Session:
             await self.event("speaker", id=turn.id, speaker=turn.speaker)
             history = self.history.copy()
             locate = self.locate_weather if self.weather_location_supported else None
-            clock = self.read_clock if self.clock_supported else None
-            result, _ = await self.dialogue.live_reply(turn, history, enqueue, locate=locate, read_clock=clock)
+            result, _ = await self.dialogue.live_reply(turn, history, enqueue, locate=locate,
+                                                       read_clock=clock_reading if clock else None)
             if result["engine"] == "private_request":
                 self.history.clear()
             elif result["text"]:
@@ -233,11 +262,14 @@ class Session:
             await self.event("reply", id=turn.id, reply=result)
         finally:
             speaking.cancel()
+            if clock:
+                clock.cancel()
+                await asyncio.gather(clock, return_exceptions=True)
             await asyncio.gather(speaking, return_exceptions=True)
             self.last_turn = monotonic()
             self.dialogue.leave()
 
-    async def speak(self, phrases):
+    async def speak(self, phrases, started):
         while (phrase := await phrases.get()) is not NEXT:
             text, language = phrase
             # Speak plain text while retaining the formatted reply in the archive.
@@ -247,6 +279,9 @@ class Session:
             iterator = self.speech.speak(text, language)
             while chunk := await asyncio.to_thread(next, iterator, None):
                 await self.send_audio(chunk)
+                if started is not None:
+                    LOG.debug("Voice reply accepted_to_first_audio_ms=%.0f", (monotonic() - started) * 1000)
+                    started = None
 
     async def send_audio(self, chunk):
         async with self.sending:
@@ -255,6 +290,8 @@ class Session:
 
     async def close(self):
         self.closed = True
+        if self.preview:
+            await self.preview.reset()
         if self.playback and not self.playback.done():
             self.playback.cancel()
             await asyncio.gather(self.playback, return_exceptions=True)

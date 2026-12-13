@@ -132,6 +132,35 @@ class LiveFollowupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(turn.text, "How many months and days and minutes?")
         self.session.request_screen_answer.assert_not_awaited()
 
+    async def test_speaker_analysis_overlaps_the_clock_request(self):
+        import threading
+
+        clock_requested = threading.Event()
+        analyzing = threading.Event()
+
+        def identify(_audio):
+            analyzing.set()
+            self.assertTrue(clock_requested.wait(2))
+            return "recognized"
+
+        async def read(_identifier):
+            clock_requested.set()
+            self.assertTrue(await asyncio.to_thread(analyzing.wait, 2))
+            return "reading"
+
+        async def respond(turn, _history, _enqueue, *, locate, read_clock):
+            self.assertEqual(turn.speaker, "recognized")
+            self.assertEqual(await read_clock(turn.id), "reading")
+            return self.dialogue.live_reply.return_value
+
+        self.session.clock_supported = True
+        self.session.read_clock = read
+        self.session.voices = SimpleNamespace(identify=identify)
+        self.dialogue.live_reply.side_effect = respond
+        await self.session.begin_with_question("When are we leaving?", audio=b"fixture")
+        await self.session.playback
+        self.dialogue.live_reply.assert_awaited_once()
+
     async def test_timeout_starts_after_the_speaker_finishes(self):
         await self.session.begin_with_question("How are you?")
         await self.session.playback
@@ -189,6 +218,31 @@ class LiveFollowupTests(unittest.IsolatedAsyncioTestCase):
         chimes = [call.args[0] for call in self.socket.send_json.await_args_list if call.args[0]["kind"] == "chime"]
         self.assertEqual(chimes, [{"kind": "chime", "id": "followup"}])
         self.socket.send_bytes.assert_not_awaited()
+
+    async def test_idle_preview_does_not_accept_a_followup_or_interrupt_playback(self):
+        from pipecat.audio.vad.vad_analyzer import VADState
+
+        from nex.live.session import Session
+
+        gate = SimpleNamespace(recent=[], resolve=AsyncMock(return_value=""))
+        session = Session(self.socket, "mac", "auto", "UTC", False, self.session.speech,
+                          self.dialogue, self.verifier, gate=gate, local_chime=True, early_pickup=True)
+        self.dialogue.classify = AsyncMock(return_value="YES")
+        session.listening.vad.analyze_audio = AsyncMock(return_value=VADState.SPEAKING)
+        session.listening.feed.return_value = "Could you tell"
+        session.listening.finish.return_value = "Could you tell him to wait?"
+        await session.input.receive(bytes(1024))
+        await session.preview.task
+        await session.input.flush()
+        self.assertEqual([call.args[0]["kind"] for call in self.socket.send_json.await_args_list],
+                         ["pickup_chime", "progress"])
+        session.audible_until = monotonic() + 10
+        await session.input.receive(bytes(1024))
+        self.assertIsNone(session.preview.task)
+        await session.input.flush()
+        self.dialogue.live_reply.assert_not_called()
+        self.dialogue.memory.save_result.assert_not_called()
+        self.dialogue.classify.assert_awaited_once()
 
     async def test_noise_cannot_interrupt_a_pending_answer_or_trigger_a_pickup_chime(self):
         from pipecat.audio.vad.vad_analyzer import VADState

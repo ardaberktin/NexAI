@@ -105,6 +105,10 @@ class Attention:
         self.pending_wake = {}
         self.tickets = OpeningTickets()
 
+    def recent_speech(self, device):
+        now = monotonic()
+        return [item for at, item in self.recent[device] if now - at < 25]
+
     async def check(self, device, language, raw, live_active, *, context=b"", streaming_text=None, wake_token=None):
         if live_active.locked():
             return None
@@ -128,7 +132,7 @@ class Attention:
                     history.clear()
                 self.pending_wake[device] = (now + WAKE_FOLLOWUP_WINDOW, question == "")
                 return None
-            recent = [item for at, item in history if now - at < 25]
+            recent = self.recent_speech(device)
             history.append((now, transcript[:280]))
             target = question or alternate or transcript
             if question is not None:

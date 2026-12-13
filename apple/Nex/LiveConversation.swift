@@ -200,6 +200,8 @@ final class LiveConversation {
             if let id = event.id, let start = event.start { archive?.start(id: id, sample: start) }
         case "chime":
             if event.id == currentTurnID, !openingChimed { chime.play() }
+        case "pickup_chime":
+            if automaticSession, !awaitingTurnEnd, audio?.isAudible == false { chime.play() }
         case "turn_end":
             awaitingTurnEnd = false
             if let id = event.id, let transcript = event.transcript, !transcript.isEmpty {

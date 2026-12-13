@@ -29,6 +29,7 @@ enum LiveThinkingCheck {
             start.thinking_mode = mode
             let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(start)) as? [String: Any]
             precondition(object?["thinking_mode"] as? String == mode.rawValue)
+            precondition(object?["early_pickup"] as? Bool == true)
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

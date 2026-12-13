@@ -1,8 +1,10 @@
 """Segment the continuous microphone timeline independently of WebSocket packet sizes."""
 
 import asyncio
+import logging
 from collections import deque
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 from uuid import uuid4
 
 from pipecat.audio.turn.base_turn_analyzer import EndOfTurnState
@@ -12,16 +14,20 @@ from ..transcription import has_spoken_text
 from . import INPUT_RATE
 from .verify import unfinished
 
+END_CHECKS = (round(INPUT_RATE * 0.35), round(INPUT_RATE * 0.60))
+LOG = logging.getLogger(__name__)
+
 
 class TurnAudio:
     def __init__(self, listener, started, finished, progress, *, room_context=False,
-                 on_words=None, matches_words=has_spoken_text):
+                 on_words=None, matches_words=has_spoken_text, on_partial=None):
         self.listener = listener
         self.started = started
         self.finished = finished
         self.progress = progress
         self.on_words = on_words
         self.matches_words = matches_words
+        self.on_partial = on_partial
         self.heard_words = False
         self.frame_bytes = listener.vad.num_frames_required() * 2
         self.pending = bytearray()
@@ -77,9 +83,9 @@ class TurnAudio:
         previous = self.silence
         self.silence = 0 if voiced else previous + count
         # A short thinking pause or self-correction belongs to the same speaker turn.
-        check_at = int(INPUT_RATE * 0.60)
+        check_due = any(previous < threshold <= self.silence for threshold in END_CHECKS)
         incomplete = unfinished(partial)
-        if previous < check_at <= self.silence and not incomplete:
+        if check_due and not incomplete and (self.silence >= END_CHECKS[-1] or has_spoken_text(partial)):
             end, _ = await self.listener.smart.analyze_end_of_turn()
             if end is EndOfTurnState.COMPLETE:
                 await self.finish()
@@ -93,6 +99,8 @@ class TurnAudio:
         if self.on_words and not self.heard_words and self.matches_words(partial):
             self.heard_words = True
             await self.on_words(self.turn_id)
+        elif self.on_partial and not self.heard_words and partial:
+            self.on_partial(self.turn_id, partial)
         return partial
 
     async def flush(self):
@@ -112,7 +120,10 @@ class TurnAudio:
         if self.room_audio is not None:
             self.room_audio.extend(audio)
             del self.room_audio[:-INPUT_RATE * 16]
-        self.silence = 0
+        silence, self.silence = self.silence, 0
+        started = monotonic()
         tentative = await asyncio.to_thread(self.listener.finish)
+        LOG.debug("Voice endpoint silence_ms=%.0f final_recognition_ms=%.0f",
+                  silence * 1000 / INPUT_RATE, (monotonic() - started) * 1000)
         self.listener.smart.clear()
         await self.finished(identifier, self.start_time, self.position, audio, tentative)

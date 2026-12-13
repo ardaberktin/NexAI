@@ -34,7 +34,7 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
         self.review_response = {"objective": self.brief, "alternatives": [], "spoken_answer": self.answer}
         self.base = model([], approval_notice="Open your private inbox to review this request.")
 
-    async def complete(self, client, messages, tokens, **options):
+    async def complete(self, client, messages, tokens, *, on_delta=None, **options):
         wire = await self.dialogue.completion_options(client, messages, tokens, thinking=None,
                                                      reasoning_effort=None, **options)
         prompt = messages[0]["content"]
@@ -47,6 +47,8 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("response_format", wire)
             return json.dumps(self.review_response)
         if prompt.startswith((PUBLIC, FOLLOW_UP)):
+            if on_delta:
+                await on_delta(self.answer)
             return self.answer
         return self.base(messages)
 
