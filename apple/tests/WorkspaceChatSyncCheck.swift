@@ -83,7 +83,9 @@ enum WorkspaceChatSyncCheck {
             throw URLError(.networkConnectionLost)
         }
         chat.draft = "Ready?"
+        chat.attachments = ["offline-image"]
         await chat.send(model)
+        precondition(chat.attachments == ["offline-image"])
         precondition(chat.sendError != nil && chat.draft == "Ready?")
         precondition(!chat.sending && chat.timeline(unlockedInbox: []).isEmpty)
         chat.draft = "A new draft"
@@ -97,6 +99,7 @@ enum WorkspaceChatSyncCheck {
         await checkHistoryPages()
         await checkReplyActions(privateAnswer)
         checkSpeechChunks()
+        checkStudio()
         print("Chat sync, message actions, and speech chunk checks passed.")
     }
 
@@ -314,6 +317,34 @@ enum WorkspaceChatSyncCheck {
         await chat.send(model)
         precondition(!chat.replyingPrivately && chat.draft.isEmpty)
         precondition(chat.messages.isEmpty && chat.sendError == nil)
+    }
+
+    static func checkStudio() {
+        let text = String(repeating: "I work on project 🌿.\n", count: 190)
+        let chunks = MemoryTransfer.chunks(text)
+        precondition(chunks.count > 1 && chunks.allSatisfy { $0.unicodeScalars.count <= 2200 })
+        precondition(chunks.joined(separator: "\n") + "\n" == text)
+        let original = "# Memory\n- Tea\n"
+        let saved = MemoryTransfer.merging(["Tea", "Coffee", "coffee"], into: original)
+        precondition(saved == original + "\n## Imported memories\n- Coffee\n")
+        precondition(MemoryTransfer.merging(["Coffee"], into: saved) == saved)
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: -8 * 3600)!
+        let rows = ["2026-12-10T07:59:59Z", "2026-12-10T08:00:00.000Z", "2026-12-11T06:00:00.000Z"]
+            .map { WorkspaceMessage(id: $0, role: .user, text: "Fixture", date: $0, sources: []) }
+        let days = ChatDay.sections(rows, calendar: calendar)
+        precondition(days.map { $0.messages.count } == [1, 2])
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let data = Data("""
+            {"id":"art","device":"mac","question":"Draw a tree","state":"ready","subject":"s",
+             "speaker":"unverified","answer":"Fixture","has_image":true,"asked_at":"2026-12-10T08:00:00.000Z",
+             "needs_location":false,"sources":[]}
+            """.utf8)
+        let answer = try? decoder.decode(PrivateAnswer.self, from: data)
+        precondition(answer?.chatMessages.last?.privateRequest?.hasImage == true)
+        precondition(answer?.chatMessages.first?.privateRequest == nil)
     }
 
     static func checkSpeechChunks() {

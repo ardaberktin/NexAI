@@ -94,11 +94,15 @@ def request_notice(data, status="private_request"):
 def inbox(state, store=None):
     with state.transaction(write=True) as db:
         prune(db, time())
-        rows = db.execute("SELECT requests.*,citations.sources,request_goals.goal_id FROM requests "
+        rows = db.execute("SELECT requests.*,citations.sources,request_goals.goal_id, "
+                          "EXISTS(SELECT 1 FROM generated_images WHERE request_id=requests.id) AS has_image FROM requests "
                           "LEFT JOIN citations ON citations.request_id=requests.id "
                           "LEFT JOIN request_goals ON request_goals.request_id=requests.id "
                           "ORDER BY created DESC LIMIT 100").fetchall()
         items = [inbox_item(row) for row in rows]
+        for row, item in zip(rows, items, strict=True):
+            if row["has_image"] and row["state"] in {"ready", "failed"}:
+                item["has_image"] = True
         resolve_receipts(db, state.root, items)
     if store is not None:
         attach_pdfs(store, items)

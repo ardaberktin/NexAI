@@ -1,5 +1,6 @@
 """Hybrid Active Memory: unlimited structured facts with bilingual FTS5 + vector recall."""
 
+import hashlib
 import logging
 from datetime import UTC, datetime
 from functools import cached_property
@@ -48,6 +49,8 @@ class ActiveMemory:
             return None
         cat = category if category in VALID_CATEGORIES else "fact"
         fact_key = normalized(display_key)
+        if source_id == "memory-import":
+            display_key = excerpt(clean_content, 48).rstrip("…")
         stamp = _stamp()
         model_name, vec = self._vector_for(f"{display_key}: {clean_content}")
         blob = pack_vector(vec)
@@ -100,6 +103,7 @@ class ActiveMemory:
         except (OSError, ValueError):
             return 0
         imported = 0
+        self._remove_deleted_imports(markdown)
         current_section = ""
         for raw_line in markdown.splitlines():
             line = raw_line.strip()
@@ -107,6 +111,12 @@ class ActiveMemory:
                 current_section = line[3:].strip()
                 continue
             if not line.startswith("- "):
+                continue
+            if current_section == "Imported memories":
+                text = line[2:].strip()
+                key = self._import_key(text)
+                if self.upsert(key, text, source_id="memory-import", sync_markdown=False):
+                    imported += 1
                 continue
             if match := FACT.fullmatch(line):
                 key, text = match[1].strip(), match[2].strip()
@@ -121,6 +131,18 @@ class ActiveMemory:
             if self.upsert(key, text, category=category, source_id="memory.md", sync_markdown=False):
                 imported += 1
         return imported
+
+    @staticmethod
+    def _import_key(text):
+        return "Imported " + hashlib.sha256(normalized(text).encode()).hexdigest()[:24]
+
+    def _remove_deleted_imports(self, markdown):
+        current = {normalized(self._import_key(line[2:].strip()))
+                   for line in markdown.splitlines() if line.startswith("- ")}
+        with self.store.connect() as db:
+            previous = db.execute("SELECT id,fact_key FROM memory_facts WHERE source_id='memory-import'").fetchall()
+            db.executemany("DELETE FROM memory_facts WHERE id=? AND source_id='memory-import'",
+                           [(row["id"],) for row in previous if row["fact_key"] not in current])
 
     def count(self):
         with self.store.connect() as db:

@@ -46,6 +46,7 @@ client_secret*.json
 *.p12
 *.mobileprovision
 *.gguf
+*.safetensors
 *.onnx
 /apple/NexVoiceCapture/Sources/NexVoiceCapture/Models/tokens.txt
 /apple/NexVoiceCapture/Sources/NexVoiceCapture/Models/Whisper/

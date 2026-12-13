@@ -1,14 +1,19 @@
 """Search public indexes and read their organic result pages."""
 
 import re
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
+from contextvars import ContextVar
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from xml.etree import ElementTree
 
+from .store import normalized, search_prefixes
 from .web_html import Page, compact, parse_page
 from .web_transport import WebReadError, fetch, public_url
 
+MAX_PAGES = 12
+_POOL = ThreadPoolExecutor(max_workers=16, thread_name_prefix="nex-web")
+PROGRESS = ContextVar("web_progress", default=None)
 LITE = "https://lite.duckduckgo.com/lite/"
 BING = "https://www.bing.com/search"
 
@@ -82,18 +87,44 @@ def parse_feed(body):
     return results
 
 
+def index_pages(address, parameters, parse):
+    try:
+        body = fetch(address + "?" + urlencode(parameters), search=True, timeout=4).content
+        return parse(body)
+    except WebReadError:
+        return []
+
+
+def diverse_pages(pages, terms):
+    hosts = set()
+    primary, secondary = [], []
+    unique = {}
+    for page in pages:
+        unique.setdefault(page.url, page)
+    words = search_prefixes(terms)
+
+    def relevance(page):
+        title = normalized(page.title)
+        snippet = normalized(page.text)
+        return sum(2 if word in title else int(word in snippet) for word in words)
+
+    for result in sorted(unique.values(), key=relevance, reverse=True):
+        host = urlsplit(result.url).hostname.removeprefix("www.")
+        (secondary if host in hosts else primary).append(result)
+        hosts.add(host)
+    return (primary + secondary)[:MAX_PAGES]
+
+
 def search(terms):
-    for address, parameters, parse in (
-        (LITE, {"q": terms}, parse_lite),
-        (BING, {"format": "rss", "q": terms}, parse_feed),
-    ):
-        try:
-            body = fetch(address + "?" + urlencode(parameters), search=True, timeout=4).content
-            if hits := parse(body):
-                return list({page.url: page for page in hits}.values())[:4]
-        except WebReadError:
-            continue
-    raise WebReadError("I couldn’t retrieve public search results. You can give me a specific HTTPS page to read.")
+    jobs = [_POOL.submit(index_pages, LITE, {"q": terms}, parse_lite),
+            _POOL.submit(index_pages, BING, {"format": "rss", "q": terms}, parse_feed)]
+    done, pending = wait(jobs, timeout=4, return_when=FIRST_COMPLETED)
+    if pending and done:
+        wait(pending, timeout=0.65 if next(iter(done)).result() else 4)
+    pages = [page for job in jobs if job.done() for page in job.result()]
+    if pages:
+        return diverse_pages(pages, terms)
+    raise WebReadError("No public search results were available.")
 
 
 def read_page(url):
@@ -103,21 +134,38 @@ def read_page(url):
     return page
 
 
+def open_result(result):
+    try:
+        page = read_page(result.url)
+    except WebReadError:
+        return result, False
+    body = page.text
+    if result.text and result.text not in body:
+        body = result.text + "\n\n" + body
+    return Page(result.title or page.title, page.url, body, page.links), True
+
+
 def lookup(request):
+    status = PROGRESS.get()
     if request.url:
+        if status:
+            status.update(total=1, host=urlsplit(request.url).hostname)
         return [read_page(request.url)]
     results = search(request.terms)
-
-    def open_result(result):
-        try:
-            page = read_page(result.url)
-        except WebReadError:
-            return result
-        # A result can quote the announcement more precisely than the page's navigation text.
-        body = page.text
-        if result.text and result.text not in body:
-            body = result.text + "\n\n" + body
-        return Page(result.title or page.title, page.url, body, page.links)
-
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        return [*pool.map(open_result, results[:3]), *results[3:]]
+    if status:
+        status.update(total=len(results), checked=0, opened=0)
+    # Keep citation numbering in ranking order regardless of which hosts finish first.
+    tasks = {_POOL.submit(open_result, result): index for index, result in enumerate(results)}
+    pages = list(results)
+    opened = 0
+    try:
+        for count, job in enumerate(as_completed(tasks, timeout=5), start=1):
+            page, success = job.result()
+            pages[tasks[job]] = page
+            opened += int(success)
+            if status:
+                status.update(checked=count, opened=opened, host=urlsplit(page.url).hostname)
+    except TimeoutError:
+        for job in tasks:
+            job.cancel()
+    return pages

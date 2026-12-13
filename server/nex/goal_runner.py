@@ -47,6 +47,7 @@ from .scheduled_mail import scope_report_mail
 from .scheduled_plan import plan_for
 from .sentinel import TurnTaint
 from .store import excerpt
+from .studio.browser import WORKSPACE
 from .tool_dates import date_selection, local_bounds
 from .weather import Weather
 from .weather_intent import WeatherRequest, weather_city
@@ -155,8 +156,12 @@ def evidence_for(store, goal, anchor, tool):
         url = tool.get("url", "").strip()
         if not url or url not in goal["prompt"]:
             raise WebReadError("Use an explicit public HTTPS address from the goal prompt.")
-        return inspect_page(url, action=tool.get("action", "open"), query=query,
-                            max_links=tool.get("max_links", 12))
+        token = WORKSPACE.set(store)
+        try:
+            return inspect_page(url, action=tool.get("action", "open"), query=query,
+                                max_links=tool.get("max_links", 12))
+        finally:
+            WORKSPACE.reset(token)
     return web_evidence(goal, anchor, tool)
 
 

@@ -264,7 +264,8 @@ struct WorkspaceMessage: Decodable, Identifiable {
 
 enum WorkspaceDate {
     static func instant(_ value: String) -> Date? {
-        try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value)
+        (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value))
+            ?? (try? Date.ISO8601FormatStyle().parse(value))
     }
 
     static func edition(_ day: String) -> String {

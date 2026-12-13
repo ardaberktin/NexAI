@@ -23,8 +23,16 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
         turn.device_clock = await read_clock(turn.id)
 
     async def generate(messages, tokens):
-        return await dialogue.complete(dialogue.local, messages_for_mode(messages, turn.thinking_mode),
-                                       tokens, temperature=0)
+        prompt = messages_for_mode(messages, turn.thinking_mode)
+        try:
+            text = await dialogue.complete(dialogue.local, prompt, tokens, temperature=0)
+        except (httpx.HTTPError, IndexError, KeyError, TypeError, ValueError):
+            if not getattr(dialogue, "mac", None):
+                raise
+            text = None
+        if text or not getattr(dialogue, "mac", None):
+            return text
+        return await dialogue.complete(dialogue.mac, prompt, tokens, temperature=0)
 
     if not turn.journal:
         turn.mcp_tools = await asyncio.to_thread(catalog, dialogue.memory)

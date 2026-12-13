@@ -31,6 +31,7 @@ struct PrivateAnswer: Decodable, Identifiable, Equatable {
     let updatedAt: String?
     var goalId: String? = nil
     var clockAlert: ClockAlert? = nil
+    var hasImage: Bool? = nil
     var pdfAttachment: NexArtifact? = nil
 
     var chatMessages: [WorkspaceMessage] {

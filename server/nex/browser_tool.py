@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin
 
 from .store import excerpt
+from .studio.browser import WORKSPACE, browse
 from .web_html import compact
 from .web_transport import WebReadError, fetch, public_url
 
@@ -155,7 +156,12 @@ def _render_dom_chromium(url):
 def inspect_page(url, *, action="open", query="", max_links=12):
     """Open a public HTTPS URL with headless Chromium when installed, else structured HTTP DOM fetch."""
     safe_url = public_url(url)
-    rendered = _render_dom_chromium(safe_url)
+    store = WORKSPACE.get()
+    session = browse(store, safe_url) if store is not None else None
+    if session:
+        safe_url, rendered = session
+    else:
+        rendered = _render_dom_chromium(safe_url) if store is None else None
     engine = "chromium_headless" if rendered is not None else "structured_http"
     html = rendered if rendered is not None else fetch(safe_url, timeout=10).content
     parser = StructuredDOMParser(safe_url)

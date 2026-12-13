@@ -16,7 +16,8 @@ struct ChatMessageFooter: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(NexDate.display(message.date))
+            Text(WorkspaceDate.instant(message.date)?.formatted(date: .omitted, time: .shortened) ?? message.date)
+                .accessibilityLabel(NexDate.display(message.date))
                 .font(.caption)
             #if os(macOS)
             if message.copyableText != nil {

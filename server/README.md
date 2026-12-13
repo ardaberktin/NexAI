@@ -189,3 +189,18 @@ continues to support ordinary tools. Per-tool read, write, and scheduled permiss
 - The server uses a pinned self-signed certificate for the current tailnet IP. If the certificate expires or the IP changes, provision the current identity, restart both services, and give users a new server link. Drain device queues before a planned certificate change. For same-IP renewal, stop both services and move the old identity directory under `tailnet-tls/` to a private backup before running `provision-tailnet`.
 - Check that the console opens through SSH, sign in on a client, test Chat, and upload a short recording. Enable Live Conversation separately and try it on a physical device.
 - Run `python3.12 -m pip install -r requirements-test.txt` in a development virtual environment and `python3.12 -m unittest discover -s tests -v` from this directory. Tests that require Bubblewrap or other Linux-specific facilities can skip on macOS.
+
+## Local images and interactive browsing
+
+On Ubuntu 24.04 x86-64, activate the archive service environment, set `NEX_DATA` to the initialized host directory and run the following once. Install unzip, Bubblewrap and Chromium's system libraries on the host. Review the [upstream terms](../THIRD_PARTY_NOTICES.md) before staging assets.
+
+```bash
+python3.12 -m pip install -r requirements-studio.txt
+bash deploy/stage-studio.sh
+```
+
+The installer downloads the CPU runtime, DreamShaper LCM Q5_1, a tiny decoder and Chromium. Runtime inference stays offline. All accounts use the host's `assets/studio-v1` directory for these shared models. Set `NEX_STUDIO_ASSETS` in the installer and service environments to use a different directory. The image model runs once per request in a separate network namespace with four CPU threads and a 155-second deadline. It produces a 512 × 512 PNG. Concurrent attempts receive a busy result. The optional decoder reduces CPU time. If absent, the original decoder runs.
+
+Uploaded pictures are resized and re-encoded. Generated images follow their private message's retention and deletion rules. The workspace picture is an independent copy until the owner replaces or resets it. Neither asset belongs in source control.
+
+The Chat browser renders public reading pages in a fresh, network-isolated Chromium process. The parent mediates public HTTPS document reads and limited same-host resources through the existing address checks. Form submissions, authentication and downloads are outside this browser's scope. Without the browser runtime, Chat can still use structured page reads. A search consults public indexes, deduplicates and ranks results locally, and checks up to 12 pages concurrently. Index snippets may remain when a site cannot be opened.

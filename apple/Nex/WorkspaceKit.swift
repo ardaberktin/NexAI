@@ -4,7 +4,7 @@ enum WorkspaceStyle {
     static let readable: CGFloat = 680
     #if os(macOS)
     static let pageWidth: CGFloat = 1440
-    static let conversationWidth: CGFloat = 1120
+    static let conversationWidth: CGFloat = 840
     static let inset: CGFloat = 28
     #else
     static let pageWidth = readable
@@ -27,7 +27,10 @@ struct NexMark: View {
             .font(.system(size: size * 0.5, weight: .bold))
             .foregroundStyle(Color(red: 0.60, green: 0.92, blue: 0.81))
             .frame(width: size, height: size)
-            .background(Color(red: 0.06, green: 0.15, blue: 0.15), in: RoundedRectangle(cornerRadius: size * 0.28))
+            .background(
+                LinearGradient(colors: [Color(red: 0.12, green: 0.34, blue: 0.31),
+                                        Color(red: 0.04, green: 0.12, blue: 0.16)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
             .accessibilityHidden(true)
     }
 }
@@ -107,8 +110,10 @@ struct WorkspaceEmpty: View {
     var body: some View {
         VStack(spacing: 12) {
             WorkspaceIcon(symbol: symbol)
-            Text(title).font(.headline)
-            Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                .padding(9)
+                .background(WorkspaceStyle.accent.opacity(0.045), in: RoundedRectangle(cornerRadius: 20))
+            Text(title).font(.system(.title3, design: .rounded, weight: .semibold))
+            Text(detail).font(.subheadline).foregroundStyle(.secondary).lineSpacing(3).frame(maxWidth: 360)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -131,7 +136,9 @@ struct WorkspaceIssue: View {
         }
         .font(.subheadline)
         .padding(12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 13))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(.orange.opacity(0.18)).allowsHitTesting(false))
+        .accessibilityElement(children: .contain)
     }
 }
 

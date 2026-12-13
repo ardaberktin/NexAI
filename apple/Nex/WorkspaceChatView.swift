@@ -8,6 +8,8 @@ struct WorkspaceChatView: View {
     let openGoal: (String) -> Void
     let openActivities: (Date) -> Void
     let pair: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showingActivity = false
     @State private var source: MemoryItem?
     @State private var sourceError: String?
     @State private var pdf: NexArtifact?
@@ -21,6 +23,7 @@ struct WorkspaceChatView: View {
         let inbox = privacy.unlocked && privacy.connected ? privacy.items : nil
         let messages = chat.timeline(unlockedInbox: inbox)
         VStack(spacing: 0) {
+            ChatStudio(model: model, privacy: privacy, sending: chat.sending, showingActivity: $showingActivity)
             if model.workspaceFeatureEnabled(.activities) {
                 RecordingChatActivity(model: model, capture: model.capture, open: openActivities)
             }
@@ -94,12 +97,20 @@ struct WorkspaceChatView: View {
             if messages.isEmpty && !chat.sending { welcome }
             #endif
             historyIssue
-            ForEach(messages) { message in
-                row(message).id(message.id)
+            ForEach(ChatDay.sections(messages)) { day in
+                if let date = day.date { DaySeparator(date: date) }
+                ForEach(day.messages) { message in
+                    row(message).id(message.id)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+                .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: day.messages.last?.id)
             }
-            if chat.sending {
-                ProgressView("Nex is replying…").controlSize(.small)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if chat.sending && !showingActivity {
+                HStack(spacing: 10) {
+                    ActivityDots()
+                    Text("Working…").font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let voice = model.liveState {
                 Label(voice.label, systemImage: "waveform")
@@ -137,9 +148,14 @@ struct WorkspaceChatView: View {
         } else if !chat.loaded {
             ProgressView("Opening Chat…").frame(maxWidth: .infinity).padding(.vertical, 44)
         } else if chat.historyError == nil {
-            WorkspaceEmpty(
-                title: "What’s on your mind?", symbol: "bubble.left.and.bubble.right",
-                detail: "Ask Nex about your day, your connected accounts, or something on the web.")
+            VStack(spacing: 14) {
+                NexPortrait(size: 76)
+                    .shadow(color: WorkspaceStyle.accent.opacity(0.18), radius: 16, y: 6)
+                Text("What’s on your mind?").font(.system(.title2, design: .rounded, weight: .semibold))
+                Text("Ask about your day, research a topic or describe an image to create.")
+                    .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 320)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 32)
         }
     }
 

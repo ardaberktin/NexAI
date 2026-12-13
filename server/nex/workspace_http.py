@@ -15,6 +15,7 @@ from .privacy import chat_settings
 from .push_queue import PushQueue
 from .sentinel import PendingActions
 from .skills_sandbox import SkillsManager
+from .studio import routes as studio
 from .workspace_chat_pages import chat_page, paged_chat_snapshot
 from .workspace_content import artifacts, chat_snapshot
 from .workspace_ideas import WorkspaceIdeas
@@ -23,6 +24,8 @@ from .workspace_sync import watch_chat
 
 def workspace_request(api, method, path, query, device, problem):
     store = api.app.store
+    if path.startswith(studio.ROOT):
+        return studio.request(api, method, path, query, device, problem)
     if path == MCP_ROOT or path.startswith(MCP_ROOT + "/"):
         return mcp_request(api, method, path, device, problem)
     sharing = "/v1/workspace/weather-location"

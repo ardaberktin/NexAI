@@ -50,9 +50,9 @@ struct ChatComposer: View {
                 .frame(minWidth: 28, minHeight: 28)
         }
         .padding(8)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 20))
         .overlay {
-            RoundedRectangle(cornerRadius: 12)
+            RoundedRectangle(cornerRadius: 20)
                 .strokeBorder(focused ? WorkspaceStyle.accent.opacity(0.65) : Color(nsColor: .separatorColor))
                 .allowsHitTesting(false)
         }
@@ -68,8 +68,13 @@ struct ChatComposer: View {
             trailingButton
         }
         .padding(6)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
-        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.primary.opacity(0.11)) }
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26))
+        .overlay {
+            RoundedRectangle(cornerRadius: 26)
+                .strokeBorder(focused ? WorkspaceStyle.accent.opacity(0.48) : Color.primary.opacity(0.1))
+                .allowsHitTesting(false)
+        }
+        .shadow(color: .black.opacity(0.05), radius: 9, y: 3)
         .padding(.horizontal, WorkspaceStyle.inset)
         .padding(.top, 5)
         #endif
@@ -119,8 +124,8 @@ struct ChatComposer: View {
         Menu {
             ChatThinkingPicker(selection: $thinking)
         } label: {
-            Image(systemName: "brain.head.profile")
-                .foregroundStyle(thinking == .on ? WorkspaceStyle.accent : .secondary)
+            Image(systemName: "brain")
+                .foregroundStyle(thinking == .on ? WorkspaceStyle.accent : Color.primary.opacity(0.72))
                 #if os(iOS)
                 .frame(width: 40, height: 44)
                 #endif
@@ -144,7 +149,9 @@ struct ChatComposer: View {
             .help(chat.sendingPrivately ? "Send privately (⌘Return)" : "Send message (⌘Return)")
                 #endif
                 .keyboardShortcut(.return, modifiers: .command)
-        } else if !chat.sending {
+        } else if chat.sending {
+            ProgressView().controlSize(.small).frame(width: 32, height: 40)
+        } else {
             WorkspaceVoiceButton(model: model, capture: model.capture) { focused = false }
         }
     }

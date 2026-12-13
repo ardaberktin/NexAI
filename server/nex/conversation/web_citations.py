@@ -32,10 +32,11 @@ def merge_pages(previous, current):
     if not current.sources:
         return previous
     pages, sources = list(previous.data), list(previous.sources)
-    for page, source in zip(current.data, current.sources, strict=True):
+    for page in current.data:
+        source = current.sources[page["number"] - 1]
         if source not in sources:
             sources.append(source)
-            pages.append({**page, "number": len(pages) + 1})
+            pages.append({**page, "number": len(sources)})
     return Evidence(pages, sources, "web_lookup")
 
 

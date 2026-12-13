@@ -72,3 +72,9 @@ To use Tesseract for screen text, install Tesseract 5 on the Mac with Homebrew, 
 | --- | --- |
 | `eng.traineddata` | `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2` |
 | `tur.traineddata` | `7393381111e1152420fc4092cb44eef4237580d21b92bf30d7d221aad192c6b7` |
+
+## Chat and personalisation
+
+- Ask Nex to draw an image in Chat. Open the result to inspect it, save a PNG, or choose **Use as Nex’s picture**. **Files → Images** also shows recent images while their private messages are available. Select the Nex portrait in the iPhone header or Mac sidebar to choose a picture from Photos or Files, or to reset it.
+- In **Memory → About you → Import from another AI**, copy the export prompt, run it in your previous assistant, and paste the response into Nex. Review the suggested facts and deselect anything unwanted before saving. Import appends to the current memory file with revision checks. You can edit it later in About you.
+- For public searches, the activity panel distinguishes pages checked from pages opened. When Nex uses the interactive browser in Chat, tap a link or swipe the live page to take control. Use **Resume** to return control immediately. After 12 seconds without input Nex automatically continues from the page you left open. The browser is for public reading and closes at the end of the tool call.

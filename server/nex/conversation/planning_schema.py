@@ -7,7 +7,7 @@ from .goal_management_prompts import OPERATIONS
 
 BOOLEAN = {"unread", "priority", "exact", "lists", "access_check", "check_in", "format_only"}
 INTEGER = {"count", "duration_seconds", "frequency", "target", "max_links"}
-REQUIRED = {"memory": ("terms",), "gmail": ("query", "terms"), "weather": ("period", "date"), "save_memory": ("query",), "clock": ("operation",),
+REQUIRED = {"create_image": ("query",), "memory": ("terms",), "gmail": ("query", "terms"), "weather": ("period", "date"), "save_memory": ("query",), "clock": ("operation",),
             "past_questions": ("count", "query"), "activities": ("mode",), "weather_city": ("operation",),
             "browser": ("url", "action"), "skill": ("skill",), "unavailable_account_action": ("operation",)}
 SCHEDULED_FIELDS = {"new_calendar": {"start_date", "end_date"}, "new_mail": set(), "create_pdf": set(),

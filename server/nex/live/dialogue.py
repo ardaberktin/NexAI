@@ -180,7 +180,7 @@ class Dialogue:
     async def embed(self, texts):
         if not texts:
             return []
-        clients = [client for client in (self.mac, self.local) if client is not None]
+        clients = [client for client in (self.local, self.mac) if client is not None]
         for client in clients:
             try:
                 response = await client.post("/v1/embeddings", json={"input": list(texts)}, timeout=6)
@@ -248,22 +248,27 @@ class Dialogue:
         self.priority_done.clear()
         try:
             async with self.background_slot:
-                if self.mac:
-                    try:
-                        await self.health(self.mac)
-                        return await self.stream_complete(
-                            self.mac, messages, limit, on_delta,
-                            temperature=temperature, thinking=thinking, reasoning_effort=reasoning_effort,
-                        )
-                    except (httpx.HTTPError, KeyError, ValueError):
-                        pass
+                sent = False
+
+                async def forward(delta):
+                    nonlocal sent
+                    sent = True
+                    await on_delta(delta)
+
                 await self.idle.wait()
-                return await self.stream_complete(
-                    self.local, messages, limit, on_delta,
-                    temperature=temperature, thinking=thinking, reasoning_effort=reasoning_effort,
-                )
-        except (httpx.HTTPError, KeyError, ValueError):
-            return ""
+                for client in (self.local, self.mac):
+                    if client is None or sent:
+                        break
+                    try:
+                        result = await self.stream_complete(
+                            client, messages, limit, forward, temperature=temperature, thinking=thinking,
+                            reasoning_effort=reasoning_effort,
+                        )
+                        if result:
+                            return result
+                    except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
+                        continue
+                return ""
         finally:
             self.priority_waiters -= 1
             if self.priority_waiters == 0:
@@ -278,27 +283,25 @@ class Dialogue:
                 return await self.complete_background(messages, limit, temperature=temperature)
 
     async def complete_background(self, messages, limit, *, temperature=None, thinking=None, reasoning_effort=None):
-        if self.mac:
-            try:
-                await self.health(self.mac)
-                return await self.complete(
-                    self.mac, messages, limit, temperature=temperature,
-                    thinking=thinking, reasoning_effort=reasoning_effort,
-                )
-            except (httpx.HTTPError, KeyError, ValueError):
-                pass
+        options = {"temperature": temperature, "thinking": thinking, "reasoning_effort": reasoning_effort}
+        result = await self.local_background(messages, limit, **options)
+        if result or not self.mac:
+            return result
+        try:
+            return await self.complete(self.mac, messages, limit, **options)
+        except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
+            return ""
+
+    async def local_background(self, messages, limit, **options):
         while True:
             await self.idle.wait()
-            request = asyncio.create_task(self.complete(
-                self.local, messages, limit, temperature=temperature,
-                thinking=thinking, reasoning_effort=reasoning_effort,
-            ))
+            request = asyncio.create_task(self.complete(self.local, messages, limit, **options))
             interrupt = asyncio.create_task(self.become_busy.wait())
             try:
                 await asyncio.wait((request, interrupt), return_when=asyncio.FIRST_COMPLETED)
                 if request.done():
                     return request.result()
-            except (httpx.HTTPError, KeyError, ValueError):
+            except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
                 return ""
             finally:
                 request.cancel()

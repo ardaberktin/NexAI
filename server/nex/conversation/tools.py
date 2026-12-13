@@ -23,11 +23,15 @@ from ..personal_age import age_reply
 from ..personal_files import PersonalFiles, context_excerpt, preference_notes, safe_line
 from ..recall_dates import recall_dates, time_key, time_zone
 from ..store import excerpt, search_prefixes
+from ..studio import images
+from ..studio.activity import activity
+from ..studio.browser import WORKSPACE
 from ..tool_dates import date_selection, local_bounds
 from ..weather import Weather
 from ..weather_intent import WeatherRequest, weather_city
 from ..web_answers import news_pages, prepare_lookup, save_pages
 from ..web_intent import PRIVATE, web_request
+from ..web_search import PROGRESS
 from ..web_transport import WebReadError
 from ..workspace_features import FeatureDisabled, require_enabled
 from .goal_tools import save_goal
@@ -108,7 +112,9 @@ def web_result(store, turn, tool):
         raise WebReadError(error or "The search returned no usable page excerpts.")
     if turn.private_chat:
         sources = [item["url"] for item in items]
-    return Evidence([{**item, "excerpt": excerpt(item["excerpt"], 700)} for item in items], sources, "web_lookup")
+        items = [dict(item, number=i) for i, item in enumerate(items, 1)]
+    budget = min(700, 4200 // len(items))
+    return Evidence([{**item, "excerpt": excerpt(item["excerpt"], budget)} for item in items], sources, "web_lookup")
 
 
 def account_result(store, turn, tool):
@@ -267,11 +273,22 @@ def fetch(store, turn, tool, *, private, coordinates):
                              "app_lock": {"iPhone_and_Mac": "Settings → Privacy & Security → Require Biometrics → Don’t Lock",
                                           "Watch": "Settings → Don’t Lock", "scope": "this device"}})
         if name == "web":
-            return web_result(store, turn, tool)
+            with activity(store, "search") as task:
+                token = PROGRESS.set(task)
+                try:
+                    return web_result(store, turn, tool)
+                finally:
+                    PROGRESS.reset(token)
         if name == "browser":
-            return browser_result(store, turn, tool)
+            token = WORKSPACE.set(store)
+            try:
+                return browser_result(store, turn, tool)
+            finally:
+                WORKSPACE.reset(token)
         if name == "weather":
             return weather_result(store, turn, tool, coordinates)
+        if private and name == "create_image":
+            return Evidence(images.generate(store, turn.id, tool["query"]), engine="local_image")
         if private:
             return PRIVATE_TOOLS[name](store, turn, tool)
         raise PermissionError("This tool requires an unlocked workspace.")

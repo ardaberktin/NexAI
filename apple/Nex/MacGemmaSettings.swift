@@ -65,9 +65,9 @@ struct MacGemmaSettings: View {
                 action(enabling ? "Disable and Unload Gemma" : "Enable Gemma", enable: !enabling)
             }
         } header: {
-            Text("Local model on this Mac")
+            Text("Fallback model on this Mac")
         } footer: {
-            Text("Disabling Gemma ends screen sharing and keeps the model off until you enable it again.")
+            Text("Excalibur handles requests first. Gemma can answer if Excalibur’s model is unavailable. Disabling Gemma also ends Mac screen sharing.")
         }
     }
 

@@ -53,3 +53,9 @@ requires OAuth consent. The execution path rechecks the account's write setting 
 ## Source boundaries
 
 The server ships its Python package, tests and deployment examples. The Apple source ships a single Xcode project for three apps with shared Swift sources, plus a local Swift package with upstream dependencies. They interoperate over documented-in-code HTTP and live protocols. Keep wire compatibility and coordinate releases when those interfaces change. Build each component in isolation to verify a new dependency has landed in the right archive.
+
+## Chat activity and private media
+
+The shared capability router offers `create_image` as a private tool. The archive stores the resulting PNG in the private request transaction domain. Deleting the request cascades to its image. The image and portrait endpoints require the active workspace and keep binary data out of the timeline and model prompts. The memory import preview runs without tools and proposes short facts. The app merges only reviewed entries into the latest revision of the personal file.
+
+The archive process publishes transient tool activity through a conditional wait on `/v1/workspace/studio/activity`. Frames and gestures never enter history. The server resolves the workspace and controlling device from authentication, checks the current browser ID and grants a renewable input lease to one device. Interactive page contents return to the model as untrusted browser evidence. Ordinary search uses concurrent text reads and reports actual progress independently of the browser. The managed model bridge prefers Excalibur for completions, streams and embeddings. Only the owner can use the optional Mac relay on failure, and a stream that already emitted a delta cannot restart on a different model.
