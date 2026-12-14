@@ -160,9 +160,9 @@ struct VoiceEnrollment: View {
             #endif
         }
         #if os(macOS)
-        try await mic.start(output: sink)
+        try await mic.start(output: sink, microphone: model.capture.preferredMicrophone)
         #else
-        try mic.start(output: sink)
+        try mic.start(output: sink, microphone: model.capture.preferredMicrophone)
         #endif
         let timeout = Task {
             try await Task.sleep(for: .seconds(10))

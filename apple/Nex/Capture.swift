@@ -13,6 +13,7 @@ final class Capture: ObservableObject {
     @Published private(set) var listeningForQuestion = false
     @Published private(set) var interrupted = false
     @Published private(set) var recording = false
+    @Published private(set) var preferredMicrophone = MicrophoneInput.load()
 
     var notify: (() -> Void)?
     let questionChime = QuestionChime()
@@ -27,10 +28,10 @@ final class Capture: ObservableObject {
     }
     var liveInterrupted: (() -> Void)?
     private var live = false
-    var liveMicrophoneActive = false {
+    var liveAudio: LiveAudio? {
         didSet {
             updateRecording()
-            if ambient && liveMicrophoneActive { alerts.clear() }
+            if ambient && liveAudio != nil { alerts.clear() }
         }
     }
     var language: NexLanguage = .auto {
@@ -56,7 +57,7 @@ final class Capture: ObservableObject {
     private var observers = [AnyCancellable]()
 
     private func updateRecording() {
-        let active = stream != nil || liveMicrophoneActive
+        let active = stream != nil || liveAudio != nil
         if active != recording { recording = active }
     }
 
@@ -244,14 +245,24 @@ final class Capture: ObservableObject {
         resumeAmbient()
     }
 
-    private func activate(mode: CaptureMode) throws {
+    var currentMicrophone: MicrophoneInput? {
+        guard recording else { return nil }
         #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        var options: AVAudioSession.CategoryOptions = [.allowBluetoothHFP, .defaultToSpeaker]
-        if mode == .ambient { options.insert(.mixWithOthers) }
-        try session.setCategory(.playAndRecord, mode: .default, options: options)
-        try session.setActive(true)
+        return PhoneMicrophoneRoute.current
+        #else
+        if let liveAudio { return liveAudio.currentMicrophone }
+        return stream.flatMap { MacMicrophoneRoute.current($0.engine.inputNode) }
         #endif
+    }
+
+    func selectMicrophone(_ input: MicrophoneInput?) {
+        preferredMicrophone = input
+        MicrophoneInput.save(input)
+        // Close the existing segment before the new input changes the sample rate.
+        if ambient && stream != nil && !voice && !live {
+            end()
+            start(.ambient)
+        }
     }
 
     private func deactivate() {
@@ -264,9 +275,12 @@ final class Capture: ObservableObject {
         let identifier = UUID()
         do {
             try spool.verifySpace()
-            try activate(mode: mode)
+            #if os(iOS)
+            try PhoneMicrophoneRoute.activate(preferred: preferredMicrophone, live: false, mixPlayback: mode == .ambient)
+            #endif
             let next = MicrophoneStream()
-            try next.start(spool: spool, options: options(for: mode, seed: seed), clipReady: { [weak self] in
+            try next.start(spool: spool, microphone: preferredMicrophone, options: options(for: mode, seed: seed),
+                           clipReady: { [weak self] in
                 Task { @MainActor in self?.notify?() }
             }, listening: { [weak self] active in
                 Task { @MainActor in self?.wakeChanged(active, stream: identifier) }
@@ -327,7 +341,7 @@ final class Capture: ObservableObject {
 
     private func suspend(_ message: String) {
         guard stream != nil || live, !interrupted else { return }
-        if stream != nil || (ambient && liveMicrophoneActive) { alerts.interrupted() }
+        if stream != nil || (ambient && liveAudio != nil) { alerts.interrupted() }
         end()
         voice = false
         interrupted = true

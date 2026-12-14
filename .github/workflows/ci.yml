@@ -68,6 +68,12 @@ jobs:
           xcrun swiftc -warnings-as-errors -o .build/workspace-launch-check \
             apple/tests/WorkspaceLaunchCheck.swift apple/Nex/{AppAutoLock,AppPrivacy,OwnerKey}.swift
           .build/workspace-launch-check
+      - name: Check microphone selection and active input
+        if: matrix.scheme == 'Nex macOS'
+        run: |
+          xcrun swiftc -warnings-as-errors -o .build/microphone-input-check \
+            apple/tests/MicrophoneInputCheck.swift apple/Nex/MicrophoneInput.swift
+          .build/microphone-input-check
       - name: Check live thinking controls and offline Watch questions
         if: matrix.scheme == 'Nex macOS'
         run: |

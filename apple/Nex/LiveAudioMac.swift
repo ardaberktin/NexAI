@@ -17,11 +17,15 @@ final class LiveAudio {
     private(set) var usesEchoCancellation = false
     var isAudible: Bool { playback.isAudible }
 
-    func start(output: AsyncThrowingStream<Data, Error>.Continuation) async throws {
+    var currentMicrophone: MicrophoneInput? { MacMicrophoneRoute.current(engine.inputNode) }
+
+    func start(output: AsyncThrowingStream<Data, Error>.Continuation, microphone: MicrophoneInput?) async throws {
         let version = ProcessInfo.processInfo.operatingSystemVersion
+        // System voice processing creates an aggregate from the default devices.
+        // For a pinned input use the standard engine and Nex's echo filter.
         // On macOS 27.0, failed voice processing can leave a replacement graph running
         // without microphone frames. Start with the standard route on that release.
-        if version.majorVersion != 27 || version.minorVersion != 0 {
+        if microphone == nil && (version.majorVersion != 27 || version.minorVersion != 0) {
             do {
                 try startRoute(output: output, voiceProcessing: true)
                 return
@@ -40,6 +44,7 @@ final class LiveAudio {
             }
         }
         do {
+            try MacMicrophoneRoute.apply(microphone, to: engine.inputNode)
             try startRoute(output: output, voiceProcessing: false)
         } catch {
             stop()

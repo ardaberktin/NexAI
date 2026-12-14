@@ -177,10 +177,16 @@
 		7EF000000000000000003102 /* AutomaticVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000003101; };
 		7EFA00000000000000003102 /* ContinuousVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000003101; };
 		7EFC00000000000000003102 /* MacMicrophoneRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC00000000000000003101; };
+		7EFC0A00000000000000B002 /* MicrophoneInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC0A00000000000000B001; };
+		7EFC0A00000000000000B102 /* PhoneMicrophoneRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC0A00000000000000B101; };
+		7EFC0A00000000000000B202 /* MicrophonePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC0A00000000000000B201; };
 		7EFB00000000000000003102 /* ExcaliburModelSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFB00000000000000003101; };
 		7EF000000000000000003103 /* AutomaticVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000003101; };
 		7EFA00000000000000003103 /* ContinuousVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000003101; };
 		7EFC00000000000000003103 /* MacMicrophoneRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC00000000000000003101; };
+		7EFC0A00000000000000B003 /* MicrophoneInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC0A00000000000000B001; };
+		7EFC0A00000000000000B103 /* PhoneMicrophoneRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC0A00000000000000B101; };
+		7EFC0A00000000000000B203 /* MicrophonePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC0A00000000000000B201; };
 		7EFB00000000000000003103 /* ExcaliburModelSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFB00000000000000003101; };
 		7EF000000000000000003202 /* PersonalContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000003201; };
 		7EF000000000000000003203 /* PersonalContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000003201; };
@@ -519,6 +525,9 @@
 		7EF000000000000000003101 /* AutomaticVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomaticVoice.swift; sourceTree = "<group>"; };
 		7EFA00000000000000003101 /* ContinuousVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinuousVoice.swift; sourceTree = "<group>"; };
 		7EFC00000000000000003101 /* MacMicrophoneRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMicrophoneRoute.swift; sourceTree = "<group>"; };
+		7EFC0A00000000000000B001 /* MicrophoneInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneInput.swift; sourceTree = "<group>"; };
+		7EFC0A00000000000000B101 /* PhoneMicrophoneRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneMicrophoneRoute.swift; sourceTree = "<group>"; };
+		7EFC0A00000000000000B201 /* MicrophonePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophonePicker.swift; sourceTree = "<group>"; };
 		7EFB00000000000000003101 /* ExcaliburModelSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExcaliburModelSettings.swift; sourceTree = "<group>"; };
 		7EF000000000000000003201 /* PersonalContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalContext.swift; sourceTree = "<group>"; };
 		7EF000000000000000003301 /* PersonalContextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalContextView.swift; sourceTree = "<group>"; };
@@ -850,6 +859,9 @@
 				7EF000000000000000003101 /* AutomaticVoice.swift */,
 				7EFA00000000000000003101 /* ContinuousVoice.swift */,
 				7EFC00000000000000003101 /* MacMicrophoneRoute.swift */,
+				7EFC0A00000000000000B001 /* MicrophoneInput.swift */,
+				7EFC0A00000000000000B101 /* PhoneMicrophoneRoute.swift */,
+				7EFC0A00000000000000B201 /* MicrophonePicker.swift */,
 				7EFB00000000000000003101 /* ExcaliburModelSettings.swift */,
 				7EF000000000000000003501 /* WebLookup.swift */,
 				7EF000000000000000003601 /* AccountAuthorization.swift */,
@@ -1130,6 +1142,9 @@
 				7EF000000000000000003102 /* AutomaticVoice.swift in Sources */,
 				7EFA00000000000000003102 /* ContinuousVoice.swift in Sources */,
 				7EFC00000000000000003102 /* MacMicrophoneRoute.swift in Sources */,
+				7EFC0A00000000000000B002 /* MicrophoneInput.swift in Sources */,
+				7EFC0A00000000000000B102 /* PhoneMicrophoneRoute.swift in Sources */,
+				7EFC0A00000000000000B202 /* MicrophonePicker.swift in Sources */,
 				7EFB00000000000000003102 /* ExcaliburModelSettings.swift in Sources */,
 				7EF000000000000000003502 /* WebLookup.swift in Sources */,
 				7EF000000000000000003602 /* AccountAuthorization.swift in Sources */,
@@ -1288,6 +1303,9 @@
 				7EF000000000000000003103 /* AutomaticVoice.swift in Sources */,
 				7EFA00000000000000003103 /* ContinuousVoice.swift in Sources */,
 				7EFC00000000000000003103 /* MacMicrophoneRoute.swift in Sources */,
+				7EFC0A00000000000000B003 /* MicrophoneInput.swift in Sources */,
+				7EFC0A00000000000000B103 /* PhoneMicrophoneRoute.swift in Sources */,
+				7EFC0A00000000000000B203 /* MicrophonePicker.swift in Sources */,
 				7EFB00000000000000003103 /* ExcaliburModelSettings.swift in Sources */,
 				7EF000000000000000003503 /* WebLookup.swift in Sources */,
 				7EF000000000000000003603 /* AccountAuthorization.swift in Sources */,

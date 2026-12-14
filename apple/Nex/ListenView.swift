@@ -27,15 +27,8 @@ struct CaptureWorkspaceControls: View {
                   systemImage: capture.recording || model.liveState != nil ? "mic.fill" : "mic.slash")
                 .font(.headline)
                 .foregroundStyle(capture.recording ? Color.accentColor : Color.primary)
-            #if os(macOS)
-            TimelineView(.periodic(from: .now, by: 3)) { _ in
-                if MacMicrophoneRoute.blockedByClosedLid {
-                    Label("The closed lid disconnects the built-in microphone. Open the lid or select an external microphone.",
-                          systemImage: "mic.slash")
-                        .font(.subheadline)
-                }
-            }
-            #endif
+            MicrophonePicker(capture: capture, canChange: model.canChangeMicrophone,
+                             select: model.selectMicrophone)
             if capture.ambient && capture.recording && model.liveState != nil {
                 Label("Recording to archive", systemImage: "record.circle")
                     .font(.subheadline).foregroundStyle(.secondary)

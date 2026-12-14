@@ -24,6 +24,7 @@ final class LiveConversation {
     private var awaitingTurnEnd = false
     private let log = Logger(subsystem: "com.ardaberktin.nex", category: "LiveConversation")
     private var audio: LiveAudio?
+    private var preferredMicrophone: MicrophoneInput?
     private var socket: URLSessionWebSocketTask?
     private var input: AsyncThrowingStream<Data, Error>.Continuation?
     private var pump: Task<Void, Never>?
@@ -42,15 +43,16 @@ final class LiveConversation {
     private var playbackFinished: Task<Void, Never>?
     private(set) var hasTurn = false
     var onState: ((State) -> Void)?
-    var onMicrophoneChanged: ((Bool) -> Void)?
+    var onMicrophoneChanged: ((LiveAudio?) -> Void)?
     var onReply: ((String, Reply) -> Void)?
     var onTurnStarted: (() -> Void)?
     var onTranscript: ((String, String) -> Void)?
     var onSpeaker: ((Bool) -> Void)?
     var onArchive: (@Sendable (String?) -> Void)?
 
-    init(spool: Spool, chime: QuestionChime, openingChimed: Bool) {
+    init(spool: Spool, chime: QuestionChime, openingChimed: Bool, microphone: MicrophoneInput?) {
         self.spool = spool
+        preferredMicrophone = microphone
         self.chime = chime
         self.openingChimed = openingChimed
     }
@@ -265,6 +267,13 @@ final class LiveConversation {
         }
     }
 
+    func selectMicrophone(_ input: MicrophoneInput?) {
+        preferredMicrophone = input
+        // An intentional switch starts a fresh recovery budget for this device.
+        consecutiveRouteChanges = 0
+        if audio != nil { recoverAudio() }
+    }
+
     private func startAudio() async throws {
         guard let input else { return }
         let next = LiveAudio()
@@ -274,9 +283,9 @@ final class LiveConversation {
         let generation = inputGeneration
         do {
             #if os(macOS)
-            try await next.start(output: input)
+            try await next.start(output: input, microphone: preferredMicrophone)
             #else
-            try next.start(output: input, mixPlayback: automaticSession)
+            try next.start(output: input, microphone: preferredMicrophone, mixPlayback: automaticSession)
             #endif
         } catch is CancellationError {
             throw CancellationError()
@@ -287,7 +296,7 @@ final class LiveConversation {
         }
         try Task.checkCancellation()
         guard !ended, audio === next else { throw CancellationError() }
-        onMicrophoneChanged?(true)
+        onMicrophoneChanged?(next)
         routeObserver = NotificationCenter.default.addObserver(
             forName: next.routeNotification, object: next.routeObject, queue: nil
         ) { [weak self] note in
@@ -337,7 +346,7 @@ final class LiveConversation {
         inputCheck = nil
         audio?.stop()
         audio = nil
-        onMicrophoneChanged?(false)
+        onMicrophoneChanged?(nil)
     }
 
     private func fail(_ error: Error) {

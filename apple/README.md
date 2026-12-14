@@ -53,6 +53,12 @@ Choose **Private** in Message options for a sensitive message or **Chat history*
 
 Rules sync across your account and leave existing conversations unchanged. The private inbox keeps answers for up to seven days. Connected services still receive the information needed to run permitted tools.
 
+## Choose a microphone
+
+Open **Voice & recording → Microphone** on Mac or iPhone. **Automatic** follows the system input. Choose a named microphone to remember it on this device for recordings, voice questions, Live Conversation and voice enrollment. This leaves the Mac’s system default unchanged.
+
+While recording, **Using** identifies the active microphone. Switching inputs briefly reopens the audio stream. If a saved device is absent when the stream opens, Nex uses the system input and keeps your preference. After reconnecting the microphone, use **Switch to** if the active input is still different.
+
 ## Optional local wake model
 
 During recording, **Live Conversation**, **Respond without a wake word** and **Continuous listening
