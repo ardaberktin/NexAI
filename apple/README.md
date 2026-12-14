@@ -41,6 +41,18 @@ On Apple Watch, **Settings → Don’t Lock** remembers wrist authentication for
 
 The brain icon in the Chat composer selects **Auto**, **On**, or **Off** for thinking. Auto lets Nex decide when a question needs a separate reasoning pass. The picker remembers the choice on each device, including Apple Watch.
 
+## Private Chat
+
+Open **Settings → Privacy & Security → Private Chat** on Mac or iPhone. Turn on **Enable Private Chat** and select the rules to apply in **Automatic** mode. Enable **Keep all new messages private** to cover every typed chat while retaining individual choices.
+
+- **Messages & photos** includes every attached photo or screenshot, general messages without tools, Main chat, side chats and lookups of older chat history.
+- **Web, Python & other tools** covers planned web searches, browsing, Python, weather and Nex help.
+- **Code, images & projects** and **Personal topics** let Nex recognize topics in text. For example, **Code & debugging** covers programming discussions even if Nex never runs Python. Use **Attached photos & screenshots** for the image itself. Topic matching can miss sensitive text.
+
+Choose **Private** in Message options for a sensitive message or **Chat history** to skip optional rules once. Protected requests still use the private inbox. Select the info icon on a new Private badge to see what matched when you sent the message.
+
+Rules sync across your account and leave existing conversations unchanged. The private inbox keeps answers for up to seven days. Connected services still receive the information needed to run permitted tools.
+
 ## Optional local wake model
 
 During recording, **Live Conversation**, **Respond without a wake word** and **Continuous listening

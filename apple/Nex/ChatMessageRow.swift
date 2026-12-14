@@ -81,8 +81,7 @@ struct ChatMessageRow: View {
                     .foregroundStyle(WorkspaceStyle.accent)
             }
             if let item = message.privateRequest, item.showsPrivateBadge(settings: model.chatPrivacy) {
-                Label(item.speaker == "recognized" ? "Private · Recognized voice" : "Private", systemImage: "lock.fill")
-                    .font(.caption).foregroundStyle(.secondary)
+                PrivateMessageBadge(item: item)
             } else if message.privateRequest?.speaker == "recognized" {
                 Label("Recognized voice", systemImage: "waveform").font(.caption).foregroundStyle(.secondary)
             }

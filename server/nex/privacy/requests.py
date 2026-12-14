@@ -29,7 +29,7 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
           assistant=None, action=None, plan=None, history=(), defer=False, device_clock=None,
           recalled_chat=None, spoken=False, typed_chat=False, attachments=(), agent_loop=False, thinking=None,
           thinking_mode=None, goal_update=None, chat_id="main", private_message=None,
-          tool_modes=None, private_reply=False):
+          tool_modes=None, private_reply=False, privacy_rule=None):
     data = {"text": text, "language": language, "zone": zone, "screen": screen,
             "needs_location": bool(plan and plan.location and not journal), "exclude": exclude,
             "asked_at": asked_at, "journal": asdict(journal) if journal else None}
@@ -41,6 +41,8 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
         data["private_chat"] = True
         if private_message is not None:
             data["private_message"] = private_message
+        if privacy_rule:
+            data["privacy_rule"] = privacy_rule
     if attachments:
         data["attachments"] = list(attachments)
     if agent_loop:
@@ -150,6 +152,8 @@ def inbox_item(row):
     presentation = {}
     if "private_message" in data:
         presentation["private_message"] = data["private_message"]
+    if "privacy_rule" in data:
+        presentation["privacy_rule"] = data["privacy_rule"]
     if any(tool.get("name") == "create_image" for tool in data.get("tools", ())):
         presentation["image_request"] = True
     return {**presentation, "id": row["id"], "device": row["device"], "question": data["text"], "speaker": row["speaker"],

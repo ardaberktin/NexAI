@@ -164,4 +164,7 @@ def allowed_followup_tools(turn, *, private):
         tools |= (FOLLOWUP_SAFE_TOOLS | {
             alias for alias, (_, tool) in turn.mcp_tools.items() if tool.read_only
         })
+    else:
+        # A public turn is already in history. Keep inbox-only tools out of later steps.
+        tools -= turn.private_tools
     return tools - turn.tool_modes.disabled

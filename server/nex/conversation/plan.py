@@ -126,6 +126,7 @@ class Turn:
     chat_id: str = "main"
     tool_modes: ChatTools = field(default_factory=ChatTools)
     private_reply: bool = False
+    private_tools: frozenset[str] = frozenset()
 
     @property
     def language(self):
