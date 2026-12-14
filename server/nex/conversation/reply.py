@@ -54,6 +54,7 @@ from .reply_instructions import (
     VERIFY_GOAL_PDF_REMOVAL,
     VERIFY_GOAL_STATUS,
     VERIFY_UNSAVED_GOAL,
+    WEB_ONLY,
     WRITE,
     WRITE_GOAL,
     WRITE_GOAL_CLARIFICATION,  # noqa: F401 -- used by existing conversation fixtures
@@ -77,7 +78,13 @@ from .skill_tool import call_skill
 from .thinking import ThinkingUnavailable, considered_context
 from .tools import Evidence, fetch, tool_context
 from .verify_tool_reply import verify_or_revise
-from .web_citations import followup_issue, merge_pages, review_web_reply, verified_web
+from .web_citations import (
+    followup_issue,
+    merge_pages,
+    review_web_reply,
+    verified_web,
+    web_draft,
+)
 from .word_order import comparison_task
 
 
@@ -414,7 +421,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         }
     current_tools = data["tools"]
     watch_with_search = goal is not None and "gmail" in evidence and goal.data.get("watch_provider") == "gmail"
-    instructions = WRITE
+    web_only = evidence.keys() == {"web"} and bool(evidence["web"].sources)
+    instructions = WEB_ONLY if web_only else WRITE
     if goal and "gmail" in evidence:
         instructions, data = mail_schedule_reply(data, goal, watch=watch_with_search)
     if clarify:
@@ -438,7 +446,7 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
                          "links, filenames or visual details you have not seen. Explain failures accurately. "
                          "Be brief and omit discussion of conversation history or internal procedures.")
     if "web" in evidence:
-        instructions += "\n" + WRITE_WEB
+        instructions += WRITE_WEB
         if any(isinstance(p, dict) and p.get("edition_date") for p in evidence["web"].data):
             instructions += ("\nSummarize the notice published in the requested edition. The device_date resolves "
                              "today and yesterday. Distinguish the notice's publication date from the event date.")
@@ -527,6 +535,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         text = reviewed_voice["spoken_answer"]
     elif public_conversation and turn.spoken and stream_answer and not turn.recalled_chat:
         text = await stream_answer(messages, tokens, original_context["history"])
+    elif web_only and not turn.attachments:
+        text = await web_draft(instructions, data, generate, tokens)
     else:
         text = await generate(messages, tokens)
     if repeats_previous_reply(original_context, text):

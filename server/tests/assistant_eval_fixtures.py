@@ -20,8 +20,9 @@ from nex.workspace_content import artifacts
 
 PUBLIC_PAGE = Page("Observatory eclipse notice", "https://example.org/eclipse",
                    "The observatory announced a solar eclipse viewing session at 10 a.m. on Monday.")
-GAME_PAGE = Page("Synthetic guide", "https://example.org/guide",
-                 "This test edition of Grand Theft Auto VI (GTA6) has 4 distinct endings.")
+# Invented evidence for the evaluation. The excerpt must cover the requested game, not a demo edition.
+GAME_PAGE = Page("Grand Theft Auto VI endings guide", "https://example.org/guide",
+                 "Our walkthrough of Grand Theft Auto VI (GTA6) documents 4 distinct endings to the main story.")
 CARD_ARRIVAL = "Ask whether the new Walmart card arrived"
 AMBIGUOUS_REMOVAL = "PDF removal with shared subject"
 REMOVAL_FOLLOWUPS = {"PDF removal after clarification", AMBIGUOUS_REMOVAL}

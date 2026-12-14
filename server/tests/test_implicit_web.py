@@ -1,16 +1,21 @@
 """Exercise model-directed public lookups without an explicit search command."""
 
+import asyncio
 import json
 import unittest
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from conversation_fixtures import model, unlock
 from nex.conversation.catalog import INSTRUCTIONS
-from nex.conversation.reply import WRITE
+from nex.conversation.reply import compose
+from nex.conversation.reply_instructions import WEB_ONLY, WRITE
 from nex.conversation.routing_prompt import ROUTE_HEADER, WEB_GUIDANCE
-from nex.conversation.thinking import DECIDE
+from nex.conversation.sync import make_turn
+from nex.conversation.thinking import DECIDE, WEB_REVIEW
+from nex.conversation.tools import Evidence
+from nex.conversation.web_citations import web_draft
 from nex.conversation.web_planning import PLAN_WEB
 from nex.privacy import public
 from nex.privacy.chat_history import ChatFollowups
@@ -59,9 +64,12 @@ class ImplicitWebTests(unittest.TestCase):
                 self.assertIn(WEB_GUIDANCE, self.calls[0][0])
                 self.assertEqual(self.payload(PLAN_WEB)["question"], question)
                 self.assertEqual(self.lookup.call_args.args[0].terms, "Orchard II endings")
-                page, = self.payload(WRITE)["tools"]["web"]
+                page, = self.payload(WEB_ONLY)["tools"]["web"]
                 self.assertEqual(page["excerpt"], self.page.text)
-                self.assertEqual(self.payload(VERIFY_WEB)["cited_pages"], [page])
+                verification = self.payload(VERIFY_WEB)
+                self.assertEqual(verification["cited_pages"], [page])
+                self.assertEqual(list(verification)[-2:], ["question", "reply"])
+                self.assertEqual((verification["question"], verification["reply"]), (question, result["text"]))
                 self.assertEqual(result["engine"], "web_lookup")
                 self.assertEqual(self.store.source(result["sources"][0])["web_title"], self.page.title)
 
@@ -101,3 +109,40 @@ class ImplicitWebTests(unittest.TestCase):
     def test_unverified_number_cannot_replace_missing_evidence(self):
         result = self.ask("How many endings does Orchard II have?", draft="It has 25 endings. [1]")
         self.assertEqual((result["engine"], result["text"]), ("web_verification_failed", ""))
+
+    def test_structured_sources_are_attached_before_verification(self):
+        draft = json.dumps({"claims": [{"page": 1, "sentence": "Orchard II has 6 endings."}]})
+        result = self.ask("How many endings does Orchard II have?", draft=draft)
+        self.assertEqual(result["text"], "Orchard II has 6 endings. [1]")
+        self.assertEqual(self.payload(VERIFY_WEB)["reply"], result["text"])
+
+    def test_draft_can_only_reference_shown_pages_by_original_number(self):
+        data = {"tools": {"web": [{"number": 8, "excerpt": "The guide lists 6 endings."}]}}
+        for number, sentence in ((1, "Incorrect page."), (8, "Another claim [2]."), (True, "Invalid ID.")):
+            draft = {"claims": [{"page": number, "sentence": sentence}]}
+            generate = AsyncMock(return_value=json.dumps(draft))
+            self.assertIsNone(asyncio.run(web_draft(WEB_ONLY, data, generate, 80)))
+            schema = generate.await_args.args[0].response_format["json_schema"]["schema"]
+            fields = schema["properties"]["claims"]["items"]["properties"]
+            self.assertEqual(fields["page"]["enum"], [8])
+
+    def test_web_retry_discards_unverified_analysis_and_retains_cited_passages(self):
+        turn = make_turn(str(uuid4()), "mac", "How many endings does Orchard II have?", "en", "UTC",
+                         thinking_mode="auto")
+        pages = [{"number": 1, "title": "Orchard II", "excerpt": "6 endings including 2 variants. " * 30},
+                 {"number": 2, "title": "Orchard II guide", "excerpt": "4 main endings. " * 52}]
+        evidence = {"web": Evidence(pages, ["guide", "other"], "web_lookup")}
+        corrected = "One guide counts 6 including variants. [1] The other counts 4 main endings. [2]"
+        generate = AsyncMock(side_effect=['{"work":"synthesize","time_basis":"supplied"}',
+                                          "The total is 8.", "8 endings. [1]", corrected, "YES"])
+        result = asyncio.run(compose(turn, evidence, generate))
+        self.assertEqual(result, corrected)
+        self.calls = [(call.args[0][0]["content"], json.loads(call.args[0][1]["content"]))
+                      for call in generate.await_args_list]
+        self.assertLess(len(str(self.payload(DECIDE)["tools"]["web"])), len(str(pages)))
+        self.assertEqual(self.payload(WEB_REVIEW)["tools"]["web"], pages)
+        first, retry = [data for prompt, data in self.calls if prompt.startswith(WEB_ONLY)]
+        self.assertIn("working_brief", first)
+        self.assertNotIn("working_brief", retry)
+        self.assertEqual(retry["tools"]["web"], pages)
+        self.assertEqual(self.payload(VERIFY_WEB)["cited_pages"], pages)
