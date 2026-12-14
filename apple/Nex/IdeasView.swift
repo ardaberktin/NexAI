@@ -27,8 +27,11 @@ struct IdeasView: View {
         } content: {
             if let error {
                 WorkspaceIssue(message: error, retry: load)
-            } else if snapshot?.failed == true && !refreshing {
-                WorkspaceIssue(message: String(localized: "Excalibur could not generate ideas."), retry: rebuild)
+            } else if let snapshot, snapshot.failed == true && !pending {
+                WorkspaceIssue(message: snapshot.items.isEmpty
+                    ? String(localized: "Nex couldn’t generate ideas. Try again in a moment.")
+                    : String(localized: "Nex couldn’t refresh ideas. You’re seeing the previous suggestions."),
+                    retry: rebuild)
             } else if pending || snapshot == nil {
                 ProgressView("Finding ideas…").frame(maxWidth: .infinity).padding(.vertical, 30)
             }
@@ -36,12 +39,12 @@ struct IdeasView: View {
                 if !snapshot.items.isEmpty {
                     WorkspaceCollection(items: snapshot.items, row: ideaRow)
                 } else if !pending && snapshot.failed != true && error == nil {
-                    Text("No ideas available.").foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity).padding(.vertical, 30)
+                    WorkspaceEmpty(title: "No ideas yet", symbol: "lightbulb",
+                                   detail: "Add a project or interest to About you, then refresh for suggestions.")
                 }
             }
         }
-        .refreshable { await load() }
+        .refreshable { await rebuild() }
         .task(id: scene == .active) {
             guard scene == .active else { return }
             while !Task.isCancelled {
@@ -83,8 +86,11 @@ struct IdeasView: View {
         do {
             let result = try await model.ideas()
             guard !Task.isCancelled, currentRead == read else { return }
+            // Recover a failure saved before this visit without retrying on every poll.
+            let recover = snapshot == nil && result.failed == true
             snapshot = result
             error = nil
+            if recover { await rebuild() }
         } catch {
             if !Task.isCancelled && currentRead == read { self.error = error.localizedDescription }
         }
