@@ -29,6 +29,19 @@ The shared conversation code lives in `server/nex/conversation/`. `catalog.py` a
 
 `server/nex/active_memory.py` stores account-owned structured facts and synchronizes them with `MEMORY.md`. Retrieval combines archive-wide FTS5 candidates and the account’s eligible vectors. With the multilingual model staged, `memory_encoder.py` embeds text on the CPU and `memory_search.py` ranks the results. `server/nex/models.py` manages archive inference and connects to the local model over Unix sockets, including streaming, configurable reasoning and optional routing to the paired Mac. [Archive setup](../server/README.md)
 
+## Workspace Ideas
+
+Mac and iPhone read the same account snapshot through the unlocked workspace. The first read queues
+generation. A refresh keeps the previous cards available and joins any pending request. Opening Ideas
+with a saved failure retries once. Polling then reports the job status without scheduling further work.
+
+`workspace_ideas.py` supplies bounded Active Memory, enabled goals, saved stories, explicit feed interests
+and up to three headlines from a feed edition generated in the past two days. Previous card titles help
+Nex vary its next suggestions. `idea_generation.py` requests structured drafts and validates each card.
+An explicit empty list is a successful result. A missing or unusable response gets one repair attempt.
+Failure preserves the previous snapshot. A feature change invalidates the pending job before it can
+publish stale suggestions. Selecting a card opens an editable Chat or Goal draft without executing it.
+
 ## Private Pages
 
 The iPhone tray and Mac sidebar share a paginated directory. The clients use the pinned workspace connection
