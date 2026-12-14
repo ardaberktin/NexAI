@@ -7,13 +7,16 @@ final class MicrophoneStream {
     private var inputQueue: AudioInputQueue?
 
     func start(
-        spool: Spool, options: RecordingOptions, clipReady: @escaping @Sendable () -> Void,
+        spool: Spool, microphone: MicrophoneInput?, options: RecordingOptions, clipReady: @escaping @Sendable () -> Void,
         listening: @escaping @Sendable (Bool) -> Void,
         ended: @escaping @Sendable (String?) -> Void, seed: LiveSeed? = nil,
         liveWake: LiveWakeHandler? = nil, ambientSpeech: AmbientSpeechHandler? = nil,
         standbyAudio: StandbyAudioHandler? = nil
     ) throws {
         let input = engine.inputNode
+        #if os(macOS)
+        try MacMicrophoneRoute.apply(microphone, to: input)
+        #endif
         let format = input.outputFormat(forBus: 0)
         guard (8_000...192_000).contains(format.sampleRate), format.channelCount > 0,
               format.commonFormat == .pcmFormatFloat32, !format.isInterleaved else {

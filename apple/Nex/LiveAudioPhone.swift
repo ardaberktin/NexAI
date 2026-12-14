@@ -27,13 +27,9 @@ final class LiveAudio {
         }
     }
 
-    func start(output: AsyncThrowingStream<Data, Error>.Continuation, mixPlayback: Bool = false) throws {
-        var options: AVAudioSession.CategoryOptions = [.allowBluetoothHFP, .defaultToSpeaker]
-        if mixPlayback { options.insert(.mixWithOthers) }
-        if session.category != .playAndRecord || session.mode != .voiceChat || session.categoryOptions != options {
-            try session.setCategory(.playAndRecord, mode: .voiceChat, options: options)
-        }
-        try session.setActive(true)
+    func start(output: AsyncThrowingStream<Data, Error>.Continuation, microphone: MicrophoneInput?,
+               mixPlayback: Bool = false) throws {
+        try PhoneMicrophoneRoute.activate(preferred: microphone, live: true, mixPlayback: mixPlayback)
         do {
             let next = try PhoneVoiceIO(rate: session.sampleRate, output: output, subtype: kAudioUnitSubType_VoiceProcessingIO)
             try next.start()

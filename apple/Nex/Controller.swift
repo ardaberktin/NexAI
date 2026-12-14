@@ -366,6 +366,18 @@ final class Controller: ObservableObject {
 
     private var usesRecordedWake: Bool { handsFree && !automaticVoice }
 
+    var canChangeMicrophone: Bool {
+        guard !playing, !capture.voice, !capture.listeningForQuestion else { return false }
+        guard let liveState else { return true }
+        return capture.liveAudio != nil && (liveState == .listening || liveState == .unrecognized)
+    }
+
+    func selectMicrophone(_ input: MicrophoneInput?) {
+        guard canChangeMicrophone else { return }
+        capture.selectMicrophone(input)
+        liveConversation?.selectMicrophone(input)
+    }
+
     private func configureAutomaticVoice() {
         configureLiveWake()
         recordingAttention.configure(capture: capture, enabled: automaticVoice && liveVoice, continuous: continuousListening,
@@ -400,7 +412,8 @@ final class Controller: ObservableObject {
         clearLiveTurn()
         let addressed = wake != nil || opening != nil
         let openingChimed = opening?.alreadyChimed == true || (addressed && capture.questionChime.play())
-        let conversation = LiveConversation(spool: spool, chime: capture.questionChime, openingChimed: openingChimed)
+        let conversation = LiveConversation(spool: spool, chime: capture.questionChime, openingChimed: openingChimed,
+                                            microphone: capture.preferredMicrophone)
         liveConversation = conversation
         liveState = .connecting
         observeLive(conversation, context: context)
@@ -432,7 +445,7 @@ final class Controller: ObservableObject {
     private func observeLive(_ conversation: LiveConversation, context: DaybookContext?) {
         conversation.onSpeaker = { [weak self] matched in self?.recognizedSpeaker = matched }
         conversation.onState = { [weak self] state in self?.liveState = state }
-        conversation.onMicrophoneChanged = { [weak capture] active in capture?.liveMicrophoneActive = active }
+        conversation.onMicrophoneChanged = { [weak capture] audio in capture?.liveAudio = audio }
         conversation.onReply = { [weak self] id, reply in
             self?.publishVoiceReply(reply, chatID: context == nil ? id : nil)
         }
@@ -467,7 +480,7 @@ final class Controller: ObservableObject {
         old?.onTurnStarted = nil
         old?.onTranscript = nil
         old?.stop()
-        capture.liveMicrophoneActive = false
+        capture.liveAudio = nil
         capture.endLive()
     }
 
