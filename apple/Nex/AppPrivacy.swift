@@ -4,8 +4,13 @@ import LocalAuthentication
 
 @MainActor
 final class AppPrivacy: ObservableObject {
-    let autoLock = AppAutoLock()
-    @Published private(set) var unlocked = false
+    enum Access {
+        case restoring, locked, unlocked
+    }
+
+    let autoLock: AppAutoLock
+    @Published private(set) var access: Access
+    var unlocked: Bool { access == .unlocked }
     @Published private(set) var connected = false
     @Published private(set) var authenticating = false
     private(set) var presentingBiometrics = false
@@ -21,13 +26,20 @@ final class AppPrivacy: ObservableObject {
     private(set) lazy var macVisibility = MacWorkspaceVisibility(privacy: self)
     #endif
 
+    init(deviceSlot: String?, defaults: UserDefaults = .standard) {
+        let policy = AppAutoLock(deviceSlot: deviceSlot, defaults: defaults)
+        autoLock = policy
+        // The first frame precedes the scene's automatic unlock task.
+        access = policy.delay == .dontLock ? .restoring : .locked
+    }
+
     func lock() {
         autoLock.cancelExpiry()
         if autoLock.delay == .dontLock, let slot = autoLock.deviceSlot {
             do { try RememberedWorkspace.remove(slot) }
             catch { autoLock.setDelay(.immediately) }
         }
-        unlocked = false
+        access = .locked
         disconnect()
     }
 
@@ -64,8 +76,10 @@ final class AppPrivacy: ObservableObject {
                 try await restore(token, on: model.connection())
                 return
             }
+            // Lock Nex Now clears the session but keeps the device preference.
+            if access == .restoring { access = .locked }
             try await withBiometrics("Open your Nex workspace") { context in
-                self.unlocked = true
+                self.access = .unlocked
                 if model.serverProfile != nil {
                     try await self.startSession(model.connection(), context: context, remember: self.autoLock.delay == .dontLock)
                 }
@@ -73,9 +87,9 @@ final class AppPrivacy: ObservableObject {
         } catch NexError.api(401, _) {
             if opening == generation { await model.signOut(revoke: false) }
         } catch {
-            if opening == generation, !autoLock.isAway, !Task.isCancelled {
-                self.error = error.localizedDescription
-            }
+            guard opening == generation else { return }
+            if access == .restoring { access = .locked }
+            if !autoLock.isAway, !Task.isCancelled { self.error = error.localizedDescription }
         }
     }
 
@@ -91,12 +105,12 @@ final class AppPrivacy: ObservableObject {
             return
         } catch let failure as URLError {
             // This device can still open local features while the archive is offline.
-            if generation == opening { unlocked = true }
+            if generation == opening { access = .unlocked }
             throw failure
         }
         guard opening == generation else { throw CancellationError() }
         attach(token, to: api)
-        unlocked = true
+        access = .unlocked
     }
 
     private func startSession(_ api: NexAPI, context: LAContext, remember: Bool = false) async throws {
@@ -174,7 +188,7 @@ final class AppPrivacy: ObservableObject {
                 try await self.startSession(api, context: context)
                 guard self.context === context, !Task.isCancelled else { throw CancellationError() }
                 try install(profile, api)
-                self.unlocked = true
+                self.access = .unlocked
             } catch {
                 self.lock()
                 OwnerKey.discard(profile.biometricSlot)

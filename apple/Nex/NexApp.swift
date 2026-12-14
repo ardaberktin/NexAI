@@ -109,14 +109,17 @@ private struct CaptureMenu: View {
     @ObservedObject var privacy: AppPrivacy
 
     var body: some View {
-        if privacy.unlocked {
+        switch privacy.access {
+        case .restoring:
+            Text("Opening Nex…")
+        case .unlocked:
             Text(capture.status)
             Button(capture.ambient && !capture.interrupted ? "Pause capture" : "Start capture") {
                 Task { await model.toggleRecording() }
             }
             Divider()
             ScreenSharingMenu(sharing: model.screenSharing)
-        } else {
+        case .locked:
             Text("Open Nex to unlock")
         }
     }
