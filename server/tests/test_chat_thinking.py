@@ -7,6 +7,7 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 from conversation_fixtures import model, unlock
+from nex.conversation.clock import CLOCK_FIELDS
 from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC
 from nex.conversation.reply import WRITE
 from nex.conversation.routing_prompt import ROUTE_HEADER
@@ -67,10 +68,35 @@ class ChatThinkingTests(unittest.TestCase):
                     self.assertTrue(notes[0]["chat_template_kwargs"]["enable_thinking"])
                     self.assertTrue(decision["history"])
                     self.assertEqual(writer["working_brief"], self.brief)
-                    self.assertNotIn("local_date", writer)
                 else:
                     self.assertNotIn("working_brief", writer)
+                self.assertTrue(CLOCK_FIELDS.isdisjoint(writer))
                 self.assertNotIn(self.brief, json.dumps(reply))
+
+    def test_direct_answers_only_receive_the_clock_fields_selected_by_the_model(self):
+        zone = "America/Cambridge_Bay"
+        sample = {"unix_seconds": 1797233040, "utc_offset_seconds": -25200, "time_zone": zone}
+        cases = (("hello how are you", "supplied"), ("How are you doing today?", "supplied"),
+                 ("Which city am I in?", "supplied"), ("What time is it?", "device_clock"),
+                 ("What is the configured time zone?", "device_zone"))
+        for question, basis in cases:
+            with self.subTest(question=question):
+                self.calls.clear()
+                self.time_basis = basis
+                self.answer = f"Response to {question}"
+                result = self.ask(question, "auto", device_clock=sample, session=self.session)
+                self.assertEqual(result["text"], self.answer)
+                decision, = [data for prompt, data, _ in self.calls if prompt == DECIDE]
+                self.assertEqual(self.calls[0][1]["local_time_zone"], zone)
+                self.assertTrue(CLOCK_FIELDS.isdisjoint(decision))
+                self.assertEqual(decision["question"], question)
+                _, writer, _ = self.calls[-1]
+                self.assertEqual(writer["question"], question)
+                self.assertEqual(writer.get("local_time_zone"), zone if basis == "device_zone" else None)
+                if basis == "supplied":
+                    self.assertTrue(CLOCK_FIELDS.isdisjoint(writer))
+                else:
+                    self.assertEqual(writer["local_time_display"], "12:24 AM")
 
     def test_explicit_modes_and_legacy_clients(self):
         for mode in ("on", "off", None):

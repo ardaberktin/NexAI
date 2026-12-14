@@ -266,7 +266,8 @@ class ModelConversationTests(unittest.TestCase):
             self.assertEqual(repair.await_args.args[1], (watch,))
             repair.assert_awaited_once()
         prompts = [call.args[0][0]["content"] for call in generate.await_args_list]
-        self.assertEqual(prompts, [GOAL_INTENT, CHOOSE_MAIL_ACTION, READ_PATTERN, CHECK_REQUEST, PLAN_MAIL_WATCH, PLAN_MAIL_WATCH])
+        self.assertTrue(prompts[0].startswith(GOAL_INTENT))
+        self.assertEqual(prompts[1:], [CHOOSE_MAIL_ACTION, READ_PATTERN, CHECK_REQUEST, PLAN_MAIL_WATCH, PLAN_MAIL_WATCH])
 
     def test_reminder_feedback_includes_the_users_verbatim_time_phrase(self):
         self.turn.text = "Remind me tomorrow at 2 pm to send an email"

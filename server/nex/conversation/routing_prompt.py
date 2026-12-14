@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from ..goal_writing import json_object, model_messages
 from ..mcp.tool import PROMPT as MCP_PROMPT
 from ..mcp.tool import catalog_menu
+from .clock import CHOOSE_TIME, time_basis, with_time_basis
 
 LOG = logging.getLogger(__name__)
 GENERAL_CAPABILITIES = {
@@ -321,9 +322,15 @@ async def route_turn(turn, generate, data, *, allow_recall=False):
                    and not previous.get("private") and not turn.recalled_chat)
     if web_summary:
         instructions += WEB_FOLLOW_UP
+    if turn.thinking_mode in (None, "off"):
+        instructions += "\n" + CHOOSE_TIME
+        schema = with_time_basis(schema)
+        limit += 12
     raw = await generate(model_messages(instructions, request, schema=schema), limit)
     raw = raw if isinstance(raw, str) else ""
     decision = json_object(raw)
+    if turn.thinking_mode in (None, "off"):
+        turn.time_basis = time_basis(decision)
     if turn.preference == "auto" and decision.get("language") == "en":
         turn.resolved_language = "en"
     capabilities = decision.get("capabilities")

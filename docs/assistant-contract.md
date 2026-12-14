@@ -21,6 +21,13 @@
 
 Interactive requests first select capabilities and a reply language. Ordinary answers move directly to the reply writer. Tool planning loads the selected capabilities and their argument rules. Clocks, scheduled actions, and PDF requests load their detailed planning rules only for the selected workflow. JSON schemas constrain model output where supported. Application validators still check arguments and execution permissions.
 
+Planning receives the asking device's clock. Nex selects the time context needed for the answer
+during work classification or, when thinking is off or omitted, during routing. Ordinary replies
+and reviews omit ambient clock fields. Time-dependent replies can use the sampled time and offset.
+Only a request needing the configured zone gets its identifier. Neither a zone name nor an offset
+establishes physical location. Filtering preserves tool receipts, user-provided dates and the original
+clock sample for retries and approvals.
+
 Timers, personal reminders with an explicit deadline, and combined mailbox/reminder requests use scoped Pydantic AI function tools over the active local model socket. A native tool result or validation error returns with its original call ID. Older text-only relays can select the same functions through a JSON schema. An approved mailbox workflow binds the reminder to the user's own words before the read. Returned mail can supply evidence for a condition. The saved task and deadline come from the user's instruction. An account operation unavailable on this surface can return a structured status without accessing the provider.
 
 In unlocked typed Chat, the model can request an archive lookup when recent history leaves a reference unresolved. The lookup reads bounded excerpts from completed exchanges in the shared timeline. Nex sees the lookup outcome before choosing how to answer or which tools to use. Public web queries on a turn with recalled exchanges must use a topic supplied in the current request.

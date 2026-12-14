@@ -8,7 +8,7 @@ from functools import partial
 from .. import chat_threads
 from ..conversation.access import can_preflight, needs_unlock
 from ..conversation.chat_tools import ChatTools
-from ..conversation.clock import DeviceClock
+from ..conversation.clock import DeviceClock, time_basis
 from ..conversation.goal_context import routing_titles, with_goal_state
 from ..conversation.plan import validated
 from ..conversation.reply import reply, spoken_text
@@ -34,7 +34,7 @@ def location_request(turn):
 def handoff(assistant, turn, plan, **options):
     return queue(assistant.store.privacy, turn.id, turn.device, turn.text, turn.language, turn.zone,
                  journal=turn.journal, screen=plan.screen, plan=plan, history=turn.history, assistant=assistant,
-                 exclude=turn.exclude, device_clock=turn.device_clock, recalled_chat=turn.recalled_chat,
+                 exclude=turn.exclude, device_clock=turn.device_clock, time_basis=turn.time_basis, recalled_chat=turn.recalled_chat,
                  attachments=turn.attachments, agent_loop=turn.agent_loop, thinking=turn.thinking,
                  thinking_mode=turn.thinking_mode, goal_update=turn.goal_update, chat_id=turn.chat_id,
                  tool_modes=turn.tool_modes.overrides, private_reply=turn.private_reply, **options)
@@ -129,6 +129,7 @@ def restore_plan(turn, saved):
     turn.started = datetime.fromisoformat(saved["started"]) if saved.get("started") else turn.started
     turn.resolved_language = saved.get("language")
     turn.device_clock = DeviceClock.read(saved.get("device_clock"))
+    turn.time_basis = time_basis(saved)
     turn.recalled_chat = saved.get("recalled_chat")
     turn.thinking_mode = saved.get("thinking_mode")
     turn.tool_modes = ChatTools.read(saved.get("tool_modes"))
@@ -261,6 +262,8 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
             pending["tool_modes"] = turn.tool_modes.overrides
         if turn.device_clock is not None:
             pending["device_clock"] = asdict(turn.device_clock)
+        if turn.time_basis != "supplied":
+            pending["time_basis"] = turn.time_basis
         if turn.recalled_chat is not None:
             pending["recalled_chat"] = turn.recalled_chat
         if plan.clarify:

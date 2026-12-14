@@ -76,7 +76,7 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
                                          turn.language, turn.zone, journal=turn.journal, screen=plan.screen,
                                          plan=plan, history=history, speaker=voice.speaker,
                                          asked_at=turn.started.isoformat(), device_clock=turn.device_clock,
-                                         spoken=True, thinking_mode=turn.thinking_mode)
+                                         spoken=True, thinking_mode=turn.thinking_mode, time_basis=turn.time_basis)
         try:
             result = await with_approval_notice(result, generate)
         except (httpx.HTTPError, IndexError, KeyError, TypeError, ValueError):

@@ -283,7 +283,8 @@ def fetch(store, turn, tool, *, private, coordinates):
         if name == "nex_help":
             return Evidence({"goals": {"create_or_edit_in": "Chat", "inputs": ["task", "timing"],
                                        "supports": ["one-time reminders", "recurring goals", "connected Gmail watches"],
-                                       "supported_repeat_minutes": list(FREQUENCIES[1:])},
+                                       "supported_repeat_minutes": list(FREQUENCIES[1:]), "single_weekly_weekday": True,
+                                       "weekday_subsets": False, "automatic_end_date": False},
                              "thinking": {"control": "Chat tools in the composer", "default": "Auto",
                                           "options": ["Auto", "On", "Off"]},
                              "chat_tools": {"control": "sliders button in the Chat composer",

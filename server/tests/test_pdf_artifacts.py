@@ -163,7 +163,7 @@ class PDFWorkflowTests(unittest.TestCase):
     def test_private_voice_picks_the_pdf_tool_and_file_survives_missing_final_reply(self):
         turn = make_turn(str(uuid4()), "iphone", "Can you make my notes into a PDF?", "en", "UTC", spoken=True)
         async def select(messages, _tokens):
-            if messages[0]["content"] == CLARITY:
+            if messages[0]["content"].startswith(CLARITY):
                 return "CLEAR"
             self.assertEqual(json.loads(messages[1]["content"])["question"], turn.text)
             return '{"tools":[{"name":"create_pdf"}]}'

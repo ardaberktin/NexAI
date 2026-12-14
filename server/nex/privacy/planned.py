@@ -2,7 +2,7 @@
 import asyncio
 
 from ..conversation.chat_tools import ChatTools
-from ..conversation.clock import DeviceClock
+from ..conversation.clock import DeviceClock, time_basis
 from ..conversation.goal_context import routing_titles
 from ..conversation.plan import Plan, validated
 from ..conversation.routing_prompt import saved_action
@@ -35,7 +35,7 @@ def approved_reply(assistant, identifier, device, data, asked_at, coordinates):
                      thinking=data.get("thinking"),
                      thinking_mode=data.get("thinking_mode"), goal_update=data.get("goal_update"),
                      chat_id=data.get("chat_id", "main"), tool_modes=ChatTools.read(data.get("tool_modes")),
-                     private_reply=data.get("private_reply") is True)
+                     private_reply=data.get("private_reply") is True, time_basis=time_basis(data))
     turn.private_chat = data.get("private_chat") is True
     if "tools" in data:
         plan = Plan(validated(data["tools"], modes=turn.tool_modes).tools, data.get("plan_error", ""), data.get("clarify", False),
