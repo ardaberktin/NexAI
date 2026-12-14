@@ -1,5 +1,7 @@
 # Optional services and integrations
 
+For a Linux host with versioned releases, see [release storage](release-storage.md) for preflight checks, shared environments and rollback retention.
+
 ## Live voice
 
 Start the archive service first. The staged x86-64 Linux configuration installs pinned CPU speech dependencies, accepts `NEX_STAGE_VULKAN=1` for an optional Vulkan llama.cpp runtime, and downloads the upstream models into your private archive.
