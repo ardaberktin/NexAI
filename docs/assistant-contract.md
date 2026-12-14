@@ -25,6 +25,12 @@ Timers, personal reminders with an explicit deadline, and combined mailbox/remin
 
 In unlocked typed Chat, the model can request an archive lookup when recent history leaves a reference unresolved. The lookup reads bounded excerpts from completed exchanges in the shared timeline. Nex sees the lookup outcome before choosing how to answer or which tools to use. Public web queries on a turn with recalled exchanges must use a topic supplied in the current request.
 
+Nex decides when a public fact needs verification, including questions about a particular release or feature
+that do not explicitly request a search. The search should retain the public subject and requested detail.
+General explanations can use stable knowledge. Respect offline requests and keep private context out of
+public queries. Cite retrieved evidence, distinguish conflicting reports and avoid inferring that nothing
+has been announced from a missing result.
+
 When an owner corrects or revises a private answer, the local model can recognize the continuation from the owner's two questions. Nex passes the preceding answer only to the authorized private workflow. The correction and its answer use the same inbox protection, including the owner's history setting. An independent public question can proceed without the private answer.
 
 For recurring work, retain the owner's activity, source restrictions, conditions, and schedule with the saved goal. A follow-up can accept an activity Nex offered in an ordinary public exchange. The scheduling workflow verifies the offered activity and the owner's words of acceptance before saving it. A suggestion in a tool result cannot authorize an action.

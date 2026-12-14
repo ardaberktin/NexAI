@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from ..pdf.document import TOOL_DESCRIPTION as PDF_DESCRIPTION
 from .clock_tool import DESCRIPTION as CLOCK_DESCRIPTION
 from .clock_tool import FIELDS as CLOCK_FIELDS
-from .routing_prompt import VOICE_ROUTE
+from .routing_prompt import VOICE_ROUTE, WEB_GUIDANCE
 
 CLARITY = VOICE_ROUTE
 
@@ -20,7 +20,7 @@ CATALOG = {
     "weather": "Current, earlier, or future outdoor conditions, temperatures and precipitation. "
                "query = named city or omit for local. period = current, past, or forecast. "
                "Set date to the requested YYYY-MM-DD using the device date. Current conditions use local_date.",
-    "web": "Search public information. query = standalone public search terms or an explicit public URL. "
+    "web": "Search public information. query = public subject and requested detail or an explicit public URL. "
            "For daily news and headlines, set date (today, yesterday, or YYYY-MM-DD). With date, omit query for general "
            "headlines or copy the user's public topic in query.",
     "browser": "Render and inspect an explicit public HTTPS webpage in a sandboxed browser. "
@@ -81,7 +81,7 @@ OPTIONS = {
 }
 PLANNING_TOOLS = CATALOG.keys() - {"clock", "goal", "manage_goal", "create_pdf", "mail_reminder", "unavailable_account_action"}
 INSTRUCTIONS = """Choose up to four tools needed for the latest question. Return JSON with a tools array.
-Each tool is a flat object. Put all arguments beside its name. Return {"tools":[]} for general knowledge,
+Each tool is a flat object. Put all arguments beside its name. Return {"tools":[]} for stable general knowledge,
 conversation, the device's current time or date, and clarification. Examples:
 "How do tides work?" -> {"tools":[]}
 "What time is it?" -> {"tools":[]}
@@ -89,8 +89,8 @@ conversation, the device's current time or date, and clarification. Examples:
 "Any unread emails about the class trip?" -> {"tools":[{"name":"gmail","query":"class trip","unread":true}]}
 "What's on my schedule tomorrow?" -> {"tools":[{"name":"agenda","query":"tomorrow"}]}
 "Check Google Calendar next Tuesday" -> {"tools":[{"name":"calendar","query":"next Tuesday"}]}
-Use weather for outdoor conditions, even for earlier today. Use web for explicitly requested search or
-facts needing current public sources. Use Python for requested code or computation.
+""" + WEB_GUIDANCE + """
+Use weather for outdoor conditions, even for earlier today. Use Python for requested code or computation.
 When pasted_program is present, the application can run the full supplied source.
 Resolve references using relevant history and relative dates using the device clock. Calendar queries accept
 today, tomorrow, or a relative weekday such as next Tuesday. Respect excluded sources. Never invent a location

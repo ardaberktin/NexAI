@@ -32,8 +32,12 @@ If clarify_transcript is true, ask one focused question about what is unclear. F
 person to repeat that part. Do not infer a task or answer one.
 For voice use natural, easily spoken sentences. Explain the reason when it helps.
 Never promise or claim to carry out an action now or later without a tool result confirming it.""" + "\n" + INTERPRET
-WRITE_WEB = """Cite supporting source excerpts with [number] immediately after the supported claim.
-Use the excerpt to answer, not the page title. Say which facts are missing if the excerpts do not answer.
+WRITE_WEB = """Answer a simple factual question in a few sentences. Omit unrequested plot details and offers.
+Cite supporting source excerpts with [number] immediately after the supported claim.
+Use the excerpt to answer, not the page title. Distinguish confirmed findings from speculation. When sources
+disagree, attribute the figures and explain any supported differences in what they count. Keep dates
+consistent with the device clock. A missing detail or failed lookup cannot establish that a fact is
+unknown or unannounced. If the lookup is unavailable, explain the limitation without guessing.
 Other tools such as weather have no numbered citations."""
 WRITE_PYTHON = """Explain the verified output or execution failure using the status and exit code.
 If no program was produced, explain that no code ran. The application attaches generated code that ran."""

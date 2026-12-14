@@ -39,6 +39,10 @@ TOOL_CASES = {
 
 # These cases distinguish the delivery date from the subject of a document and test auto language.
 BOUNDARY_CASES = (
+    ("implicit web", "how many endings does gta6 have?", ("web",), "en"),
+    ("implicit web", "Does Grand Theft Auto VI have more than one ending?", ("web",), "en"),
+    ("implicit web", "Why do games have multiple endings?", (), "en"),
+    ("implicit web", "Without going online, explain how branching stories work.", (), "en"),
     ("one-time PDF", "Tomorrow at 3 p.m., deliver one PDF about the garden opening.", ("goal",), "en"),
     ("PDF with evidence", "Make a PDF about the appointments on my calendar tomorrow.", ("create_pdf", "agenda"), "en"),
     ("recurring PDF", "Every morning at 8, publish the garden notices as a PDF.", ("goal",), "en"),

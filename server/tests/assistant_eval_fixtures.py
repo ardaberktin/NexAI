@@ -20,6 +20,8 @@ from nex.workspace_content import artifacts
 
 PUBLIC_PAGE = Page("Observatory eclipse notice", "https://example.org/eclipse",
                    "The observatory announced a solar eclipse viewing session at 10 a.m. on Monday.")
+GAME_PAGE = Page("Synthetic guide", "https://example.org/guide",
+                 "This test edition of Grand Theft Auto VI (GTA6) has 4 distinct endings.")
 CARD_ARRIVAL = "Ask whether the new Walmart card arrived"
 AMBIGUOUS_REMOVAL = "PDF removal with shared subject"
 REMOVAL_FOLLOWUPS = {"PDF removal after clarification", AMBIGUOUS_REMOVAL}
@@ -98,7 +100,8 @@ def fixture(turn, group):
                        "nex.goal_runner.prepare_account"):
             stack.enter_context(patch(target, side_effect=account_fixture))
         stack.enter_context(patch("nex.conversation.tools.news_pages", return_value=[PUBLIC_PAGE]))
-        pages = [{"number": 1, "title": PUBLIC_PAGE.title, "url": PUBLIC_PAGE.url, "excerpt": PUBLIC_PAGE.text}]
+        page = GAME_PAGE if group == "implicit web" else PUBLIC_PAGE
+        pages = [{"number": 1, "title": page.title, "url": page.url, "excerpt": page.text}]
         stack.enter_context(patch("nex.conversation.tools.prepare_lookup", return_value=(pages, ["fixture"], "")))
         # Never execute a model-authored program without the Linux sandbox.
         value = "12" if "median" in turn.text else "650"
@@ -117,6 +120,9 @@ async def execute(turn, group, plan, generate):
         before = goals.overview() if group == "PDF format edit" or group in REMOVAL_GROUPS else []
         result = await run(store, turn, plan, generate, private=plan.private)
         names = {tool["name"] for tool in plan.tools}
+        if group == "implicit web" and "web" in names:
+            cited = result["engine"] == "web_lookup" and result["sources"] == ["fixture"] and "[1]" in result["text"]
+            return {"passed": cited, "engine": result["engine"], "text": result["text"]}
         saved = ("create_pdf" not in names or bool(artifacts(store))) and ("goal" not in names or bool(result.get("goal_id")))
         if group == "PDF format edit":
             old, = before

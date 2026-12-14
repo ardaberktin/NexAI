@@ -111,9 +111,11 @@ async def decide_next_step(request_text, evidence, executed_signatures, availabl
     if allowed == ["web"]:
         calls = map(dict, sorted(executed_signatures))
         payload["attempted_queries"] = [call["query"] for call in calls if call.get("name") == "web" and "query" in call]
-        prompt += ("\nCompare the requested fact with the excerpts. Only an address supplied by the user can be "
-                   "opened directly. When an excerpt points to a page containing a missing fact, search for "
-                   "its title and public subject in plain words. Use a different query than the attempts listed.")
+        prompt += ("\nCompare the requested fact with the excerpts. Conflicting reports can be enough to "
+                   "answer with attribution. Choose done when the excerpts cover the question. Search again "
+                   "only for a missing detail or a more authoritative source. Only an address supplied by "
+                   "the user can be opened directly. For a linked page, search for its title and public "
+                   "subject. Avoid rephrasing a query that already returned relevant answers.")
         if followup_failures:
             prompt += (" A failed address lookup or repeated page can leave the fact unresolved. To search for a "
                        "linked page, include its distinguishing title or link label along with the owner's public topic.")

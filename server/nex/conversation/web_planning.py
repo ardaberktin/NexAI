@@ -16,7 +16,7 @@ from .plan import Plan, validated
 
 class Search(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    query: str = Field(min_length=1, max_length=420, description="The public subject to search for.")
+    query: str = Field(min_length=1, max_length=420, description="Public subject and the specific detail to verify.")
 
 
 class News(BaseModel):
@@ -28,9 +28,11 @@ class News(BaseModel):
 PLAN_WEB = """Choose the public source requested by the user. Use a news edition for articles or
 headlines published on a specified day. For a current news edition use today's date. Use a web search
 for specific facts and current information. A time described by an event can differ from the publication
-date of its coverage. When the latest message names the subject, copy its short public name verbatim
-as the query. Omit invented synonyms. Resolve an implicit reference from public conversation context.
-Keep private account details out of all public queries."""
+date of its coverage. For a factual question include both the public name and the requested detail
+in a concise query. Preserve the version or edition. Do not guess the answer or add an assumed date.
+Resolve references only from public conversation. For an explicit search topic or URL, copy it verbatim.
+With recalled_chat, copy a contiguous public topic from the latest question alone.
+Keep private details out of all public queries."""
 
 
 async def public_topic(question, generate):
