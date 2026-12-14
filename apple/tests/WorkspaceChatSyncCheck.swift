@@ -42,6 +42,9 @@ enum WorkspaceChatSyncCheck {
 
     @MainActor
     static func main() async {
+        precondition(WebLookup.sourceIndices(in: "[5] [2][5] [0] [18]", count: 6) == [4, 1, 0, 2, 3, 5])
+        precondition(WebLookup.sourceIndices(in: "No markers", count: 3) == [0, 1, 2])
+        precondition(WebLookup.sourceIndices(in: "[1]", count: 0).isEmpty)
         for loseResponse in [false, true] {
             let model = Controller()
             let chat = WorkspaceChat()

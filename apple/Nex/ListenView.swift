@@ -87,13 +87,15 @@ struct CaptureWorkspaceControls: View {
 
 struct CitationButtons: View {
     let sources: [String]
+    var citationText = ""
     let open: (String) async -> Void
 
     var body: some View {
         if !sources.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    ForEach(Array(sources.enumerated()), id: \.offset) { index, identifier in
+                    ForEach(WebLookup.sourceIndices(in: citationText, count: sources.count), id: \.self) { index in
+                        let identifier = sources[index]
                         if let url = URL(string: identifier), url.scheme == "https" {
                             Link(destination: url) {
                                 Label(url.host() ?? "Page", systemImage: "arrow.up.right")

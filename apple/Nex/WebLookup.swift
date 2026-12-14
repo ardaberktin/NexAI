@@ -1,6 +1,18 @@
 import SwiftUI
 
 enum WebLookup {
+    /// Keep the original one-based citation labels while showing referenced pages first.
+    static func sourceIndices(in text: String, count: Int) -> [Int] {
+        let indices = 0..<count
+        var seen: Set<Int> = []
+        let cited = text.matches(of: #/\[([0-9]{1,3})\]/#).compactMap { match -> Int? in
+            guard let number = Int(match.1), indices.contains(number - 1),
+                  seen.insert(number - 1).inserted else { return nil }
+            return number - 1
+        }
+        return cited + indices.filter { !seen.contains($0) }
+    }
+
     static func isRequest(_ question: String) -> Bool {
         let phrase = question.trimmingCharacters(in: .whitespacesAndNewlines)
         let polite = #"^(?:(?:hey\s+)?nex\s*[,.:!-]?\s*)?(?:(?:can|could|would) you\s+|please\s+)?"#

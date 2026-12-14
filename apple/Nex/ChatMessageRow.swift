@@ -115,7 +115,7 @@ struct ChatMessageRow: View {
                     .font(.caption.weight(.semibold))
             }
             if message.role == .assistant {
-                CitationButtons(sources: message.sources, open: openSource)
+                CitationButtons(sources: message.sources, citationText: message.text, open: openSource)
                     .font(.caption)
                 if let item = message.privateRequest {
                     PrivateAnswerActions(item: item, model: model, privacy: model.privacy, allowsDismissal: false)
