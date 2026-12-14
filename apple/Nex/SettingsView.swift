@@ -102,6 +102,7 @@ private enum SettingsGroup: String, CaseIterable {
 
 enum SettingsCategory: CaseIterable, Hashable {
     case workspace
+    case avatar
     case speech
     case notifications
     case privacy
@@ -116,7 +117,7 @@ enum SettingsCategory: CaseIterable, Hashable {
 
     fileprivate var group: SettingsGroup {
         switch self {
-        case .workspace, .speech, .notifications, .privacy: .preferences
+        case .workspace, .avatar, .speech, .notifications, .privacy: .preferences
         case .accounts, .nexAccount, .mcp: .connections
         case .models, .excalibur: .devices
         #if os(iOS)
@@ -130,6 +131,7 @@ enum SettingsCategory: CaseIterable, Hashable {
     fileprivate var name: String {
         switch self {
         case .workspace: "Workspace"
+        case .avatar: "Nex Avatar"
         case .speech: "Voice & Recording"
         case .notifications: "Notifications"
         case .privacy: "Privacy & Security"
@@ -147,6 +149,7 @@ enum SettingsCategory: CaseIterable, Hashable {
     private var symbol: String {
         switch self {
         case .workspace: "rectangle.grid.2x2"
+        case .avatar: "face.smiling"
         case .speech: "waveform"
         case .notifications: "bell"
         case .privacy: "lock.shield"

@@ -14,7 +14,7 @@ private struct WorkspaceRoot: View {
     @Environment(\.scenePhase) private var scene
     @ObservedObject var model: Controller
     @ObservedObject var privacy: AppPrivacy
-    @StateObject private var picture = NexPicture()
+    private var picture: NexPicture { model.picture }
     @StateObject private var chats = WorkspaceChats()
     private var chat: WorkspaceChat { chats.active }
     @State private var tab = WorkspaceTab.chat
@@ -42,6 +42,7 @@ private struct WorkspaceRoot: View {
     var body: some View {
         windowContent
             .environmentObject(picture)
+            .modifier(AvatarStatus(model: model, chat: chat, creatingImage: creatingImage))
             .task(id: privacy.unlocked && privacy.connected && scene == .active) {
                 guard privacy.unlocked, privacy.connected else { picture.clear(); return }
                 if scene == .active { await picture.load(model) }
@@ -70,7 +71,6 @@ private struct WorkspaceRoot: View {
             }
             .onReceive(privacy.$items) { chats.reconcilePrivate($0) }
             .onChange(of: privacy.generation) {
-                picture.clear()
                 chats.clearPrivateReplies()
                 model.stopPrivateChatSpeech()
             }
