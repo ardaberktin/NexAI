@@ -4,7 +4,7 @@ import SwiftUI
 struct PictureButton: View {
     @EnvironmentObject private var picture: NexPicture
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject var model: Controller
+    let model: Controller
     let size: CGFloat
     var stacked = false
     var title = "Nex"
@@ -14,6 +14,7 @@ struct PictureButton: View {
     @State private var photos = false
     @State private var error: String?
     @State private var busy = false
+    @State private var connected = false
     @State private var source: PictureSource?
     @State private var creatingAvatar = false
 
@@ -24,42 +25,14 @@ struct PictureButton: View {
     }
 
     var body: some View {
-        Menu {
-            Button("Create avatar", systemImage: "wand.and.stars") { creatingAvatar = true }
-                .disabled(picture.revision < 0)
-            Button("Choose from Photos", systemImage: "photo") { photos = true }
-            Button("Choose from Files", systemImage: "folder") { files = true }
-            if picture.style == .animation {
-                Button("Show image", systemImage: "person.crop.circle") {
-                    update { try await picture.change(.style(.image), using: model) }
-                }
-            } else if picture.image != nil {
-                Button("Reset picture", systemImage: "arrow.counterclockwise", role: .destructive) {
-                    update { try await picture.save(nil, using: model) }
-                }
-            }
-        } label: {
-            if stacked {
-                VStack(spacing: 4) {
-                    portrait
-                        .scaleEffect(creatingImage ? 0.86 : 1)
-                    label
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                        .padding(.horizontal, 15)
-                        .padding(.bottom, 6)
-                }
-                .chatGlass(radius: creatingImage ? 26 : size / 2)
-            } else {
-                inlineLabel
-            }
-        }
-        .menuIndicator(.hidden)
+        PictureMenu(actions: actions) { menuLabel }
         .buttonStyle(.plain)
         .fixedSize(horizontal: false, vertical: true)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.36), value: creatingImage)
         .accessibilityLabel("Change Nex’s picture")
         .accessibilityValue(Text(verbatim: caption))
-        .disabled(busy || !model.privacy.connected)
+        .disabled(busy || !connected)
+        // Rebuilding an open menu on every controller update interrupts taps on iOS.
+        .onReceive(model.privacy.$connected.removeDuplicates()) { connected = $0 }
         .sheet(isPresented: $creatingAvatar) {
             AvatarCreator(model: model).environmentObject(picture)
         }
@@ -94,10 +67,55 @@ struct PictureButton: View {
         } message: { Text(error ?? "") }
     }
 
+    private var actions: [PictureAction] {
+        var items = [PictureAction]()
+        if picture.style == .image {
+            items.append(styleAction("Show animation", .animation))
+        } else {
+            items.append(PictureAction(title: "Create avatar", symbol: "wand.and.stars", disabled: picture.revision < 0) {
+                creatingAvatar = true
+            })
+        }
+        items.append(PictureAction(title: "Choose from Photos", symbol: "photo") { photos = true })
+        items.append(PictureAction(title: "Choose from Files", symbol: "folder") { files = true })
+        if picture.style == .animation {
+            items.append(styleAction("Show image", .image))
+        } else if picture.image != nil {
+            items.append(PictureAction(title: "Reset picture", symbol: "arrow.counterclockwise", role: .destructive) {
+                update { try await picture.save(nil, using: model) }
+            })
+        }
+        return items
+    }
+
+    private func styleAction(_ title: LocalizedStringKey, _ style: AvatarStyle) -> PictureAction {
+        PictureAction(title: title, symbol: "person.crop.circle", disabled: picture.revision < 0) {
+            update { try await picture.change(.style(style), using: model) }
+        }
+    }
+
+    @ViewBuilder private var menuLabel: some View {
+        if stacked {
+            VStack(spacing: 4) {
+                portrait
+                    .scaleEffect(creatingImage ? 0.86 : 1)
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.36), value: creatingImage)
+                label
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .padding(.horizontal, 15)
+                    .padding(.bottom, 6)
+            }
+            .chatGlass(radius: creatingImage ? 26 : size / 2, interactive: false)
+        } else {
+            inlineLabel
+        }
+    }
+
     private var portrait: some View {
         NexPortrait(size: size, animated: true)
             .overlay { if creatingImage { GenerationRing() } }
             .overlay { if busy { ProgressView().controlSize(.small) } }
+            .allowsHitTesting(false)
     }
 
     private var label: some View {

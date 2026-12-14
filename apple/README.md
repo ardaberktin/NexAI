@@ -95,7 +95,9 @@ To use Tesseract for screen text, install Tesseract 5 on the Mac with Homebrew, 
 
 Nex starts with the built-in animated teal cat on Mac and iPhone. It works offline without generating or downloading an avatar. In **Settings → Nex Avatar**, **Animation** comes first. Select **Image** to use a picture instead.
 
-To customize the avatar, choose **Create avatar** in Settings or the portrait menu and describe a character. Choose **Create previews** and compare the styles. **Use avatar** saves your selection. **Edit prompt** lets you revise the description. Canceling leaves your avatar unchanged.
+When a picture is showing, open the portrait menu and choose **Show animation** to switch to your saved animation or the built-in cat. When the animation is showing, the menu starts with **Create avatar** and includes **Show image** to switch back.
+
+To customize the avatar, choose **Create avatar** in Settings or the animation’s menu and describe a character. Choose **Create previews** and compare the styles. **Use avatar** saves your selection. **Edit prompt** lets you revise the description. Canceling leaves your avatar unchanged.
 
 - **Animation** uses Nex’s local model to choose from ten character forms, personalize the colors, outfit, badge and facial details, and preview Soft, Comic or Glow. You can try idle, listening, thinking and speaking. Reduce Motion keeps still poses.
 - **Image** uses Excalibur’s installed Studio image model to make one portrait with Original, Ink, Pixel and Dusk previews. You can still choose and crop a picture from Photos or Files.

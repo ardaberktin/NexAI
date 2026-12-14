@@ -35,13 +35,12 @@ struct ChatImageViewer: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 Spacer()
-                Menu {
-                    Button("Download", systemImage: "arrow.down.to.line") { exporting = true }
-                    Button("Use as Nex’s picture", systemImage: "person.crop.circle") { editing = true }
-                } label: {
+                PictureMenu(actions: [
+                    PictureAction(title: "Download", symbol: "arrow.down.to.line") { exporting = true },
+                    PictureAction(title: "Use as Nex’s picture", symbol: "person.crop.circle") { editing = true }
+                ]) {
                     Label("Image options", systemImage: "ellipsis").imageToolbarIcon()
                 }
-                .menuIndicator(.hidden)
                 #if os(macOS)
                 .menuStyle(.button)
                 .fixedSize()

@@ -112,7 +112,7 @@ struct PhoneWorkspaceView<Content: View>: View {
                     PictureButton(model: model, size: 30, title: chats.headerTitle, creatingImage: creatingImage)
                         .padding(.horizontal, 12)
                         .frame(height: 44)
-                        .chatGlass()
+                        .chatGlass(interactive: false)
                         .padding(.horizontal, 104)
                 } else {
                     PictureButton.chatHeader(model: model, title: chats.headerTitle, creatingImage: creatingImage)

@@ -9,6 +9,7 @@ enum AvatarCheck {
         checkFirstLaunch()
         checkLegacyPictures()
         try await checkPictures()
+        try await checkStyleSwitch()
         try await checkCharacters()
     }
 
@@ -123,6 +124,21 @@ enum AvatarCheck {
         precondition(model.sent["delete"] as? String == "old")
         model.privacy.connected = false
         precondition(picture.image == nil && picture.history.isEmpty && picture.revision == -1)
+    }
+
+    private static func checkStyleSwitch() async throws {
+        let model = Controller()
+        let picture = NexPicture(privacy: model.privacy)
+        let image = sampleImage()
+        picture.apply(AvatarSnapshot(revision: 1, style: .image, image: image, character: nil, history: [], more: false))
+        for style in [AvatarStyle.animation, .image] {
+            let previous = picture.revision
+            model.reply = ["style": style.rawValue, "revision": previous + 1, "image": image.base64EncodedString()]
+            try await picture.change(.style(style), using: model)
+            precondition(Set(model.sent.keys) == ["style", "revision"])
+            precondition(model.sent["style"] as? String == style.rawValue && model.sent["revision"] as? Int == previous)
+            precondition(picture.style == style && picture.image != nil && picture.history.isEmpty)
+        }
     }
 
     private static func checkCharacters() async throws {
