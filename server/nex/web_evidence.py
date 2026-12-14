@@ -7,6 +7,9 @@ from urllib.parse import urlsplit
 from .passages import matching_passage
 from .store import normalized, search_prefixes
 
+PREVIEW_LENGTH = 320
+READING_BUDGET = 6800
+
 # These suffixes are the public search terms produced for product availability and release questions.
 PRODUCT_QUERY = re.compile(r"^(.+?) (platforms|release date|where to watch|streaming availability|where to buy)"
                            r"(?: on .+)?$", re.IGNORECASE)
@@ -64,8 +67,24 @@ def page_evidence(number, page, topic):
         if (url.hostname or "").split(".")[0] in {"support", "help", "docs"} or "/support/" in url.path:
             result["source_answer"] = answer
     else:
-        result["excerpt"] = matching_passage(page.text, topic, limit=1250)
+        # Keep enough of the page to read the detail following a summary or headline.
+        result["excerpt"] = matching_passage(page.text, topic, limit=4400)
     return result
+
+
+def page_previews(pages, question):
+    """Show the planner a broad index before spending the writing budget on selected passages."""
+    # Include both the first search and the latest follow-up when the batches are large.
+    visible = pages if len(pages) <= 16 else pages[:8] + pages[-8:]
+    previews = []
+    for page in visible:
+        text = page["excerpt"]
+        preview = {"number": page["number"], "title": page["title"][:115], "excerpt": text[:145]}
+        if len(text) > PREVIEW_LENGTH:
+            preview["more"] = matching_passage(text[min(640, len(text) // 3):], question, limit=215)
+        previews.append(preview)
+    # Put pages with actual body text before search snippets without hiding either.
+    return sorted(previews, key=lambda row: "more" not in row)
 
 
 def prompt_pages(pages, budget, question):

@@ -16,7 +16,7 @@ from .plan import Plan, validated
 
 class Search(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    query: str = Field(min_length=1, max_length=420, description="Public subject and the specific detail to verify.")
+    query: str = Field(min_length=1, max_length=420, description="Public topic and detail, including a list for countable options.")
 
 
 class News(BaseModel):
@@ -31,6 +31,9 @@ for specific facts and current information. A time described by an event can dif
 date of its coverage. For a factual question include both the public name and the requested detail
 in a concise query. Preserve the version or edition. Do not guess the answer or add an assumed date.
 Resolve references only from public conversation. For an explicit search topic or URL, copy it verbatim.
+For a count of distinct options or outcomes, search for the list of all of them and their differences
+so the answer can explain what counts. Use the same approach when expanding a previous total.
+Respect requests for only a number or for spoiler-free information.
 With recalled_chat, copy a contiguous public topic from the latest question alone.
 Keep private details out of all public queries."""
 

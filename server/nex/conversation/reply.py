@@ -18,6 +18,7 @@ from ..personal_files import owner_preferences
 from ..privacy.voice import voice_reply_text
 from ..sentinel import TurnTaint, may_egress_query
 from ..store import excerpt, normalized
+from ..web_evidence import READING_BUDGET
 from ..web_grounding import CITATION
 from ..web_intent import literal_web_topic, permitted_private_query
 from ..workspace_features import is_enabled, off_message
@@ -85,6 +86,7 @@ from .web_citations import (
     verified_web,
     web_draft,
 )
+from .web_reading import PageSelection
 from .word_order import comparison_task
 
 
@@ -225,7 +227,11 @@ async def collect(store, turn, plan, generate, private, coordinates):
         for step in range(2, MAX_CHAT_STEPS + 1):
             next_tools = await decide_next_step(
                 turn.text, evidence, executed, available, generate, local_time=local_time, followup_failures=failed_searches,
+                final=step == MAX_CHAT_STEPS,
             )
+            if isinstance(next_tools, PageSelection):
+                next_tools.apply(evidence["web"])
+                break
             if not next_tools:
                 break
             try:
@@ -412,7 +418,7 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions, data = await considered_context(turn, generate, instructions, data)
         text = await generate(model_messages(instructions, data), tokens)
         return text.strip() if isinstance(text, str) else ""
-    budget = min(4300, 6800 // max(1, len(evidence)))
+    budget = READING_BUDGET if evidence.keys() == {"web"} else min(4300, 6800 // max(1, len(evidence)))
     data = {"spoken": turn.spoken, "clarify_transcript": clarify, "tools": tool_context(evidence, budget, turn.text), **turn.prompt()}
     if not evidence:
         data["goal_schedule_capabilities"] = {
@@ -447,6 +453,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
                          "Be brief and omit discussion of conversation history or internal procedures.")
     if "web" in evidence:
         instructions += WRITE_WEB
+        if not web_only or turn.attachments:
+            instructions += "\nCite the supporting [number] immediately after each web claim."
         if any(isinstance(p, dict) and p.get("edition_date") for p in evidence["web"].data):
             instructions += ("\nSummarize the notice published in the requested edition. The device_date resolves "
                              "today and yesterday. Distinguish the notice's publication date from the event date.")

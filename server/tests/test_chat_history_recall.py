@@ -13,6 +13,7 @@ from nex.conversation.routing_prompt import OFFER_RECALL
 from nex.conversation.sync import make_turn
 from nex.conversation.verify_tool_reply import VERIFY_TOOL_REPLY
 from nex.conversation.web_planning import PLAN_WEB
+from nex.conversation.web_reading import READ_PAGES
 from nex.conversation.word_order import CRITERION
 from nex.conversation_history import time_key
 from nex.privacy import public
@@ -68,7 +69,7 @@ class ChatHistoryRecallTests(unittest.TestCase):
             if instructions == PLAN_WEB:
                 return json.dumps({"tool_calls": [{"id": "web", "function": {
                     "name": "search_public_web", "arguments": json.dumps({"query": tools[0]["query"]})}}]})
-            if instructions.startswith(NEXT_STEP_PROMPT):
+            if instructions.startswith((NEXT_STEP_PROMPT, READ_PAGES)):
                 return '{"action":"done"}'
             if instructions == CHOOSE_REVISION:
                 return '{"mode":"follow_up"}'

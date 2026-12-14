@@ -38,11 +38,12 @@ from nex.conversation.reply import (
     WRITE_MAIL_WATCH,
 )
 from nex.conversation.reply_instructions import WEB_ONLY, WRITE_UNEXECUTED_PYTHON
-from nex.conversation.routing_prompt import ROUTE_HEADER
+from nex.conversation.routing_prompt import CHECK_PUBLIC_SUMMARY, ROUTE_HEADER
 from nex.conversation.schedule_pattern import READ_PATTERN, REVIEW_READ_TIME
 from nex.conversation.verify_tool_reply import VERIFY_TOOL_REPLY
 from nex.conversation.web_citations import CITE_ANSWER
 from nex.conversation.web_planning import PLAN_WEB
+from nex.conversation.web_reading import READ_PAGES
 from nex.privacy.continuation import BASIS
 from nex.privacy.state import digest
 from nex.privacy.voice import WRITE_APPROVAL_NOTICE
@@ -79,7 +80,7 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
         prompt = messages[0]["content"]
         if prompt == CLARITY:
             return "CLEAR"
-        if prompt.startswith(NEXT_STEP_PROMPT):
+        if prompt.startswith((NEXT_STEP_PROMPT, READ_PAGES)):
             return '{"action":"done"}'
         if prompt.startswith(CITE_ANSWER):
             return '{"claims":[]}'
@@ -87,6 +88,8 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             return goal_intent
         if prompt == CHOOSE_REVISION:
             return '{"mode":"follow_up"}'
+        if prompt == CHECK_PUBLIC_SUMMARY:
+            return '{"source":"answer"}'
         if prompt == BASIS:
             return '{"basis":"independent"}'
         if prompt == REVIEW_READ_TIME:
@@ -109,7 +112,7 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
         if prompt == WRITE_APPROVAL_NOTICE:
             text = approval_notice(json.loads(messages[1]["content"])) if callable(approval_notice) else approval_notice
             return json.dumps({"notice": text})
-        if prompt == VERIFY_WEB:
+        if prompt.startswith(VERIFY_WEB):
             return web_verdict
         if prompt in {VERIFY_GOAL, VERIFY_GOAL_PLAN, VERIFY_CHECK_IN_SUBJECT, VERIFY_WATCH}:
             return "YES"

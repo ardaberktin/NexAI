@@ -11,7 +11,7 @@ from conversation_fixtures import model, unlock
 from nex.conversation.catalog import INSTRUCTIONS
 from nex.conversation.reply import compose
 from nex.conversation.reply_instructions import WEB_ONLY, WRITE
-from nex.conversation.routing_prompt import ROUTE_HEADER, WEB_GUIDANCE
+from nex.conversation.routing_prompt import ROUTE_HEADER, WEB_FOLLOW_UP, WEB_GUIDANCE
 from nex.conversation.sync import make_turn
 from nex.conversation.thinking import DECIDE, WEB_REVIEW
 from nex.conversation.tools import Evidence
@@ -80,6 +80,25 @@ class ImplicitWebTests(unittest.TestCase):
         self.ask("How many endings does it have?")
         self.assertEqual(self.payload(PLAN_WEB)["history"][0]["content"], "I'm playing Orchard II.")
         self.assertEqual(self.lookup.call_args.args[0].terms, "Orchard II endings")
+
+    def test_more_detail_uses_new_evidence_and_a_rewrite_can_stay_offline(self):
+        self.ask("How many endings does Orchard II have?")
+        self.calls.clear()
+        guide = Page("Route guide", "https://example.org/routes", "The river and forest paths are two of the endings.")
+        self.lookup.return_value = [guide]
+        answer = self.ask("What are those?", query="Orchard II ending paths",
+                          draft="Two examples are the river and forest paths. [1]")
+        self.assertIn(WEB_FOLLOW_UP, self.calls[0][0])
+        self.assertEqual(self.payload(PLAN_WEB)["question"], "What are those?")
+        verification = self.payload(VERIFY_WEB)
+        self.assertIn("Orchard II", verification["reference_context"][0]["content"])
+        self.assertEqual(verification["cited_pages"][0]["excerpt"], guide.text)
+        self.assertEqual(verification["reply"], answer["text"])
+        self.calls.clear()
+        self.lookup.reset_mock()
+        self.ask("Shorten that.", route="answer", draft="River and forest paths.")
+        self.assertIn(WEB_FOLLOW_UP, self.calls[0][0])
+        self.lookup.assert_not_called()
 
     def test_voice_keeps_verified_sources_in_transcript_and_speaks_only_the_answer(self):
         question = "Does Orchard II have more than one ending?"
