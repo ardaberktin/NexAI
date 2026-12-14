@@ -6,6 +6,7 @@ import http.client
 import logging
 from contextvars import ContextVar
 from pathlib import Path
+from threading import Lock
 from time import monotonic
 from urllib.parse import urlsplit
 
@@ -18,6 +19,11 @@ VIEWPORT = {"width": 800, "height": 500}
 MEDIA = {"stylesheet": {"text/css"}, "image": {"image/png", "image/jpeg", "image/webp", "image/gif"},
          "script": {"text/javascript", "application/javascript"}}
 LOGGER = logging.getLogger(__name__)
+_BROWSER = Lock()
+# Leave room for the archive, live activity requests and parallel page reads on the host.
+BROWSER_ARGS = ["--disable-gpu", "--disable-software-rasterizer", "--renderer-process-limit=1",
+                "--num-raster-threads=1", "--disable-threaded-animation", "--disable-threaded-scrolling",
+                "--js-flags=--single-threaded"]
 
 
 def resource(url, kind):
@@ -101,7 +107,7 @@ async def visit(playwright, executable, url, task):
     async with asyncio.timeout(75):
         browser = await playwright.chromium.launch(
             executable_path=str(Path(__file__).with_name("chromium.sh")),
-            env={"NEX_CHROMIUM_DIR": str(executable.parent)}, timeout=8000,
+            env={"NEX_CHROMIUM_DIR": str(executable.parent)}, args=BROWSER_ARGS, timeout=8000,
         )
         try:
             context = await browser.new_context(viewport=VIEWPORT, service_workers="block", accept_downloads=False)
@@ -127,10 +133,15 @@ def browse(store, url):
         async with async_playwright() as playwright:
             return await visit(playwright, executable, url, task)
 
-    with activity(store, "browser") as task:
-        task.update(host=urlsplit(url).hostname)
-        try:
+    # A concurrent visit still gets the structured, public HTTPS reader.
+    if not _BROWSER.acquire(blocking=False):
+        return None
+    try:
+        with activity(store, "browser") as task:
+            task.update(host=urlsplit(url).hostname)
             return asyncio.run(run(task))
-        except (Error, OSError, TimeoutError, WebReadError) as exc:
-            LOGGER.info("Browser unavailable (%s)", type(exc).__name__)
-            return None
+    except (Error, OSError, RuntimeError, TimeoutError, WebReadError) as exc:
+        LOGGER.info("Browser unavailable (%s)", type(exc).__name__)
+        return None
+    finally:
+        _BROWSER.release()

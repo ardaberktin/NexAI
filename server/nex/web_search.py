@@ -2,8 +2,10 @@
 
 import re
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
+from contextlib import contextmanager
 from contextvars import ContextVar
 from html.parser import HTMLParser
+from threading import Lock
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from xml.etree import ElementTree
 
@@ -12,7 +14,6 @@ from .web_html import Page, compact, parse_page
 from .web_transport import WebReadError, fetch, public_url
 
 MAX_PAGES = 12
-_POOL = ThreadPoolExecutor(max_workers=16, thread_name_prefix="nex-web")
 PROGRESS = ContextVar("web_progress", default=None)
 LITE = "https://lite.duckduckgo.com/lite/"
 BING = "https://www.bing.com/search"
@@ -87,6 +88,33 @@ def parse_feed(body):
     return results
 
 
+class PageReaders:
+    """Concurrent lookups share a limit. Release idle threads for the browser after each batch."""
+
+    def __init__(self):
+        self.lock = Lock()
+        self.pool = None
+        self.users = 0
+
+    @contextmanager
+    def batch(self):
+        with self.lock:
+            if self.pool is None:
+                self.pool = ThreadPoolExecutor(max_workers=MAX_PAGES, thread_name_prefix="nex-web")
+            self.users += 1
+        try:
+            yield self.pool
+        finally:
+            with self.lock:
+                self.users -= 1
+                if self.users == 0:
+                    self.pool.shutdown(wait=False, cancel_futures=True)
+                    self.pool = None
+
+
+_READERS = PageReaders()
+
+
 def index_pages(address, parameters, parse):
     try:
         body = fetch(address + "?" + urlencode(parameters), search=True, timeout=4).content
@@ -106,24 +134,34 @@ def diverse_pages(pages, terms):
     def relevance(page):
         title = normalized(page.title)
         snippet = normalized(page.text)
-        return sum(2 if word in title else int(word in snippet) for word in words)
+        hits = [word for word in words if word in title or word in snippet]
+        # An index can return an entire feed for just the first word of a longer query.
+        if len(words) >= 3 and hits == words[:1]:
+            return -1
+        return len(hits) + sum(word in title for word in hits)
 
-    for result in sorted(unique.values(), key=relevance, reverse=True):
+    ranked = [(relevance(page), page) for page in unique.values()]
+    for score, result in sorted(ranked, key=lambda item: item[0], reverse=True):
+        if score < 0 or (words and score == 0):
+            continue
         host = urlsplit(result.url).hostname.removeprefix("www.")
         (secondary if host in hosts else primary).append(result)
         hosts.add(host)
     return (primary + secondary)[:MAX_PAGES]
 
 
-def search(terms):
-    jobs = [_POOL.submit(index_pages, LITE, {"q": terms}, parse_lite),
-            _POOL.submit(index_pages, BING, {"format": "rss", "q": terms}, parse_feed)]
+def search(terms, pool):
+    jobs = [pool.submit(index_pages, LITE, {"q": terms}, parse_lite),
+            pool.submit(index_pages, BING, {"format": "rss", "q": terms}, parse_feed)]
     done, pending = wait(jobs, timeout=4, return_when=FIRST_COMPLETED)
     if pending and done:
-        wait(pending, timeout=0.65 if next(iter(done)).result() else 4)
-    pages = [page for job in jobs if job.done() for page in job.result()]
+        candidates = diverse_pages(next(iter(done)).result(), terms)
+        wait(pending, timeout=1.0 if len(candidates) >= 8 else 4)
+    pages = diverse_pages([page for job in jobs if job.done() for page in job.result()], terms)
+    for job in pending:
+        job.cancel()
     if pages:
-        return diverse_pages(pages, terms)
+        return pages
     raise WebReadError("No public search results were available.")
 
 
@@ -151,11 +189,15 @@ def lookup(request):
         if status:
             status.update(total=1, host=urlsplit(request.url).hostname)
         return [read_page(request.url)]
-    results = search(request.terms)
+    with _READERS.batch() as pool:
+        return read_results(search(request.terms, pool), pool, status)
+
+
+def read_results(results, pool, status):
     if status:
         status.update(total=len(results), checked=0, opened=0)
     # Keep citation numbering in ranking order regardless of which hosts finish first.
-    tasks = {_POOL.submit(open_result, result): index for index, result in enumerate(results)}
+    tasks = {pool.submit(open_result, result): index for index, result in enumerate(results)}
     pages = list(results)
     opened = 0
     try:
