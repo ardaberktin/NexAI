@@ -6,6 +6,32 @@ from .store import excerpt, normalized, search_prefixes
 TOKEN = re.compile(r"[^\W_]+")
 
 
+def article_passage(text, query, limit=5400):
+    """Keep section names and nearby details that fall outside the densest match."""
+    if len(text) <= limit or limit < 1800:
+        return matching_passage(text, query, limit)
+    main = matching_passage(text, query, limit=limit * 3 // 5)
+    lines = text.splitlines()
+    sections = []
+    for index, line in enumerate(lines):
+        if not 3 <= len(line) <= 85 or line in main or line == "…":
+            continue
+        # A short label followed by a paragraph often introduces a distinct option.
+        following = lines[index + 1] if index + 1 < len(lines) else ""
+        sections.append((line, following if len(following) > 85 and following not in main else ""))
+    if not sections:
+        return matching_passage(text, query, limit)
+    room = limit - len(main)
+    sections = sections[:min(20, room // 90)]
+    remaining = room - sum(len(name) + 4 for name, _ in sections)
+    share = min(200, remaining // max(1, sum(bool(detail) for _, detail in sections)))
+    for name, detail in sections:
+        main += "\n…\n" + name
+        if detail and share >= 40:
+            main += "\n" + excerpt(detail, share - 1)
+    return main
+
+
 def matching_passage(text, query, limit=460):
     if len(text) <= limit:
         return text

@@ -14,11 +14,33 @@ from nex.conversation.sync import make_turn
 from nex.conversation.tools import Evidence
 from nex.conversation.web_citations import review_web_reply, web_draft
 from nex.conversation.web_reading import PageSelection
+from nex.passages import article_passage
 from nex.store import Store
 from nex.web_html import Page
 
 
 class WebReadingTests(unittest.IsolatedAsyncioTestCase):
+    def test_article_keeps_late_sections_when_the_opening_repeats_the_query(self):
+        intro = "The Orchard map shows three paths. " * 240
+        sections = ["Ridge", "Mill", "Birch"]
+        body = intro + "".join(f"\n{name}\nThe {name} trail runs along the river. " + "More scenery. " * 15
+                              for name in sections)
+        passage = article_passage(body, "Orchard map paths")
+        for limit in (2900, 5400):
+            with self.subTest(limit=limit):
+                selected = article_passage(passage, "Orchard map paths", limit)
+                self.assertLessEqual(len(selected), limit)
+                self.assertIn("three paths", selected)
+                for name in sections:
+                    self.assertIn(f"{name}\nThe {name} trail runs along the river.", selected)
+
+    async def test_single_bullet_repeating_the_summary_triggers_a_retry(self):
+        text = "The park has three paths."
+        page = {"number": 5, "title": "Guide", "excerpt": text}
+        claim = {"page": 5, "sentence": "According to the guide, " + text.lower(), "items": [text]}
+        generate = AsyncMock(return_value=json.dumps({"claims": [claim]}))
+        self.assertIsNone(await web_draft("", {"tools": {"web": [page]}}, generate, 90))
+
     async def test_model_can_distinguish_missing_explanations_from_rewording_a_public_list(self):
         history = ({"kind": "question", "text": "What are the Orchard trails?"},
                    {"kind": "answer", "text": "Ridge, Mill and Birch. [5]", "engine": "web_lookup"})

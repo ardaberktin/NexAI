@@ -4,7 +4,7 @@ import json
 import re
 from urllib.parse import urlsplit
 
-from .passages import matching_passage
+from .passages import article_passage, matching_passage
 from .store import normalized, search_prefixes
 
 PREVIEW_LENGTH = 320
@@ -67,8 +67,7 @@ def page_evidence(number, page, topic):
         if (url.hostname or "").split(".")[0] in {"support", "help", "docs"} or "/support/" in url.path:
             result["source_answer"] = answer
     else:
-        # Keep enough of the page to read the detail following a summary or headline.
-        result["excerpt"] = matching_passage(page.text, topic, limit=4400)
+        result["excerpt"] = article_passage(page.text, topic)
     return result
 
 
@@ -111,7 +110,7 @@ def prompt_pages(pages, budget, question):
             size = len(json.dumps(row, ensure_ascii=False)) + 18
         if size > share - 90 and rows:
             continue
-        passage = matching_passage(page["excerpt"], question, limit=max(120, share - size))
+        passage = article_passage(page["excerpt"], question, limit=max(120, share - size))
         # matching_passage adds ellipses. They are not part of an exact supporting quotation.
         row["excerpt"] = passage.strip("…")
         rows.append(row)

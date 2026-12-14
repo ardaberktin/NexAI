@@ -39,6 +39,8 @@ def render_claims(result, pages, *, quotation, approvals=()):
             not valid_item(entry) for entry in items
         ):
             return None
+        if len(items) == 1 and text.strip().casefold().endswith(items[0].strip().casefold()):
+            return None
         details = "".join(f"\n- {entry.strip()}" for entry in items)
         if items and not supported_numbers(details, pages[number]["excerpt"]):
             return None

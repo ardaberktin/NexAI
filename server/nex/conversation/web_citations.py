@@ -104,7 +104,8 @@ async def web_draft(instructions, data, generate, tokens, *, retry=False):
 Return JSON claims. Lead with the most informative source and attribute its finding in sentence.
 If totals differ, explain what your primary source counts. Avoid stacking incomparable totals.
 In items, list the individual names and distinguishing details found on that same page. When counting
-distinct things, use items to show what they are. For a partial list identify it as examples. Use an
+distinct things, use the section names and their details to show what they are. Each item must
+identify a different example. Keep the total in sentence only. For a partial list label it as examples. Use an
 empty array if a list is unwarranted, unsupported or unwanted. Do not repeat the same point across pages.
 Use only the page field for citations. The app adds citation markers. Omit the current date unless requested."""
     if retry:
