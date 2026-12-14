@@ -134,10 +134,32 @@ class RecordingPickupTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(decision["ticket"])
                     self.assertIsNone(self.attention.tickets.pending)
 
+    async def test_short_decisions_include_room_context_and_keep_final_authority(self):
+        from nex.live.attention import addressed
+
+        self.dialogue.classify.side_effect = ["1", "0", ""]
+        self.mac.listener.feed.return_value = "Why does the"
+        self.mac.listener.finish.return_value = "Why does the door keep banging, Sam?"
+        await self.mac.input.receive(self.frame)
+        await self.mac.preview.task
+        await self.mac.input.flush()
+        cue, decision = self.events(self.mac)
+        self.assertFalse(cue["named"])
+        self.assertIsNone(decision["ticket"])
+        self.assertFalse(await addressed(self.dialogue, "Why?", ["Come over here."], ["An earlier question."]))
+        preview, final, followup = self.dialogue.classify.await_args_list
+        for call in (preview, final, followup):
+            self.assertEqual(call.kwargs, {"limit": 1})
+            self.assertEqual(call.args[0].response_format["json_schema"]["schema"]["enum"], [0, 1])
+        self.assertNotEqual(preview.args[0][0], final.args[0][0])
+        context = json.loads(followup.args[0][-1]["content"])
+        self.assertEqual(context["recent_ambient_speech"], ["Come over here."])
+        self.assertEqual(context["recent_nex_conversation"], ["An earlier question."])
+
     async def test_cancel_slow_preview_on_endpoint_without_delaying_or_losing_audio(self):
         entered = asyncio.Event()
 
-        async def slow(_messages):
+        async def slow(_messages, *, limit):
             entered.set()
             await asyncio.Event().wait()
 

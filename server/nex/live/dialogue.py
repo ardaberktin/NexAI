@@ -223,13 +223,13 @@ class Dialogue:
                 return fitted
         return budget.remaining()
 
-    async def classify(self, messages):
+    async def classify(self, messages, *, limit=4):
         # A standby decision has a short deadline even while a Daybook job is generating.
         self.classifiers += 1
         self.update_priority()
         try:
             async with asyncio.timeout(3.5):
-                return await self.complete(self.local, messages, 4, temperature=0, thinking=False, immediate=True)
+                return await self.complete(self.local, messages, limit, temperature=0, thinking=False, immediate=True)
         except (TimeoutError, httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
             return ""
         finally:

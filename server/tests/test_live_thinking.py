@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from conversation_fixtures import model
-from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC
+from nex.conversation.public_dialogue import FOLLOW_UP, PUBLIC, SPOKEN
 from nex.conversation.routing_prompt import ROUTE_HEADER
 from nex.conversation.spoken_thinking import SPOKEN_REVIEW
 from nex.conversation.thinking import DECIDE
@@ -46,7 +46,7 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
         if prompt.endswith(SPOKEN_REVIEW):
             self.assertIn("response_format", wire)
             return json.dumps(self.review_response)
-        if prompt.startswith((PUBLIC, FOLLOW_UP)):
+        if prompt.startswith((PUBLIC, SPOKEN, FOLLOW_UP)):
             if on_delta:
                 await on_delta(self.answer)
             return self.answer

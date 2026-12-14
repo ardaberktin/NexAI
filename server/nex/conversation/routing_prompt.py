@@ -143,7 +143,8 @@ With a matching saved inbox watch, "Switch that to once an hour" -> {"capabiliti
 "Is it raining outside here?" -> {"capabilities":["weather"],"language":"en"}
 Use tr for a Turkish request or when requested explicitly. Use en for an English request."""
 ROUTE = ROUTE_HEADER + ROUTE_CAPABILITIES + ROUTE_EXAMPLES
-VOICE_ROUTE = ROUTE + """
+# The voice model already receives the complete menu and a constrained output schema.
+VOICE_ROUTE = ROUTE_HEADER + ROUTE_CAPABILITIES + """
 Use clarify for unfinished or garbled speech. Social speech addressed to Nex can use answer. Use web for
 a requested fresh public lookup. A particular event's current opening hours, venue or schedule needs
 current evidence. Answer from general knowledge when the person asks for an explanation instead."""
