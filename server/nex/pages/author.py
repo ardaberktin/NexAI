@@ -58,7 +58,7 @@ def _proposal(value, previous, menu, question, selected_day):
         raise ValueError("Provide an array of unique file names.")
     if not any(previous.get(key) for key in FILES) and set(files) != set(FILES):
         raise ValueError("Generate html, css and javascript for the new Page.")
-    if files and not text(value.get("brief"), "brief", 2600).strip():
+    if files and "brief" in value and not text(value["brief"], "brief", 2600).strip():
         raise ValueError("Give a compact brief so each file uses the same design and state keys.")
     changes = {key: value[key] for key in ("title", "icon", "frequency_minutes") if key in value}
     changes.update({key + "_json": encode(value[key]) for key in ("bindings", "actions") if key in value})
@@ -105,15 +105,19 @@ async def propose_draft(store, document, question, history, generate, *, diagnos
     if mode != "draft":
         return result
     config = configuration(candidate)
+    # Some local decoders omit the optional brief. Keep the model's design message
+    # alongside the original request and the other files when that happens.
+    brief = plan.get("brief", message)
     for file in FILES:
         if file not in plan.get("files", []):
             continue
-        data = {"question": question, "brief": plan["brief"], "file": file,
+        data = {"question": question, "brief": brief, "file": file,
                 "diagnostic": inputs["diagnostic"], "configuration": config,
                 "related_files": {key: _preview(candidate[key], 3000 if key == "html" else 1200)
                                   for key in FILES if key != file}}
         if file == "javascript":
             data["contracts"] = _selected(menu, config)
+
         def check_source(value, key=file):
             return _source(key, value)
 

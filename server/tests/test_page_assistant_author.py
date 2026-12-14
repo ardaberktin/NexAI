@@ -39,6 +39,21 @@ class PageAuthorTests(unittest.TestCase):
         self.assertLessEqual(tokens, 2400)
         return messages[0]["content"], json.loads(messages[1]["content"])
 
+    def test_local_manifest_without_optional_brief_keeps_model_design_and_request(self):
+        question = "Create a personal reading list with a title field and an Add button."
+        plan = {"mode": "draft", "message": "Store book titles in Page state.", "files": list(FILES),
+                "title": "Reading List", "icon": "book", "bindings": [], "actions": [], "frequency_minutes": 0}
+        markup = '<input id="book"><button id="add">Add</button>'
+        doc, reply = self.draft(question, [plan, {"source": markup}, {"source": "button {padding: 8px}"},
+                                           {"source": "add.onclick = () => nex.saveState([book.value])"}])
+        self.assertEqual(reply, plan["message"])
+        self.assertEqual(doc["html"], markup)
+        self.assertEqual(self.generate.await_count, 4)
+        for step in range(1, 4):
+            self.assertEqual(self.step(step)[1]["brief"], plan["message"])
+            self.assertEqual(self.step(step)[1]["question"], question)
+        self.assertEqual(self.step(3)[1]["related_files"]["html"], markup)
+
     def test_generated_daybook_repair_stays_in_one_file_then_css_only_edit(self):
         bindings = [{"id": "journal", "source": "daybook", "date": "today"},
                     {"id": "periods", "source": "activities", "date": "today", "limit": 200}]
