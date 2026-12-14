@@ -5,14 +5,6 @@ struct NexServerSignInView: View {
 
     var body: some View {
         Form {
-            Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Connect to Nex", systemImage: "server.rack")
-                        .font(.title2.bold())
-                    Text("Connect to Tailscale and use the server link and account from your administrator.")
-                        .foregroundStyle(.secondary)
-                }
-            }
             NexServerSignInFields(model: model)
         }
         .formStyle(.grouped)
@@ -24,74 +16,160 @@ struct NexServerSignInView: View {
 struct NexServerSignInFields: View {
     @ObservedObject var model: Controller
     @State private var link = ""
+    @State private var setup: NexServerSetup?
     @State private var username = ""
     @State private var password = ""
-    @State private var confirmation = ""
     @State private var submitting = false
     @State private var error: String?
 
     var body: some View {
-        Section("Nex account") {
-            TextField("Server link", text: $link, prompt: Text("nex://…"))
+        Group {
+            if let setup {
+                Section {
+                    HStack {
+                        Label(setup.displayName, systemImage: "server.rack")
+                        Spacer()
+                        Button("Change Server") { reset() }
+                    }
+                }
+                accountFields(setup)
+            } else {
+                serverFields
+            }
+        }
+        .disabled(submitting || model.signingOut)
+        .onAppear {
+            if link.isEmpty, let resetLink = model.resetSignInLink {
+                link = resetLink
+                connect()
+            }
+        }
+    }
+
+    private var serverFields: some View {
+        Section {
+            Label("Connect to Nex", systemImage: "server.rack")
+                .font(.title2.bold())
+            Text("Connect to Tailscale and paste your Nex server link. Server owners with HTTPS set up can also enter their full .ts.net name.")
+                .foregroundStyle(.secondary)
+            TextField("Server link or address", text: $link, prompt: Text("nex://… or server.tailnet.ts.net"))
                 .autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 .keyboardType(.URL)
                 #endif
-            TextField("Username", text: $username)
-                .textContentType(.username)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
-            if creatingOwner {
-                HostedPasswordFields(password: $password, confirmation: $confirmation)
-                Text("This setup link creates the owner of the server.")
-                    .foregroundStyle(.secondary)
-                Button("Sign In Instead") {
-                    if let setup = try? NexServerLink(link),
-                       let regular = NexServerLink.serverLink(address: setup.address, pin: setup.pin) {
-                        link = regular
-                        confirmation = ""
-                        error = nil
-                    }
-                }
+                .onSubmit(connect)
+            issue
+            Button(submitting ? "Checking Server…" : "Continue", action: connect)
+                .buttonStyle(.borderedProminent)
+                .disabled(link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+    }
+
+    private func accountFields(_ setup: NexServerSetup) -> some View {
+        let creating = setup.server.createsOwner
+        return Section {
+            Text(creating ? "Create your owner account" : "Sign in to Nex").font(.title2.bold())
+            if creating { protection(setup.storage) }
+            HostedUsernameField(username: $username)
+            if creating {
+                SecureField("New password", text: $password)
+                    .textContentType(.newPassword)
+                    .onSubmit(signIn)
+                Text("Use at least 12 characters. Save this password to sign in on your other devices.")
+                    .font(.footnote).foregroundStyle(.secondary)
             } else {
                 SecureField("Password", text: $password)
                     .textContentType(.password)
                     .onSubmit(signIn)
             }
-            if let message = error ?? model.message {
-                Text(message).foregroundStyle(.secondary)
-            }
-            Button(submitting ? "Connecting…" : creatingOwner ? "Create Owner Account" : "Sign In", action: signIn)
+            issue
+            Button(submitting ? "Connecting…" : creating ? "Create Owner Account" : "Sign In", action: signIn)
                 .buttonStyle(.borderedProminent)
                 .disabled(!available)
-        }
-        .disabled(submitting || model.signingOut)
-        .onAppear {
-            if link.isEmpty, let resetLink = model.resetSignInLink { link = resetLink }
+            if creating {
+                Button("Sign In Instead") { useExistingAccount(setup) }
+            }
         }
     }
 
-    private var creatingOwner: Bool { (try? NexServerLink(link))?.setup != nil }
+    @ViewBuilder private func protection(_ storage: String?) -> some View {
+        switch storage {
+        case "managed":
+            Label("Your server encrypts the archive and unlocks it automatically after a restart. You only need your Nex account password.",
+                  systemImage: "lock.shield")
+        case "luks2":
+            Label("Your server uses encrypted storage managed by its administrator.", systemImage: "lock.shield")
+        case "unmanaged":
+            Label("Nex couldn’t verify encrypted storage. Camera and activity features may be unavailable.",
+                  systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+        default:
+            Text("The owner can manage accounts on this server.").foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var issue: some View {
+        if let message = error ?? model.message {
+            Text(message).foregroundStyle(.secondary)
+        }
+    }
+
+    private func reset() {
+        link = ""
+        setup = nil
+        username = ""
+        password = ""
+        error = nil
+    }
+
+    private func connect() {
+        guard !submitting, !model.signingOut, !link.isEmpty else { return }
+        submitting = true
+        error = nil
+        Task {
+            defer { submitting = false }
+            do {
+                setup = try await NexServerSetup.resolve(link)
+                link = ""
+            } catch is CancellationError {
+                return
+            } catch is DecodingError {
+                self.error = "Check your server address. Nex couldn’t read the setup response."
+            } catch let error as URLError where [.serverCertificateUntrusted, .secureConnectionFailed,
+                                                 .serverCertificateHasBadDate, .serverCertificateNotYetValid,
+                                                 .serverCertificateHasUnknownRoot].contains(error.code) {
+                self.error = "Nex couldn’t verify the server certificate. Check your server address or use the Nex link from your administrator."
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    private func useExistingAccount(_ setup: NexServerSetup) {
+        do {
+            self.setup = NexServerSetup(server: try setup.server.forSignIn(), displayName: setup.displayName, storage: nil)
+            password = ""
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
 
     private var available: Bool {
-        !submitting && !model.signingOut && !link.isEmpty && !username.isEmpty &&
-            (creatingOwner ? HostedPasswordFields.isValid(password, confirmation) : !password.isEmpty)
+        guard let setup, !submitting, !model.signingOut, !username.isEmpty else { return false }
+        return setup.server.createsOwner ? HostedPasswordFields.meetsRequirements(password) : !password.isEmpty
     }
 
     private func signIn() {
-        guard available else { return }
+        guard available, let setup else { return }
         submitting = true
         error = nil
         let enteredPassword = password
         password = ""
-        confirmation = ""
         Task {
             defer { submitting = false }
             do {
-                try await model.signIn(link: link, username: username, password: enteredPassword)
+                try await model.signIn(server: setup.server, username: username, password: enteredPassword)
             } catch is CancellationError {
                 return
             } catch {

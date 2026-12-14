@@ -44,10 +44,24 @@ dialog { width: min(42rem, calc(100% - 2rem)); color: inherit; background: #111a
 dialog::backdrop { background: rgb(5 12 13 / .76); }
 #transcript-draft { flex-basis: 100%; }
 #transcript-history p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.setup-page { max-width: 36rem; }
-.setup-page form { display: grid; gap: .6rem; }
-.setup-page form input { width: 100%; }
-.setup-page form small { margin-bottom: .35rem; }
-.setup-page form button { justify-self: start; margin-top: .5rem; }
-.setup-link { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .45rem; }
+.setup-page { max-width: 38rem; line-height: 1.45; padding: clamp(1.2rem, 5vw, 3rem); }
+.setup-page header { display: flex; align-items: center; justify-content: space-between; }
+.setup-page header strong { font-size: 1.8rem; letter-spacing: -.045em; }
+.setup-page header span { font-size: .9rem; color: var(--muted); }
+.setup-page h1 { font-size: clamp(1.8rem, 5.75vw, 2.35rem); line-height: 1.15; }
+.setup-page aside {
+  border-left: 3px solid var(--mint); padding: .85rem 1rem; background: #172c2c;
+  margin-block: 1.4rem; font-size: .9rem; color: var(--mint);
+}
+.setup-page aside p { margin: .25rem 0 0; color: #d6e8e4; }
+.setup-page form { display: grid; gap: .45rem; grid-template-columns: minmax(0, 1fr); }
+.setup-page input { width: 100%; }
+.setup-page button { min-height: 44px; }
+.setup-page label { font-weight: 600; }
+.setup-page small { display: block; margin-bottom: .7rem; }
+.setup-page :focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
+.setup-page button:hover { filter: brightness(1.08); }
+.setup-password { display: flex; gap: .5rem; }
+.setup-password button { border-color: var(--line); color: var(--mint); background: transparent; min-width: 5rem; }
+.setup-link { display: flex; flex-wrap: wrap; gap: .6rem; margin-block: .45rem; }
 .setup-link input { flex: 1 1 15rem; }

@@ -46,6 +46,7 @@ struct NexServerLink {
     let address: URL
     let pin: String
     let setup: String?
+    private(set) var createsOwner: Bool
 
     init(_ link: String) throws {
         let value = link.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -73,6 +74,20 @@ struct NexServerLink {
         }
         self.address = address
         pin = standard
+        createsOwner = setup != nil
+    }
+
+    func forOwnerCreation() -> NexServerLink {
+        var owner = self
+        owner.createsOwner = true
+        return owner
+    }
+
+    func forSignIn() throws -> NexServerLink {
+        guard let link = Self.serverLink(address: address, pin: pin) else {
+            throw NexError.connection("Enter a valid Nex server link.")
+        }
+        return try NexServerLink(link)
     }
 
     static func serverLink(address: URL, pin: String) -> String? {
@@ -86,16 +101,21 @@ struct NexServerLink {
         (48...57).contains(value) || (65...90).contains(value) || (97...122).contains(value) || value == 45 || value == 95
     }
 
-    func signIn(username: String, password: String, publicKey: Data) async throws -> ServerProfile {
-        let session = try NexAPI.pinnedSession(base: address, pin: pin)
-        defer { session.invalidateAndCancel() }
-        let path = setup == nil ? "v2/auth/login" : "v2/auth/setup"
+    func enrollmentRequest(username: String, password: String, publicKey: Data) throws -> URLRequest {
+        let path = createsOwner ? "v2/auth/setup" : "v2/auth/login"
         var request = URLRequest(url: address.appending(path: path), timeoutInterval: 12)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(
             HostedEnrollment(username: username, password: password, publicKey: publicKey, setup: setup)
         )
+        return request
+    }
+
+    func signIn(username: String, password: String, publicKey: Data) async throws -> ServerProfile {
+        let session = try NexAPI.pinnedSession(base: address, pin: pin)
+        defer { session.invalidateAndCancel() }
+        let request = try enrollmentRequest(username: username, password: password, publicKey: publicKey)
         let (data, response) = try await session.data(for: request)
         try NexAPI.validate(response, data: data)
         let decoder = JSONDecoder()

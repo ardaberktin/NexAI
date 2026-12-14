@@ -65,15 +65,21 @@ def check_setup(db, secret):
         raise AccessDenied("The setup link is invalid or expired. Export a new link on the server.")
 
 
-def claim_owner(accounts, body, peer):
+def claim_owner(accounts, body, peer, *, tailnet_owner=False):
     role, public = device_public(body)
-    secret = body.get("setup")
+
+    def authorize(db):
+        if tailnet_owner and "setup" not in body:
+            ensure_unclaimed(db)
+        else:
+            check_setup(db, body.get("setup"))
+
     name = username(body.get("username"))
     with accounts.password_work(peer):
         with accounts.connect() as db:
-            check_setup(db, secret)
+            authorize(db)
         record = password_record(body.get("password"))
         with accounts.connect(write=True) as db:
-            check_setup(db, secret)
+            authorize(db)
             identifier = insert_owner(db, name, record)
             return issue_device(db, identifier, name, True, role, public)

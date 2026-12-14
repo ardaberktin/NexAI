@@ -17,8 +17,12 @@ struct HostedPasswordFields: View {
     @Binding var password: String
     @Binding var confirmation: String
 
+    static func meetsRequirements(_ password: String) -> Bool {
+        password.unicodeScalars.count >= 12 && password.utf8.count <= 512
+    }
+
     static func isValid(_ password: String, _ confirmation: String) -> Bool {
-        password.unicodeScalars.count >= 12 && password.utf8.count <= 512 && password.utf8.elementsEqual(confirmation.utf8)
+        meetsRequirements(password) && password.utf8.elementsEqual(confirmation.utf8)
     }
 
     var body: some View {

@@ -1,6 +1,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+const localConsole = location.origin === 'http://127.0.0.1:8768';
 
 function notice(message = '') {
   $('notice').textContent = message;
@@ -8,7 +9,6 @@ function notice(message = '') {
 }
 
 function showLink(link, created = false) {
-  $('welcome').hidden = true;
   $('create').hidden = true;
   $('owner').reset();
   $('link').value = link;
@@ -18,19 +18,31 @@ function showLink(link, created = false) {
 }
 
 async function requestSetup(options) {
-  const response = await fetch('/setup', { credentials: 'omit', ...options });
-  const result = await response.json();
-  return { response, result };
+  const response = await fetch(localConsole ? '/setup' : '/setup/status', {
+    credentials: 'omit', redirect: 'error', ...options,
+  });
+  return { response, result: await response.json() };
 }
 
 async function loadSetup() {
   $('retry').hidden = true;
-  notice('Checking the server…');
+  notice('Checking your server…');
   try {
     const { response, result } = await requestSetup();
     if (!response.ok) throw new Error(result.error);
-    if (result.owner_exists) showLink(result.server_link);
-    else $('welcome').hidden = false;
+    if (result.owner_exists) {
+      showLink(result.server_link);
+    } else {
+      if (result.storage === 'managed') {
+        $('protection').textContent = 'Nex unlocks your archive automatically on this server, including after a restart. Protect the server and its local key.';
+      } else if (result.storage === 'luks2') {
+        $('protection').textContent = 'This server uses an encrypted volume. The host controls how it unlocks after a restart.';
+      } else if (!localConsole) {
+        throw new Error('Enable managed storage or mount the encrypted archive and audio volumes before setting up Nex.');
+      }
+      $('storage').hidden = !result.storage;
+      $('create').hidden = false;
+    }
     notice();
   } catch (error) {
     notice(error.message);
@@ -39,28 +51,23 @@ async function loadSetup() {
 }
 
 $('retry').addEventListener('click', loadSetup);
-$('start').addEventListener('click', () => {
-  $('welcome').hidden = true;
-  $('create').hidden = false;
-  $('username').focus();
+$('show').addEventListener('click', () => {
+  const show = $('password').type === 'password';
+  $('password').type = show ? 'text' : 'password';
+  $('show').textContent = show ? 'Hide' : 'Show';
+  $('show').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 });
 
 $('owner').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const password = $('password').value;
-  if (password !== $('confirmation').value) {
-    notice('Passwords do not match.');
-    $('confirmation').focus();
-    return;
-  }
-  const button = $('owner').querySelector('button');
-  button.disabled = true;
+  if ($('submit').disabled) return;
+  $('submit').disabled = true;
   notice('Creating your account…');
   try {
     const { response, result } = await requestSetup({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: $('username').value, password }),
+      body: JSON.stringify({ username: $('username').value, password: $('password').value }),
     });
     if (response.status === 409) return await loadSetup();
     if (!response.ok) throw new Error(result.error);
@@ -69,7 +76,7 @@ $('owner').addEventListener('submit', async (event) => {
   } catch (error) {
     notice(error.message);
   } finally {
-    button.disabled = false;
+    $('submit').disabled = false;
   }
 });
 

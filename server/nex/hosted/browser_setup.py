@@ -7,9 +7,11 @@ from socketserver import TCPServer
 from ..http_api import API, WEB_DIR, Problem, Server
 from ..privacy.state import AccessDenied
 from .auth import LoginBusy
+from .onboarding import WEB as SETUP_WEB
 from .setup import create_browser_owner, owner_exists
 
 WEB = {
+    **SETUP_WEB,
     "/": ("setup.html", "text/html; charset=utf-8"),
     "/setup.js": ("setup.js", "text/javascript; charset=utf-8"),
     "/nex.css": ("nex.css", "text/css; charset=utf-8"),

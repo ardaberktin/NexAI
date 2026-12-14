@@ -2,7 +2,7 @@
 
 ## Start with the Mac
 
-With the encrypted archive unlocked, open **Voice & Recording → Choose cameras**.
+With the encrypted archive online, open **Voice & Recording → Choose cameras**.
 Choose a connected device and allow camera access on the first use. **Observe** uses
 temporary frames and saves activity estimates. **Record video** additionally keeps
 short silent movies. A camera is off until started. Select only the cameras needed
@@ -57,9 +57,9 @@ and automatic learning. Proactive engagement is a separate opt-in decision.
 
 ## Operator setup
 
-1. Migrate and verify **both** the archive and any additional audio storage before
-   rollout. See `server/deploy/encrypted-storage.md` in the server package. Keep
-   the LUKS2 startup guard in both services, including after software rollbacks.
+1. Fresh installations use the server’s managed encrypted storage. Existing
+   operators can migrate a stopped archive or use their own LUKS2 mounts.
+   Follow `server/deploy/managed-storage.md` in the server package.
 2. Use the existing archive and live Python environments. Fresh installations should
    include `requirements-camera.txt` for JPEG processing and authenticated video
    encryption. For presence, include the memory requirements, then install the
@@ -115,7 +115,7 @@ No image, caption or biometric is sent to a cloud vision provider.
 The v2 camera routes bind sessions to the authenticated device. Starting a session,
 listing media, playback, deletion and retention require the unlocked workspace.
 Recording leases allow continuation and delayed retry of closed video segments.
-Replay uses account-local AES-GCM encryption in addition to LUKS2. The initial server
+Replay uses account-local AES-GCM encryption in addition to the encrypted filesystem. The initial server
 limit is 2 GiB and 24 hours, whichever comes first. Lowering a limit immediately
 expires older media. Deleting a movie removes playback and preserves a content-free
 retry marker. Activity evidence has separate deletion and retention controls. Inferred

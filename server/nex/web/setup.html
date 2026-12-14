@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Set up Nex</title>
-  <link href="/nex.css" rel="stylesheet">
-  <script src="/setup.js" defer></script>
+  <link href="/setup/nex.css" rel="stylesheet">
+  <script src="/setup/setup.js" defer></script>
 </head>
 <body class="setup-page">
-  <header><h1>Nex</h1></header>
+  <header><strong>Nex</strong><span>Getting Started</span></header>
   <main>
-    <section id="welcome" hidden>
-      <h2>Set up your Nex server</h2>
-      <button type="button" id="start">Getting Started</button>
-    </section>
     <section id="create" hidden>
-      <h2 id="owner-heading" tabindex="-1">Create your owner account</h2>
+      <h1>Create your owner account</h1>
+      <p>Use this account on your Mac and iPhone. You can invite others from Nex settings.</p>
+      <aside id="storage" hidden>
+        <strong>Encrypted storage is ready</strong>
+        <p id="protection"></p>
+      </aside>
       <form id="owner">
         <label for="username">Username</label>
         <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false"
@@ -23,25 +24,28 @@
                aria-describedby="username-help">
         <small id="username-help">3–64 letters, numbers, periods, underscores or hyphens. Start with a letter or number.</small>
         <label for="password">Password</label>
-        <input id="password" type="password" autocomplete="new-password" minlength="12" maxlength="512" required>
-        <small>Use at least 12 characters.</small>
-        <label for="confirmation">Confirm password</label>
-        <input id="confirmation" type="password" autocomplete="new-password" required>
-        <button>Create Owner Account</button>
+        <div class="setup-password">
+          <input id="password" type="password" autocomplete="new-password" minlength="12" maxlength="512"
+                 aria-describedby="password-help" required>
+          <button type="button" aria-controls="password" aria-label="Show password" id="show">Show</button>
+        </div>
+        <small id="password-help">Use at least 12 characters. Save your password for signing in on other devices.</small>
+        <button type="submit" id="submit">Create owner account</button>
       </form>
     </section>
     <section id="connect" hidden>
-      <h2 id="connect-heading" tabindex="-1">Sign in to Nex</h2>
-      <p id="created" role="status" hidden>Owner account created.</p>
-      <p>Connect your Mac or iPhone to the server’s Tailscale network. Paste this link into Nex and sign in with your account.</p>
+      <h1 id="connect-heading" tabindex="-1">Sign in to Nex</h1>
+      <p id="created" role="status" hidden>Your owner account is ready.</p>
+      <p>Open Nex on a Mac or iPhone connected to this Tailscale network. Paste the server link and sign in.</p>
       <label for="link">Server link</label>
       <div class="setup-link">
         <input id="link" type="text" readonly>
-        <button type="button" id="copy">Copy Server Link</button>
+        <button type="button" id="copy">Copy server link</button>
       </div>
+      <small>This link identifies the server. Each person signs in with their own account.</small>
     </section>
-    <p id="notice" role="status">Checking the server…</p>
-    <button type="button" id="retry" hidden>Try Again</button>
+    <p id="notice" role="status">Checking your server…</p>
+    <button type="button" id="retry" hidden>Try again</button>
     <noscript>Enable JavaScript to set up Nex.</noscript>
   </main>
 </body>

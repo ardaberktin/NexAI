@@ -26,7 +26,7 @@ from .coding.sandbox import MAX_SOURCE
 from .daybook import Daybook, DayContext
 from .hosted import routes as account_routes
 from .hosted.auth import BadLogin, LoginBusy, ResetInProgress, bearer
-from .hosted.setup import claim_owner
+from .hosted.onboarding import Onboarding
 from .model_context import validated_thinking_mode
 from .models import ModelError
 from .personal_files import PersonalConflict, safe_line
@@ -140,6 +140,7 @@ class Server(ThreadingHTTPServer):
             raise ValueError("Hosted account sign-in requires TLS.")
         self.app, self.tls, self.admin = app, tls, admin
         self.hosted = hosted
+        self.onboarding = None if admin else Onboarding(address, hosted, tls, interface)
         self.allow_peer, self.interface = allow_peer, interface
         self.slots = threading.BoundedSemaphore(22)
         super().__init__(address, self.handler or API)
@@ -285,8 +286,14 @@ class API(BaseHTTPRequestHandler):
         if (method, path) == ("POST", "/v2/auth/login"):
             self.send(accounts.sign_in(self.object(8_000), peer))
             return None
+        if (method, path) == ("GET", "/v2/auth/setup-status"):
+            self.send(self.server.onboarding.status(self))
+            return None
         if (method, path) == ("POST", "/v2/auth/setup"):
-            self.send(claim_owner(accounts, self.object(8_000), peer))
+            self.send(self.server.onboarding.claim(self, self.object(8_000)))
+            return None
+        if self.server.onboarding.enabled and (path in {"/", "/setup"} or path.startswith("/setup/")):
+            self.server.onboarding.browser_request(self, method, path)
             return None
         client = accounts.authenticate(token)
         if client is None:

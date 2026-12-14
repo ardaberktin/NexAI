@@ -1,0 +1,22 @@
+[Unit]
+Description=Nex encrypted storage
+After=network-online.target
+Wants=nex.service
+Before=nex.service
+
+[Service]
+Type=notify
+WorkingDirectory=%h/.local/share/nex-server/server
+ExecStart=%h/.local/share/nex-server/venv/bin/python -B -m nex.storage --data %h/.local/share/nex-data
+Environment=NEX_MANAGED_STORAGE=1
+UMask=0077
+LimitCORE=0
+MemorySwapMax=0
+TimeoutStartSec=120
+TimeoutStopSec=60
+KillMode=mixed
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

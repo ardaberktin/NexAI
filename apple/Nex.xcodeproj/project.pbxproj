@@ -73,6 +73,7 @@
 		7EFA00000000000000000FBD /* HostedCredentialEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FBC /* HostedCredentialEditor.swift */; };
 		7EFA00000000000000000FC0 /* HostedUserEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FBF /* HostedUserEditor.swift */; };
 		7EFA00000000000000000FA5 /* NexServerSignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FA4 /* NexServerSignInView.swift */; };
+		A4D0C0DE00CD980000000002 /* NexServerSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4D0C0DE00CD980000000001 /* NexServerSetup.swift */; };
 		CADE00000000000000000002 /* CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000001 /* CameraCapture.swift */; };
 		CADE00000000000000000102 /* CameraControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000101 /* CameraControls.swift */; };
 		CADE00000000000000000202 /* CameraCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000201 /* CameraCoordinator.swift */; };
@@ -116,6 +117,7 @@
 		7EFA00000000000000000FBE /* HostedCredentialEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FBC /* HostedCredentialEditor.swift */; };
 		7EFA00000000000000000FC1 /* HostedUserEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FBF /* HostedUserEditor.swift */; };
 		7EFA00000000000000000FA6 /* NexServerSignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FA4 /* NexServerSignInView.swift */; };
+		A4D0C0DE00CD980000000003 /* NexServerSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4D0C0DE00CD980000000001 /* NexServerSetup.swift */; };
 		CADE00000000000000000003 /* CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000001 /* CameraCapture.swift */; };
 		CADE00000000000000000103 /* CameraControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000101 /* CameraControls.swift */; };
 		CADE00000000000000000203 /* CameraCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000201 /* CameraCoordinator.swift */; };
@@ -551,6 +553,7 @@
 		7EFA00000000000000000FBC /* HostedCredentialEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostedCredentialEditor.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000FBF /* HostedUserEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostedUserEditor.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000FA4 /* NexServerSignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexServerSignInView.swift; sourceTree = "<group>"; };
+		A4D0C0DE00CD980000000001 /* NexServerSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexServerSetup.swift; sourceTree = "<group>"; };
 		CADE00000000000000000001 /* CameraCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCapture.swift; sourceTree = "<group>"; };
 		CADE00000000000000000101 /* CameraControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraControls.swift; sourceTree = "<group>"; };
 		CADE00000000000000000201 /* CameraCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCoordinator.swift; sourceTree = "<group>"; };
@@ -848,6 +851,7 @@
 				7EFA00000000000000000FBC /* HostedCredentialEditor.swift */,
 				7EFA00000000000000000FBF /* HostedUserEditor.swift */,
 				7EFA00000000000000000FA4 /* NexServerSignInView.swift */,
+				A4D0C0DE00CD980000000001 /* NexServerSetup.swift */,
 				CADE00000000000000000001 /* CameraCapture.swift */,
 				CADE00000000000000000101 /* CameraControls.swift */,
 				CADE00000000000000000201 /* CameraCoordinator.swift */,
@@ -1270,6 +1274,7 @@
 				7EFA00000000000000000FBD /* HostedCredentialEditor.swift in Sources */,
 				7EFA00000000000000000FC0 /* HostedUserEditor.swift in Sources */,
 				7EFA00000000000000000FA5 /* NexServerSignInView.swift in Sources */,
+				A4D0C0DE00CD980000000002 /* NexServerSetup.swift in Sources */,
 				CADE00000000000000000002 /* CameraCapture.swift in Sources */,
 				CADE00000000000000000102 /* CameraControls.swift in Sources */,
 				CADE00000000000000000202 /* CameraCoordinator.swift in Sources */,
@@ -1464,6 +1469,7 @@
 				7EFA00000000000000000FBE /* HostedCredentialEditor.swift in Sources */,
 				7EFA00000000000000000FC1 /* HostedUserEditor.swift in Sources */,
 				7EFA00000000000000000FA6 /* NexServerSignInView.swift in Sources */,
+				A4D0C0DE00CD980000000003 /* NexServerSetup.swift in Sources */,
 				CADE00000000000000000003 /* CameraCapture.swift in Sources */,
 				CADE00000000000000000103 /* CameraControls.swift in Sources */,
 				CADE00000000000000000203 /* CameraCoordinator.swift in Sources */,
