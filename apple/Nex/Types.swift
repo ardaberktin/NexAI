@@ -54,6 +54,24 @@ enum ThinkingMode: String, Codable, Sendable {
     static let livePreferenceKey = "nex.live.thinkingMode"
 }
 
+enum ChatToolMode: String, Codable, Sendable {
+    case auto, on, off
+}
+
+struct ChatToolModes: Codable, Equatable, Sendable {
+    var web: ChatToolMode = .auto
+    var image: ChatToolMode = .auto
+
+    enum CodingKeys: String, CodingKey {
+        case web
+        case image = "create_image"
+    }
+
+    var afterSending: Self {
+        Self(web: web == .on ? .auto : web, image: image == .on ? .auto : image)
+    }
+}
+
 struct Clip: Codable, Identifiable, Sendable {
     let id: String
     let started: Date

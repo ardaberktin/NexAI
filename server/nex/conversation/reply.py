@@ -20,7 +20,7 @@ from ..sentinel import TurnTaint, may_egress_query
 from ..store import excerpt, normalized
 from ..web_evidence import READING_BUDGET
 from ..web_grounding import CITATION
-from ..web_intent import literal_web_topic, permitted_private_query
+from ..web_intent import PRIVATE, literal_web_topic, permitted_private_query
 from ..workspace_features import is_enabled, off_message
 from .access import needs_unlock
 from .agent import (
@@ -113,13 +113,20 @@ def spoken_text(answer):
 
 
 def may_search(turn, plan, tool):
+    query = tool.get("query", "").strip()
+    if turn.tool_modes.web == "on":
+        if PRIVATE.search(query):
+            return False
+        # The control authorizes a public topic in this message, never a quoted private answer.
+        if turn.private_reply:
+            return permitted_private_query(turn.text, query)
+        if literal_web_topic(turn.text, query) or (not query and "date" in tool):
+            return True
     if not needs_unlock(turn, plan) and not any(item.get("private") for item in turn.history):
         if not turn.private_chat and (not turn.recalled_chat or not turn.recalled_chat["exchanges"]):
             return True
-        query = tool.get("query", "").strip()
         return literal_web_topic(turn.text, query) if query else "date" in tool
     # Only user-supplied public terms can leave a turn with private context.
-    query = tool.get("query", "").strip()
     if permitted_private_query(turn.text, query):
         return True
     if all(item["name"] != "create_pdf" for item in plan.tools):
@@ -159,9 +166,13 @@ SINGLE_PASS_ONLY = frozenset({"create_image", "goal", "manage_goal", "clock", "c
 
 async def _run_tool(store, turn, plan, tool, generate, private, coordinates, writes, taint, evidence):
     name = tool["name"]
+    if name in turn.tool_modes.disabled:
+        return Evidence({"status": "disabled", "tool": name})
     if name == "web" and not may_search(turn, plan, tool):
         corrected = None
-        if turn.private_chat and not turn.history and not turn.recalled_chat and plan.tools == (tool,):
+        manual = turn.tool_modes.web == "on" and not turn.private_reply
+        if manual or (turn.private_chat and not turn.private_reply and not turn.history
+                      and not turn.recalled_chat and plan.tools == (tool,)):
             from .web_planning import public_topic
 
             subject = await public_topic(turn.text, generate)
@@ -558,6 +569,10 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         }, preferences)
     elif turn.goal_update is not None:
         instructions += "\n" + GOAL_FOLLOW_UP
+    if turn.tool_modes.overrides:
+        data = data | {"tool_modes": turn.tool_modes.overrides}
+        instructions += ("\nRespect the user's tool_modes for this message. Off disables that tool. On requests "
+                         "execution now. Describe actions only from this turn's tool receipts.")
     decision = evidence["web"].web_decision if web_only else None
     instructions, data = await considered_context(turn, generate, instructions, data, decision=decision)
     messages = _with_attachments(model_messages(instructions, data), turn.attachments)

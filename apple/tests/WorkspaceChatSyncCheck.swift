@@ -8,6 +8,7 @@ final class Controller {
     var answer: (String) async throws -> Reply = { _ in throw URLError(.notConnectedToInternet) }
     var requestedAccess = ChatAccess.automatic
     var requestedThinking: ThinkingMode?
+    var requestedTools = ChatToolModes()
     var requestedUpdate: String?
     var requestedText = ""
     var requestedAttachments: [String] = []
@@ -26,9 +27,11 @@ final class Controller {
     }
 
     func ask(_ question: String, id: String, publishReply: Bool, access: ChatAccess,
-             thinking: ThinkingMode, afterGoalUpdate: String?, attachments: [String] = [], chatID: String) async throws -> Reply {
+             thinking: ThinkingMode, tools: ChatToolModes, afterGoalUpdate: String?,
+             attachments: [String] = [], chatID: String) async throws -> Reply {
         requestedChatID = chatID
         requestedThinking = thinking
+        requestedTools = tools
         requestedUpdate = afterGoalUpdate
         requestedAccess = access
         requestedText = question
@@ -104,6 +107,7 @@ enum WorkspaceChatSyncCheck {
         precondition(chat.messages.count == 2 && chat.sendError == nil && chat.draft == "A new draft")
         await checkChatAccess()
         await checkThinkingRetry()
+        await checkToolChoices()
         await checkVoiceQuestionSync()
         let privateAnswer = checkPrivateTimeline()
         await checkHistoryPages()
@@ -156,8 +160,40 @@ enum WorkspaceChatSyncCheck {
         precondition(attempts.count == 2 && attempts[0] == attempts[1] && model.requestedThinking == .on)
         precondition(model.requestedUpdate == "first")
         chat.draft = "What's next?"
-        await chat.send(model, web: true, thinking: .off)
+        await chat.send(model, thinking: .off)
         precondition(attempts.last != attempts.first && model.requestedThinking == .off)
+        precondition(model.requestedTools == .init())
+    }
+
+    @MainActor
+    static func checkToolChoices() async {
+        let model = Controller()
+        let chat = WorkspaceChat(chatID: "side")
+        let choices = ChatToolModes(web: .on, image: .off)
+        let encoded = try! JSONEncoder().encode(choices)
+        let wire = try! JSONDecoder().decode([String: String].self, from: encoded)
+        precondition(wire == ["web": "on", "create_image": "off"])
+        chat.tools = choices
+        chat.draft = "Blue lighthouse"
+        var attempts: [String] = []
+        model.answer = { id in
+            attempts.append(id)
+            if attempts.count < 3 { throw URLError(.timedOut) }
+            return reply
+        }
+        await chat.send(model)
+        precondition(chat.tools == choices && chat.draft == "Blue lighthouse")
+        await chat.send(model)
+        precondition(attempts[0] == attempts[1] && model.requestedTools == choices)
+        precondition(model.requestedChatID == "side" && model.requestedText == "Blue lighthouse")
+        chat.tools = ChatToolModes(web: .off, image: .on)
+        await chat.send(model)
+        precondition(attempts[2] != attempts[1] && model.requestedTools.image == .on)
+        precondition(chat.tools == ChatToolModes(web: .off) && chat.hasLocalWork)
+        chat.draft = "Another"
+        chat.tools = ChatToolModes(web: .on, image: .on)
+        await chat.send(model)
+        precondition(chat.tools == .init() && model.requestedTools == ChatToolModes(web: .on, image: .on))
     }
 
     @MainActor
@@ -316,7 +352,7 @@ enum WorkspaceChatSyncCheck {
 
         chat.draft = ""
         chat.insertReply(to: privateAnswer)
-        await chat.send(model, web: true)
+        await chat.send(model)
         precondition(model.requestedAccess == .privateReply && model.requestedText == privateAnswer.text)
         precondition(chat.replyingPrivately && chat.draft == privateAnswer.text)
         precondition(chat.messages.isEmpty && chat.sendError != nil)

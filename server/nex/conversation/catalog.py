@@ -15,7 +15,7 @@ CATALOG = {
     "unavailable_account_action": "Report an explicitly requested account write that is unavailable. Use alone.",
     "clock": CLOCK_DESCRIPTION,
     "create_pdf": PDF_DESCRIPTION,
-    "create_image": "Generate one original picture locally. Use alone. query = a concise visual description in English "
+    "create_image": "Generate one original picture locally. query = a concise visual description in English "
                     "with the requested subject, composition, colors and style, using relevant conversation details.",
     "weather": "Current, earlier, or future outdoor conditions, temperatures and precipitation. "
                "query = named city or omit for local. period = current, past, or forecast. "
@@ -108,6 +108,8 @@ def planning_instructions(names, *, selected=False):
                 "Omit optional fields the user did not request. Never invent a place or use private search terms.\n")
     else:
         task = INSTRUCTIONS
+    if "create_image" in names:
+        task += "Use create_image alone.\n"
     return task + "\n".join(f"{name}: {desc}" for name, desc in CATALOG.items() if name in names)
 
 

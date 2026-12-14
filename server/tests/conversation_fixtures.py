@@ -195,7 +195,7 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             calls = plan(payload) if callable(plan) else plan
             remember_clock_timing(calls, payload)
             return tools(*calls)
-        if prompt in {PUBLIC, SPOKEN, FOLLOW_UP, SPOKEN_CLARIFY} or prompt.startswith((SPOKEN_WEATHER,
+        if prompt in {SPOKEN, SPOKEN_CLARIFY} or prompt.startswith((PUBLIC, FOLLOW_UP, SPOKEN_WEATHER,
                 WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WEB_ONLY, WRITE)):
             payload = json.loads(messages[1]["content"])
             current_tools = payload.get("tools", {})

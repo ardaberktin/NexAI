@@ -41,6 +41,7 @@ from .catalog import (
     planning_instructions,
     schedule_instructions,
 )
+from .chat_tools import ChatTools
 from .clock import DeviceClock
 from .connected_plan import (
     IncompleteConnectedPlan,
@@ -123,6 +124,8 @@ class Turn:
     thinking_mode: str | None = None
     goal_update: dict | None = None
     chat_id: str = "main"
+    tool_modes: ChatTools = field(default_factory=ChatTools)
+    private_reply: bool = False
 
     @property
     def language(self):
@@ -159,6 +162,8 @@ class Turn:
             data["recalled_chat"] = self.recalled_chat
         if self.goal_update is not None:
             data["goal_update"] = self.goal_update
+        if self.tool_modes.overrides:
+            data["tool_modes"] = self.tool_modes.overrides
         return data
 
 
@@ -193,7 +198,10 @@ def validate_context(turn, plan):
 
 async def choose(turn, generate, *, recall=None):
     data = turn.prompt(planning=True) | {"language": turn.preference}
-    if turn.goal_update and turn.goal_update.get("response_scope") == "answer_in_chat":
+    if turn.tool_modes.required:
+        names, messages = turn.tool_modes.selected_plan(data)
+        plan = await generate_plan(turn, generate, messages, available=names)
+    elif turn.goal_update and turn.goal_update.get("response_scope") == "answer_in_chat":
         # The model already chose to fulfil the offer in Chat with the supplied evidence.
         plan = Plan(())
     else:
@@ -316,6 +324,7 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
         names = names | (PLANNING_TOOLS - PREFERENCE_TOOLS - {"screen"})
     elif source_for_write:
         names = names | {"gmail", "ticktick", "calendar", "archive", "web"}
+    names = names - turn.tool_modes.disabled
     instructions = planning_instructions(names, selected=bool(route.tools) and not source_for_write and label != "mixed")
     if label == "general" and route.tools and route.tools <= {"calendar", "ticktick"}:
         unavailable = [entry.tool.name for alias, entry in ACTIONS.items()
@@ -368,7 +377,7 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
             return Plan(())
         if verdict == "REPLAN":
             data = data | {"history": []}
-            fallback = PLANNING_TOOLS | turn.mcp_tools.keys()
+            fallback = (PLANNING_TOOLS | turn.mcp_tools.keys()) - turn.tool_modes.disabled
             messages = plan_messages(turn, planning_instructions(fallback), data, fallback, plan_schema(fallback))
             plan = await generate_plan(turn, generate, messages)
             names = {tool["name"] for tool in plan.tools}
@@ -400,13 +409,16 @@ async def select_document(turn, generate, data):
     context = schedule_context(turn, data)
     if pending := pending_pdf_action(turn.history):
         context["pending_pdf_action"] = pending
-    read_tools = PDF_READ_TOOLS | {alias for alias, (_, tool) in turn.mcp_tools.items() if tool.read_only}
+    read_tools = (PDF_READ_TOOLS - turn.tool_modes.disabled) | {
+        alias for alias, (_, tool) in turn.mcp_tools.items() if tool.read_only
+    }
     schema = DOCUMENT_ACTION_SCHEMA
     if read_tools != PDF_READ_TOOLS:
         schema = schema | {"properties": schema["properties"] | {"sources": {
             "type": "array", "maxItems": 3, "items": {"enum": sorted(read_tools - {"create_pdf"})},
         }}}
-        context["mcp_tools"] = catalog_menu({alias: turn.mcp_tools[alias] for alias in read_tools if is_alias(alias)})
+        if turn.mcp_tools:
+            context["mcp_tools"] = catalog_menu({alias: turn.mcp_tools[alias] for alias in read_tools if is_alias(alias)})
     instructions = CHOOSE_DOCUMENT_ACTION
     if "mcp_tools" in context:
         instructions += MCP_PROMPT + "Also consider the attached MCP read tools when choosing sources."
@@ -585,7 +597,7 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
             if pattern and isinstance(tools, list):
                 tools = [pattern.bind(tool, turn, new_goal=True) if isinstance(tool, dict) and tool.get("name") == "goal" else tool
                          for tool in tools]
-            plan = validated(tools)
+            plan = validated(tools, modes=turn.tool_modes)
             if any(is_alias(tool["name"]) and tool["name"] not in turn.mcp_tools for tool in plan.tools):
                 raise ValueError("Use only MCP tools advertised for this request.")
             if available is not None and any(tool["name"] not in available for tool in plan.tools):
@@ -599,7 +611,7 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
             tools = await repair_document_search(turn, tools, generate)
             tools = await question_page(turn, tools, generate)
             tools = await bind_task_fields(turn, tools, generate)
-            plan = validated(tools)
+            plan = validated(tools, modes=turn.tool_modes)
             validate_context(turn, plan)
             if goal_review is not None:
                 for tool in plan.tools:

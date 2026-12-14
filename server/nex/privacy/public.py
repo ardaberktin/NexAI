@@ -7,6 +7,7 @@ from functools import partial
 
 from .. import chat_threads
 from ..conversation.access import can_preflight, needs_unlock
+from ..conversation.chat_tools import ChatTools
 from ..conversation.clock import DeviceClock
 from ..conversation.goal_context import routing_titles, with_goal_state
 from ..conversation.plan import validated
@@ -33,7 +34,8 @@ def handoff(assistant, turn, plan, **options):
                  journal=turn.journal, screen=plan.screen, plan=plan, history=turn.history, assistant=assistant,
                  exclude=turn.exclude, device_clock=turn.device_clock, recalled_chat=turn.recalled_chat,
                  attachments=turn.attachments, agent_loop=turn.agent_loop, thinking=turn.thinking,
-                 thinking_mode=turn.thinking_mode, goal_update=turn.goal_update, chat_id=turn.chat_id, **options)
+                 thinking_mode=turn.thinking_mode, goal_update=turn.goal_update, chat_id=turn.chat_id,
+                 tool_modes=turn.tool_modes.overrides, private_reply=turn.private_reply, **options)
 
 
 def answer(assistant, state, identifier, device, text, preference, zone, *, journal=None, force=False, spoken=False,
@@ -128,8 +130,9 @@ def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
         turn.device_clock = DeviceClock.read(saved.get("device_clock"))
         turn.recalled_chat = saved.get("recalled_chat")
         turn.thinking_mode = saved.get("thinking_mode")
+        turn.tool_modes = ChatTools.read(saved.get("tool_modes"))
         turn.thinking = saved.get("thinking", turn.thinking)
-        plan = replace(validated(saved["pending_tools"]), clarify=bool(saved.get("clarify")),
+        plan = replace(validated(saved["pending_tools"], modes=turn.tool_modes), clarify=bool(saved.get("clarify")),
                        clarification_tool=saved.get("clarification_tool", ""))
     else:
         turn.history = with_goal_state(store, history)
@@ -162,7 +165,10 @@ def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
 def chat(assistant, identifier, device, text, preference, zone, *, journal=None, force=False, lookup_only=False,
          followups=None, session=None, ask_location=False, location=None, device_clock=None,
          standard=False, private_reply=False, attachments=(), agent_loop=False, thinking=None,
-         thinking_mode=None, after_goal_update=None, chat_id="main"):
+         thinking_mode=None, after_goal_update=None, chat_id="main", tool_modes=None):
+    modes = ChatTools.read(tool_modes)
+    if journal and modes.overrides:
+        raise ValueError("Chat tool choices do not apply to Daybook selections.")
     if thinking is not None and not isinstance(thinking, bool):
         raise ValueError("Chat thinking must be a boolean.")
     if thinking_mode not in (None, "auto", "on", "off"):
@@ -175,7 +181,8 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
     clock = DeviceClock.read(device_clock)
     turn = make_turn(identifier, device, text, preference, zone, history=history, journal=journal,
                      device_clock=clock, attachments=tuple(attachments or ()), agent_loop=bool(agent_loop),
-                     thinking=thinking, thinking_mode=thinking_mode, chat_id=chat_id)
+                     thinking=thinking, thinking_mode=thinking_mode, chat_id=chat_id,
+                     tool_modes=modes, private_reply=private_reply)
     existing = previous_private(store, turn, session, location, ask_location, lookup_only)
     if existing is not None:
         if isinstance(existing, tuple):
@@ -225,6 +232,8 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
             pending["thinking"] = turn.thinking
         if turn.thinking_mode is not None:
             pending["thinking_mode"] = turn.thinking_mode
+        if turn.tool_modes.overrides:
+            pending["tool_modes"] = turn.tool_modes.overrides
         if turn.device_clock is not None:
             pending["device_clock"] = asdict(turn.device_clock)
         if turn.recalled_chat is not None:

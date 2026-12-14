@@ -28,7 +28,8 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
           speaker="unverified", asked_at=None, exclude=None, mail=None, session=None, coordinates=None,
           assistant=None, action=None, plan=None, history=(), defer=False, device_clock=None,
           recalled_chat=None, spoken=False, typed_chat=False, attachments=(), agent_loop=False, thinking=None,
-          thinking_mode=None, goal_update=None, chat_id="main", private_message=None):
+          thinking_mode=None, goal_update=None, chat_id="main", private_message=None,
+          tool_modes=None, private_reply=False):
     data = {"text": text, "language": language, "zone": zone, "screen": screen,
             "needs_location": bool(plan and plan.location and not journal), "exclude": exclude,
             "asked_at": asked_at, "journal": asdict(journal) if journal else None}
@@ -46,6 +47,10 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
         data["agent_loop"] = True
     if thinking_mode is not None:
         data["thinking_mode"] = thinking_mode
+    if tool_modes:
+        data["tool_modes"] = tool_modes
+    if private_reply:
+        data["private_reply"] = True
     if goal_update is not None:
         data["goal_update"] = goal_update
     if plan is not None:

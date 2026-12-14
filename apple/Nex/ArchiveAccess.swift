@@ -11,6 +11,7 @@ private struct ChatQuestion: Encodable {
     let daybook_focus: String?
     let access: String?
     let thinking_mode: String?
+    let tool_modes: ChatToolModes?
     let after_goal_update: String?
     let private_reply: Bool?
     let device_clock: DeviceClockReading?
@@ -39,7 +40,8 @@ extension Controller {
     }
 
     func ask(_ question: String, id: String, context: DaybookContext? = nil, publishReply: Bool = true,
-             access: ChatAccess = .automatic, thinking: ThinkingMode? = nil, afterGoalUpdate: String? = nil,
+             access: ChatAccess = .automatic, thinking: ThinkingMode? = nil, tools: ChatToolModes = .init(),
+             afterGoalUpdate: String? = nil,
              languageOverride: NexLanguage? = nil,
              timeZoneOverride: String? = nil, clock: DeviceClockReading? = .current,
              attachments: [String] = [], chatID: String = ChatThread.main.id) async throws -> Reply {
@@ -50,7 +52,8 @@ extension Controller {
                                    time_zone: context?.timeZone ?? timeZoneOverride ?? NexDate.timeZone,
                                    daybook_day: context?.day, daybook_source: context?.source,
                                    daybook_focus: context?.focus, access: access.requestValue,
-                                   thinking_mode: thinking?.rawValue, after_goal_update: afterGoalUpdate,
+                                   thinking_mode: thinking?.rawValue, tool_modes: tools == .init() ? nil : tools,
+                                   after_goal_update: afterGoalUpdate,
                                    private_reply: access == .privateReply ? true : nil,
                                    device_clock: clock,
                                    attachments: attachments.isEmpty ? nil : attachments)
