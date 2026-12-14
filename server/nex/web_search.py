@@ -134,9 +134,16 @@ def diverse_pages(pages, terms):
     def relevance(page):
         title = normalized(page.title)
         snippet = normalized(page.text)
-        return sum(2 if word in title else int(word in snippet) for word in words)
+        hits = [word for word in words if word in title or word in snippet]
+        # An index can return an entire feed for just the first word of a longer query.
+        if len(words) >= 3 and hits == words[:1]:
+            return -1
+        return len(hits) + sum(word in title for word in hits)
 
-    for result in sorted(unique.values(), key=relevance, reverse=True):
+    ranked = [(relevance(page), page) for page in unique.values()]
+    for score, result in sorted(ranked, key=lambda item: item[0], reverse=True):
+        if score < 0 or (words and score == 0):
+            continue
         host = urlsplit(result.url).hostname.removeprefix("www.")
         (secondary if host in hosts else primary).append(result)
         hosts.add(host)
@@ -148,12 +155,13 @@ def search(terms, pool):
             pool.submit(index_pages, BING, {"format": "rss", "q": terms}, parse_feed)]
     done, pending = wait(jobs, timeout=4, return_when=FIRST_COMPLETED)
     if pending and done:
-        wait(pending, timeout=0.65 if next(iter(done)).result() else 4)
-    pages = [page for job in jobs if job.done() for page in job.result()]
+        candidates = diverse_pages(next(iter(done)).result(), terms)
+        wait(pending, timeout=1.0 if len(candidates) >= 8 else 4)
+    pages = diverse_pages([page for job in jobs if job.done() for page in job.result()], terms)
     for job in pending:
         job.cancel()
     if pages:
-        return diverse_pages(pages, terms)
+        return pages
     raise WebReadError("No public search results were available.")
 
 

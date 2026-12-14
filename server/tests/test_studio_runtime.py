@@ -43,7 +43,13 @@ class StudioRuntimeTests(unittest.TestCase):
     def test_ranking_diversifies_hosts_and_removes_duplicate_urls(self):
         pages = [Page("Sun", "https://example.org/"), Page("Solar eclipse", "https://example.org/news"),
                  Page("New moon", "https://other.org/")]
-        self.assertEqual(diverse_pages(pages * 2, "solar eclipse"), [pages[1], pages[2], pages[0]])
+        self.assertEqual(diverse_pages(pages * 2, "solar eclipse"), [pages[1]])
+        self.assertEqual(diverse_pages(pages * 2, "solar eclipse sun moon"), [pages[1], pages[2], pages[0]])
+
+    def test_results_for_only_first_term_do_not_crowd_out_other_index(self):
+        partial = Page("Best in class", "https://example.org/", "The best.")
+        match = Page("Telescopes for beginners", "https://example.org/sky")
+        self.assertEqual(diverse_pages([partial, match], "best beginner telescope"), [match])
 
 
 class ModelPriorityTests(unittest.IsolatedAsyncioTestCase):
