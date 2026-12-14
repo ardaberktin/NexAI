@@ -319,15 +319,39 @@ enum WorkspaceChatSyncCheck {
         precondition(chat.messages.isEmpty && chat.sendError == nil)
     }
 
-    static func checkStudio() {
+    static func checkMemoryTransfer() {
         let text = String(repeating: "I work on project 🌿.\n", count: 190)
         let chunks = MemoryTransfer.chunks(text)
         precondition(chunks.count > 1 && chunks.allSatisfy { $0.unicodeScalars.count <= 2200 })
+        precondition(chunks.allSatisfy { $0.split(separator: "\n").count <= 16 })
         precondition(chunks.joined(separator: "\n") + "\n" == text)
+        let long = String(repeating: "🌿", count: 5200)
+        precondition(MemoryTransfer.chunks(long).joined() == long)
+
         let original = "# Memory\n- Tea\n"
         let saved = MemoryTransfer.merging(["Tea", "Coffee", "coffee"], into: original)
         precondition(saved == original + "\n## Imported memories\n- Coffee\n")
         precondition(MemoryTransfer.merging(["Coffee"], into: saved) == saved)
+
+        let response = Data("""
+        {"facts":["Coffee","Plays cello.","Skip this."],"updates":[{"previous":"Tea","text":"Green tea"}]}
+        """.utf8)
+        let decoded = try! JSONDecoder().decode(MemorySuggestions.self, from: response)
+        let review = MemoryTransfer.review(decoded.changes + decoded.changes, in: saved)
+        precondition(review.count == 3)
+        let chosen = review.filter { $0.text != "Skip this." }
+        let updated = MemoryTransfer.applying(chosen, to: saved)
+        precondition(updated == "# Memory\n- Green tea\n\n## Imported memories\n- Plays cello.\n- Coffee\n")
+        precondition(MemoryTransfer.applying([review[0]], to: "- Tea party\n") == nil)
+        precondition(MemoryTransfer.applying([review[0]], to: "- Tea\n- Tea\n") == nil)
+        precondition(MemoryTransfer.applying([review[0], review[0]], to: original) == nil)
+        precondition(MemoryTransfer.applying([], to: saved) == saved)
+        let legacy = try! JSONDecoder().decode(MemorySuggestions.self, from: Data(#"{"facts":["Tea"]}"#.utf8))
+        precondition(legacy.changes == [MemoryChange(text: "Tea")])
+    }
+
+    static func checkStudio() {
+        checkMemoryTransfer()
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: -8 * 3600)!

@@ -529,9 +529,10 @@ class API(BaseHTTPRequestHandler):
         elif path == "/v1/context" and method == "PUT":
             body = self.object(100_000)
             try:
-                saved = files.edit(body.get("name"), body.get("revision"), body.get("markdown"))
                 if body.get("name") == "memory":
-                    ActiveMemory(self.app.store).sync_from_markdown()
+                    saved = ActiveMemory(self.app.store).edit_markdown(body.get("revision"), body.get("markdown"))
+                else:
+                    saved = files.edit(body.get("name"), body.get("revision"), body.get("markdown"))
                 self.send(saved)
             except PersonalConflict as exc:
                 raise Problem(409, str(exc)) from None

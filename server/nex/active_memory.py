@@ -8,7 +8,14 @@ from uuid import uuid4
 
 from .memory_encoder import staged_encoder
 from .memory_search import HASH_MODEL, bilingual_hash_vector, pack_vector, rank_facts
-from .personal_files import FACT, LEARNED, PersonalFiles, safe_line
+from .personal_files import (
+    FACT,
+    LEARNED,
+    SECTIONS,
+    PersonalFiles,
+    safe_line,
+    section_title,
+)
 from .store import excerpt, normalized
 
 LOG = logging.getLogger(__name__)
@@ -96,53 +103,59 @@ class ActiveMemory:
         except (OSError, ValueError):
             pass
 
-    def sync_from_markdown(self):
-        """Ingest human-edited MEMORY.md entries into the structured active memory store."""
-        try:
-            markdown = self.files.read("memory")["markdown"]
-        except (OSError, ValueError):
-            return 0
-        imported = 0
-        self._remove_deleted_imports(markdown)
-        current_section = ""
+    def edit_markdown(self, revision, text):
+        previous = self.files.read("memory")
+        saved = self.files.edit("memory", revision, text)
+        self.sync_from_markdown(previous=previous["markdown"])
+        return saved
+
+    def sync_from_markdown(self, *, previous=""):
+        """Serialize file imports so a slow indexer cannot restore an older revision."""
+        with self.files.locked():
+            try:
+                markdown = self.files.read("memory")["markdown"]
+            except (OSError, ValueError):
+                return 0
+            indexed = set()
+            for key, content, category, source in self._entries(markdown):
+                identifier = self.upsert(key, content, category=category, source_id=source, sync_markdown=False)
+                if identifier:
+                    indexed.add(identifier)
+            self._remove_obsolete(indexed, previous, markdown)
+            return len(indexed)
+
+    @staticmethod
+    def _entries(markdown):
+        section = ""
         for raw_line in markdown.splitlines():
             line = raw_line.strip()
             if line.startswith("## "):
-                current_section = line[3:].strip()
-                continue
-            if not line.startswith("- "):
-                continue
-            if current_section == "Imported memories":
+                section = line[3:].strip()
+            elif line.startswith("- "):
                 text = line[2:].strip()
-                key = self._import_key(text)
-                if self.upsert(key, text, source_id="memory-import", sync_markdown=False):
-                    imported += 1
-                continue
-            if match := FACT.fullmatch(line):
-                key, text = match[1].strip(), match[2].strip()
-                category = "fact" if current_section == LEARNED[3:] else "note"
-            else:
-                body = line[2:].strip()
-                if not body:
-                    continue
-                key = excerpt(body, 36).rstrip("…")
-                text = body
-                category = "preference" if "prefer" in current_section.casefold() else "note"
-            if self.upsert(key, text, category=category, source_id="memory.md", sync_markdown=False):
-                imported += 1
-        return imported
+                if section == "Imported memories":
+                    key = "Imported " + hashlib.sha256(normalized(text).encode()).hexdigest()[:24]
+                    yield key, text, "fact", "memory-import"
+                elif match := FACT.fullmatch(line):
+                    category = "fact" if section == LEARNED[3:] else "note"
+                    yield match[1].strip(), match[2].strip(), category, "memory.md"
+                else:
+                    category = "preference" if "prefer" in section.casefold() else "note"
+                    yield excerpt(text, 36).rstrip("…"), text, category, "memory.md"
 
-    @staticmethod
-    def _import_key(text):
-        return "Imported " + hashlib.sha256(normalized(text).encode()).hexdigest()[:24]
-
-    def _remove_deleted_imports(self, markdown):
-        current = {normalized(self._import_key(line[2:].strip()))
-                   for line in markdown.splitlines() if line.startswith("- ")}
+    def _remove_obsolete(self, indexed, previous, markdown):
+        # Plain notes and imported bullets both have content-derived keys. A replacement
+        # must retire its old searchable row and vectors, including after an app restart.
         with self.store.connect() as db:
-            previous = db.execute("SELECT id,fact_key FROM memory_facts WHERE source_id='memory-import'").fetchall()
-            db.executemany("DELETE FROM memory_facts WHERE id=? AND source_id='memory-import'",
-                           [(row["id"],) for row in previous if row["fact_key"] not in current])
+            mirrored = db.execute("SELECT id FROM memory_facts WHERE source_id IN ('memory-import','memory.md')")
+            stale = [(row["id"],) for row in mirrored if row["id"] not in indexed]
+            db.executemany("DELETE FROM memory_facts WHERE id=? AND source_id IN ('memory-import','memory.md')", stale)
+            # A note saved in Chat also has a turn-owned row with a longer display key.
+            saved = {line for section in SECTIONS.split(previous) if section_title(section) == "Saved on request"
+                     for line in section.splitlines() if line.startswith("- ")}
+            old = [(normalized(excerpt(line[2:], 48).rstrip("…")), line[2:]) for line in saved.difference(markdown.splitlines())]
+            db.executemany("""DELETE FROM memory_facts WHERE fact_key=? AND content=? AND category='fact'
+                              AND source_id NOT IN ('', 'learned', 'memory-import', 'memory.md')""", old)
 
     def count(self):
         with self.store.connect() as db:

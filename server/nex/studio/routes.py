@@ -1,5 +1,6 @@
 """Private workspace routes. Device identity comes from the authenticated connection."""
 
+from ..personal_files import PersonalConflict
 from . import activity, images, memory
 
 ROOT = "/v1/workspace/studio/"
@@ -18,7 +19,9 @@ def request(api, method, path, query, device, problem):
     if resource == "memory" and method == "POST":
         data = api.object(24_000)
         try:
-            return memory.preview(data, api.app.engines.generate_background)
+            return memory.preview(data, api.app.engines.generate_background, api.app.assistant.personal)
+        except PersonalConflict as exc:
+            raise problem(409, str(exc)) from exc
         except RuntimeError as exc:
             raise problem(503, str(exc)) from exc
     if resource == "picture":
