@@ -12,7 +12,8 @@ from nex.mcp.tool import Tool
 from nex.models import Engines, ModelError
 from nex.pages.author import author_draft
 from nex.pages.definition import validate
-from nex.pages.prompts import AUTHOR, DESIGN, FILES
+from nex.pages.markup import BodyFragment
+from nex.pages.prompts import DESIGN, FILES, source_prompt
 from nex.settings import Settings
 from nex.store import Store
 from nex.workspace_features import update
@@ -53,6 +54,11 @@ class PageAuthorTests(unittest.TestCase):
             self.assertEqual(self.step(step)[1]["brief"], plan["message"])
             self.assertEqual(self.step(step)[1]["question"], question)
         self.assertEqual(self.step(3)[1]["related_files"]["html"], markup)
+        instructions = [self.step(i)[0] for i in range(1, 4)]
+        self.assertEqual(len(set(instructions)), 3)
+        self.assertIn("HTML body fragment", instructions[0])
+        self.assertIn("CSS", instructions[1])
+        self.assertIn("nex.saveState", instructions[2])
 
     def test_generated_daybook_repair_stays_in_one_file_then_css_only_edit(self):
         bindings = [{"id": "journal", "source": "daybook", "date": "today"},
@@ -69,7 +75,7 @@ class PageAuthorTests(unittest.TestCase):
         self.assertEqual(doc["javascript"], script)
         self.assertEqual(self.step(1)[0], DESIGN)
         self.assertIn("validation_error", self.step(1)[1])
-        self.assertEqual(self.step(3)[0], AUTHOR)
+        self.assertEqual(self.step(3)[0], source_prompt("html"))
         self.assertIn("addEventListener", self.step(3)[1]["validation_error"])
         self.assertEqual(self.step(4)[1]["related_files"]["html"], HTML)
         self.assertIn("category", self.step(5)[1]["contracts"]["activities"])
@@ -79,6 +85,23 @@ class PageAuthorTests(unittest.TestCase):
         self.assertEqual(self.step(0)[1]["history"], history)
         self.assertEqual(self.step(1)[1]["diagnostic"], "Low contrast")
         self.assertEqual(new, doc | {"css": "main{color:black}"})
+
+    def test_generated_full_document_uses_only_body_and_independent_source_files(self):
+        body = '<button id="add">Add</button>\n<svg viewBox="0 0 32 32"></svg>'
+        complete = ('<!doctype html>\n<html><head><title>Reading List</title><style>button{}</style></head>'
+                    '<body>' + body + '<script>unreviewed()</script></body></html>')
+        script = 'document.querySelector("#add").addEventListener("click", () => nex.saveState({books:[]}))'
+        doc, _ = self.draft("Make a reading list", [PLAN, {"source": complete}, {"source": CSS}, {"source": script}])
+        self.assertEqual((doc["html"], doc["css"], doc["javascript"]), (body, CSS, script))
+        for step in (2, 3):
+            self.assertEqual(self.step(step)[1]["related_files"]["html"], body)
+        self.assertEqual(BodyFragment(body + "<script>unused()</script>").extract(), body)
+
+    def test_invalid_markup_still_requires_repair(self):
+        for source in ("<script>onlyCode()</script>", "<iframe></iframe>", "<body><button onclick='f()'>Go</button>",
+                       "<p>Content</p><style>unfinished"):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                BodyFragment(source).extract()
 
     def test_important_mail_authoring_gets_only_enabled_controls_and_no_credentials(self):
         write_grant(Credentials(self.store.root), "google", {"gmail": False})

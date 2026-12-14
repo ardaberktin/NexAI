@@ -2,24 +2,22 @@
 
 import json
 from datetime import datetime
-from html.parser import HTMLParser
 
 from ..model_context import direct_generation
 from ..recall_dates import time_zone
 from .author_edits import edit_file
 from .definition import MAX_SOURCE, encode, text, validate
+from .markup import BodyFragment
 from .planning import capabilities, check_capabilities
-from .prompts import AUTHOR, DESIGN, FILES, GUIDANCE, MANIFEST, SOURCE, structured
-
-
-class BodyFragment(HTMLParser):
-    """Quality checks on generated fragments. WebKit enforces isolation separately."""
-
-    def handle_starttag(self, tag, attrs):
-        if tag in {"script", "style", "link", "iframe", "base", "object", "embed", "html", "head", "body"}:
-            raise ValueError("Write only HTML body contents. Use the other files for CSS and JavaScript.")
-        if any(name.startswith("on") for name, _ in attrs):
-            raise ValueError("Handle events with addEventListener in the JavaScript file.")
+from .prompts import (
+    DESIGN,
+    FILES,
+    GUIDANCE,
+    MANIFEST,
+    SOURCE,
+    source_prompt,
+    structured,
+)
 
 
 def _source(file, value):
@@ -27,11 +25,7 @@ def _source(file, value):
     if source.strip().startswith("```"):
         raise ValueError("Omit Markdown fences.")
     if file == "html":
-        if not source.strip():
-            raise ValueError("Include the Page's HTML controls and content.")
-        parser = BodyFragment()
-        parser.feed(source)
-        parser.close()
+        return BodyFragment(source).extract()
     elif file == "css" and ("@import" in source.lower() or "<style" in source.lower()):
         raise ValueError("Write CSS only, without imports or style tags.")
     elif file == "javascript" and "<script" in source.lower():
@@ -125,7 +119,8 @@ async def propose_draft(store, document, question, history, generate, *, diagnos
         if len(source.encode()) > 8000:
             candidate[file] = await edit_file(generate, GUIDANCE, data, source, check_source)
         else:
-            candidate[file] = await structured(generate, AUTHOR, data | {"current_source": source},
+            candidate[file] = await structured(generate, source_prompt(file),
+                                               data | {"current_source": source},
                                                SOURCE, 2400, check_source)
     return validate(candidate), message, mode
 

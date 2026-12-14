@@ -15,7 +15,7 @@ from nex.daybook import DayContext
 from nex.live.public_reply import public_reply
 from nex.mcp.planning import CHOOSE_CONNECTED
 from nex.mcp.tool import Tool
-from nex.pages.prompts import AUTHOR, DESIGN, FILES, SELECT
+from nex.pages.prompts import DESIGN, FILES, SELECT, source_prompt
 from nex.pages.storage import Pages
 from nex.privacy import public, requests
 from nex.privacy.chat_history import ChatFollowups
@@ -54,7 +54,7 @@ class PageAssistantTests(unittest.TestCase):
             return json.dumps(self.choice)
         if prompt == DESIGN:
             return json.dumps(self.plan)
-        self.assertEqual(prompt, AUTHOR)
+        self.assertEqual(prompt, source_prompt(data["file"]))
         value = self.source[data["file"]]
         return None if value is None else json.dumps({"source": value})
 
@@ -77,7 +77,7 @@ class PageAssistantTests(unittest.TestCase):
         self.assertTrue(link["draft"])
         self.assertEqual(self.receipts[-1]["status"], "draft_ready")
         self.assertTrue(self.receipts[-1]["requires_save"])
-        self.assertEqual([step for step, _ in self.steps], [SELECT, DESIGN, AUTHOR, AUTHOR, AUTHOR])
+        self.assertEqual([step for step, _ in self.steps], [SELECT, DESIGN, *map(source_prompt, FILES)])
         self.assertEqual(self.chat(question, identifier=identifier), first)
         self.assertEqual(len(self.steps), 5)
         self.add("Newer Page")
