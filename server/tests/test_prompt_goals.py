@@ -144,7 +144,7 @@ class PromptGoalTests(unittest.TestCase):
         ]
         self.goals.run(self.due)
         self.assertEqual(self.goals.detail(self.id)["error"], MODEL_ERROR)
-        with patch("nex.goal_runner.prepare_account", return_value=("Calendar", [], "I found no matching items.")):
+        with patch("nex.goal_runner.prepare_account", return_value=("Calendar", [], "")):
             self.goals.run(self.due + timedelta(minutes=5))
         goal = self.goals.detail(self.id)
         self.assertIsNone(goal["error"])

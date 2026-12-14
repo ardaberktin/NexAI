@@ -29,14 +29,23 @@ struct MCPSettings: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.name)
-                            Text(item.enabled ? "\(item.tools.count) tools · \(item.host)" : "Paused · \(item.host)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            HStack {
+                                Text(item.connectionLabel)
+                                Text("· \(item.tools.count) tools · \(item.host)")
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }
                 Button("Add MCP Server", systemImage: "plus") { adding = true }
                     .disabled(busy)
+                if items.contains(where: \.enabled) {
+                    Button("Refresh connection status", systemImage: "arrow.clockwise") {
+                        Task { await load() }
+                    }
+                    .disabled(busy)
+                }
                 if busy { ProgressView("Contacting Nex…") }
                 if let error {
                     Text(error).foregroundStyle(.red)
@@ -121,7 +130,15 @@ struct MCPSettings: View {
 
     private func setting(_ value: Bool, item: MCPConnection, key: String) -> Binding<Bool> {
         Binding(get: { value }, set: { next in
-            Task { await perform { replacing(try await model.updateMCPConnection(item, changes: [key: next])) } }
+            Task {
+                await perform {
+                    let updated = try await model.updateMCPConnection(item, changes: [key: next])
+                    if key == "enabled", next {
+                        return replacing(try await model.checkMCPConnection(updated))
+                    }
+                    return replacing(updated)
+                }
+            }
         })
     }
 
@@ -136,7 +153,7 @@ struct MCPSettings: View {
     }
 
     private func load() async {
-        await perform { try await model.mcpConnections() }
+        await perform { try await model.checkMCPConnections() }
     }
 
     private func perform(_ action: () async throws -> [MCPConnection]) async {
@@ -152,6 +169,9 @@ struct MCPSettings: View {
             items = updated
         } catch {
             guard !Task.isCancelled, scope == self.scope, generation == privacy.generation else { return }
+            let cached = try? await model.mcpConnections()
+            guard !Task.isCancelled, scope == self.scope, generation == privacy.generation else { return }
+            items = cached ?? []
             self.error = error.localizedDescription
         }
     }

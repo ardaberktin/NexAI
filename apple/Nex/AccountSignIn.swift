@@ -51,14 +51,14 @@ final class AccountSignIn: ObservableObject {
                 guard let callback = try await authorize(provider, connection: connection, client: client,
                                                          enableWrite: enableWrite) else { return }
                 let connections = try await finish(provider, callback: callback, connection: connection, privacy: model.privacy)
-                try? await model.refreshStatus()
+                try? await model.refreshStatus(verifyConnections: true)
                 try Task.checkCancellation()
                 if provider == .google && ["gmail", "calendar"].contains(where: { connections[$0] != "connected" }) {
                     error = AccountSignInError.googlePermissions.localizedDescription
                 } else if enableWrite != nil {
                     confirmation = String(localized: "Write access enabled.")
                 } else {
-                    confirmation = provider == .google ? "Gmail and Google Calendar connected." : "TickTick connected."
+                    confirmation = provider == .google ? "Google sign-in complete." : "TickTick sign-in complete."
                 }
             } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }

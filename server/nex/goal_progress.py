@@ -6,6 +6,8 @@ from .goal_writing import ask, json_object
 from .store import excerpt
 
 GOAL_STATE_PROMPT = """Update this goal's compact persistent memory (milestones and scratchpad) based on the latest run.
+Connection health belongs to the current run. Omit service access warnings, reconnect instructions and
+connection milestones from persistent memory. Preserve unrelated blockers and comparison baselines.
 Keep only concrete facts, progress milestones, open blockers, or item IDs useful for future runs.
 When a measured value changes, record the new value as current and label the superseded value as previous.
 Return an empty object when there is nothing worth saving. A silent run may still establish a baseline.

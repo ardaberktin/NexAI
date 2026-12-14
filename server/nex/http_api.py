@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from .accounts.credentials import Credentials
+from .accounts.health import check_connections
 from .accounts.http import AccountError
 from .active_memory import ActiveMemory
 from .activities.current import current_snapshot
@@ -355,6 +356,12 @@ class API(BaseHTTPRequestHandler):
         if path in {"/v1/context", "/v1/context/screen", "/v1/context/device"}:
             self.context_request(method, path, device, query)
             return
+        if (method, path) == ("POST", "/v1/accounts/check"):
+            if device not in {"iphone", "mac"}:
+                raise Problem(403, "Check accounts from an unlocked Nex app.")
+            self.object(64)
+            self.send_status(device, verify=True)
+            return
         if path in {"/v1/accounts/setup", "/v1/accounts/start", "/v1/accounts/finish", "/v1/accounts/disconnect",
                     "/v1/accounts/access"}:
             self.account_request(method, path, device)
@@ -369,15 +376,7 @@ class API(BaseHTTPRequestHandler):
                 self.send(timeline(store, context.bounds, source=context.source))
                 return
             if path == "/v1/status":
-                status = store.status() | {"models": self.app.engines.model_status()}
-                if device == "console" or self.headers.get("X-Nex-Workspace"):
-                    if device != "console":
-                        require_session(self.privacy, self.client_identity, self.headers["X-Nex-Workspace"])
-                    vault = Credentials(store.root)
-                    status["connections"] = vault.status()
-                    status["account_write_access"] = vault.write_access()
-                    status["chat_privacy"] = chat_settings.settings(store.privacy)
-                self.send(status)
+                self.send_status(device)
                 return
             if path in {"/v1/daybook", "/v1/daybook/conversation"}:
                 require_enabled(store, "daybook")
@@ -442,6 +441,18 @@ class API(BaseHTTPRequestHandler):
                 raise Problem(405, "Use GET or PUT to manage storage.")
             return
         raise Problem(404, "This Nex endpoint was not found.")
+
+    def send_status(self, device, *, verify=False):
+        store = self.app.store
+        status = store.status() | {"models": self.app.engines.model_status()}
+        if device == "console" or self.headers.get("X-Nex-Workspace"):
+            if device != "console":
+                require_session(self.privacy, self.client_identity, self.headers["X-Nex-Workspace"])
+            vault = Credentials(store.root)
+            status["connections"] = check_connections(store.root) if verify else vault.status()
+            status["account_write_access"] = vault.write_access()
+            status["chat_privacy"] = chat_settings.settings(store.privacy)
+        self.send(status)
 
     def account_request(self, method, path, device):
         if device == "console":

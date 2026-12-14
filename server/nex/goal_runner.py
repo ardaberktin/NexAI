@@ -16,6 +16,7 @@ from .goal_action_receipts import (
 )
 from .goal_action_receipts import GUIDANCE as ACTION_GUIDANCE
 from .goal_checks import check_watch
+from .goal_connections import reconcile, successful_reads
 from .goal_definition import plan_state
 from .goal_inline_report import inline_context
 from .goal_progress import compare_observations, progress_after_run
@@ -74,6 +75,9 @@ between the tasks. Check that any proposed timing meets the deadline. A calendar
 where an item was found. Only state a submission destination if supplied. Keep the requested times,
 tasks and sources, including later commitments. For a conflict, offer one specific piece of preparation you
 can do for the person in Chat. Use previous_update only for comparison.
+successful_reads proves current read access, including empty results. Prior warnings are historical.
+Describe current source failures only from this run's unavailable results. Never infer a disconnection
+from an empty list or from a temporary service failure.
 For a mail watch, cover each new match. Include older messages only when the user requested them.
 For a regular report with nothing to report, give a short update. Honor the requested length and format.""" + "\n" + INTERPRET
 
@@ -104,9 +108,9 @@ def account_evidence(store, goal, anchor, name, query, tool):
     _, rows, status = prepare_account(
         store.root, intent, query, goal["zone"], anchor,
     )
-    if status and not status.startswith("I found no matching items"):
+    if status:
         raise AccountError(status)
-    return rows[:12 if intent.priority else 8] or status
+    return rows[:12 if intent.priority else 8]
 
 
 def weather_evidence(store, goal, query):
@@ -213,6 +217,10 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     except AccountError as exc:
         return PromptResult(error=str(exc))
     if result.watches and not any(watch.matches for watch in result.watches.values()):
+        reads = successful_reads({name: [] for name, watch in result.watches.items() if watch.checked}, {})
+        cleaned, _ = reconcile(generate, goal, reads, include_report=False)
+        if cleaned != plan_state(goal):
+            result.plan_state = cleaned
         return result
     evidence, unavailable = collect_evidence(store, goal, anchor, generate, tools, result.watches, write_run, data,
                                              writes_available=bool(changes))
@@ -220,8 +228,12 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
     if unavailable and not evidence:
         return PromptResult(error=" ".join(unavailable.values()))
     has_mail = bool(evidence.keys() & {"gmail", "new_mail"})
-    goal_state = plan_state(goal)
+    skipped = {name for name, watch in result.watches.items() if not watch.checked}
+    reads = successful_reads(evidence, unavailable, skipped)
+    goal_state, previous = reconcile(generate, goal, reads)
     context = data.copy()
+    if reads:
+        context["successful_reads"] = reads
     instructions = MAIL_EXECUTE if has_mail else EXECUTE
     if pdf_disabled:
         instructions += "\nWrite the report itself. Facts stated by the owner in the saved task are evidence."
@@ -232,7 +244,7 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         else:
             instructions += "\n" + ACTION_GUIDANCE
     context.update(evidence={key: format_evidence(key, value) for key, value in evidence.items()},
-                   unavailable=unavailable, previous_update=excerpt(goal["latest"] or "", 550))
+                   unavailable=unavailable, previous_update=previous)
     overlaps = scheduled_overlaps(evidence)
     if overlaps:
         context["deadline_overlaps"] = overlaps
@@ -288,6 +300,8 @@ def run_goal(store, goal, anchor, generate, classify, write_run):
         return result
     if (goal.get("interval_minutes") or goal_state) and (evidence or update):
         result.plan_state = progress_after_run(generate, data, goal_state, context["evidence"], update)
+    if result.plan_state is None and goal_state != plan_state(goal):
+        result.plan_state = goal_state
     return result
 
 

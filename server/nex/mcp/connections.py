@@ -3,9 +3,10 @@
 import json
 import re
 from dataclasses import asdict, dataclass, field
+from time import time
 from urllib.parse import unquote, urlsplit
 
-from . import MCPError, client, permissions
+from . import MCPError, client, health, permissions
 from .client import TRANSPORTS
 from .endpoint import endpoint_parts, headers_for
 from .goal_writes import SCHEMA as GOAL_WRITES_SCHEMA
@@ -21,7 +22,7 @@ CREATE TABLE IF NOT EXISTS mcp_data_tools (
     connection_id TEXT NOT NULL, tool_name TEXT NOT NULL, definition_hash TEXT NOT NULL,
     PRIMARY KEY(connection_id,tool_name)
 );
-""" + permissions.SCHEMA + GOAL_WRITES_SCHEMA
+""" + health.SCHEMA + permissions.SCHEMA + GOAL_WRITES_SCHEMA
 MAX_CONNECTIONS = 20
 MAX_WORKSPACE_TOOLS = 128
 ID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
@@ -38,6 +39,7 @@ class Connection:
     enabled: bool
     allow_goals: bool
     grants: dict = field(default_factory=dict)
+    status: str = field(default="unchecked", compare=False)
 
     def permission(self, tool):
         return self.grants.get(tool.name) or permissions.Permission.default(tool)
@@ -53,7 +55,7 @@ class Connection:
     def display(self):
         return {
             "id": self.id, "name": self.name, "host": urlsplit(self.url).hostname, "transport": self.transport,
-            "enabled": self.enabled, "allow_goals": self.allow_goals, "has_credentials": bool(self.headers),
+            "status": self.status, "enabled": self.enabled, "allow_goals": self.allow_goals, "has_credentials": bool(self.headers),
             "tools": [self.display_tool(tool) for tool in self.tools],
         }
 
@@ -68,7 +70,8 @@ class Connection:
 def from_row(db, row):
     return Connection(row["id"], row["name"], row["url"], json.loads(row["headers"]), row["transport"],
                       tuple(Tool(**tool) for tool in json.loads(row["tools"])),
-                      bool(row["enabled"]), bool(row["allow_goals"]), permissions.configured(db, row["id"]))
+                      bool(row["enabled"]), bool(row["allow_goals"]), permissions.configured(db, row["id"]),
+                      health.status(db, row["id"], row["enabled"]))
 
 
 def list_connections(store):
@@ -135,6 +138,7 @@ def add(store, data):
         check_capacity(db, identifier, tools)
         db.execute("INSERT INTO mcp_connections(id,name,url,headers,transport,tools) VALUES(?,?,?,?,?,?)",
                    (identifier, new.name, url, json.dumps(headers), transport, encode_tools(tools)))
+        health.save(db, identifier, "connected", time())
         return lookup(db, identifier).display()
 
 
@@ -154,6 +158,8 @@ def update(store, identifier, data):
     with store.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         connection = lookup(db, identifier)
+        if data.get("enabled", connection.enabled) != connection.enabled:
+            db.execute("DELETE FROM mcp_health WHERE connection_id=?", (identifier,))
         db.execute("UPDATE mcp_connections SET enabled=?,allow_goals=? WHERE id=?",
                    (data.get("enabled", connection.enabled), data.get("allow_goals", connection.allow_goals), identifier))
         return lookup(db, identifier).display()
@@ -175,20 +181,35 @@ def update_permission(store, identifier, data):
 
 def remove(store, identifier):
     with store.connect() as db:
+        db.execute("DELETE FROM mcp_health WHERE connection_id=?", (identifier,))
         db.execute("DELETE FROM mcp_connections WHERE id=?", (identifier,))
         db.execute("DELETE FROM mcp_tool_permissions WHERE connection_id=?", (identifier,))
         db.execute("DELETE FROM mcp_data_tools WHERE connection_id=?", (identifier,))
     return {"removed": True}
 
 
+def check(store, identifier):
+    with store.connect() as db:
+        connection = lookup(db, identifier)
+    if connection.enabled:
+        try:
+            with health.observed(store, connection):
+                discover(store, connection)
+        except MCPError:
+            pass  # Return the per-server outcome without replacing tools or grants.
+    with store.connect() as db:
+        return lookup(db, identifier).display()
+
+
 def refresh(store, identifier):
     with store.connect() as db:
         connection = lookup(db, identifier)
-    tools = discover(store, connection)
+    with health.observed(store, connection):
+        tools = discover(store, connection)
     with store.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         current = lookup(db, identifier)
-        if current.tools != connection.tools:
+        if current != connection:
             return current.display()
         check_capacity(db, identifier, tools)
         encoded = encode_tools(tools)

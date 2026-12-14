@@ -17,9 +17,13 @@ final class Controller {
     let privacy = AppPrivacy()
     let api = NexAPI()
     private(set) var refreshes = 0
+    private(set) var verified = false
 
     func connection() throws -> NexAPI { api }
-    func refreshStatus() async throws { refreshes += 1 }
+    func refreshStatus(verifyConnections: Bool = false) async throws {
+        verified = verifyConnections
+        refreshes += 1
+    }
 }
 
 @MainActor
@@ -105,7 +109,7 @@ enum AccountSignInCheck {
             precondition(!model.privacy.connected && model.api.callbacks.count == (rejectedSession ? 1 : 0))
             model.privacy.connected = true
             try await waitUntil { signIn.provider == nil }
-            precondition(signIn.confirmation != nil && signIn.error == nil && model.refreshes == 1)
+            precondition(model.verified && signIn.confirmation != nil && signIn.error == nil && model.refreshes == 1)
             precondition(model.api.callbacks == Array(repeating: AccountBrowser.callback, count: rejectedSession ? 2 : 1))
         }
 

@@ -14,7 +14,7 @@ from .credentials import (
     Credentials,
     write_settings,
 )
-from .http import AccountError
+from .http import AccountError, AccountHTTPError
 from .write_actions import complete_task, create_event, create_task, send_email
 
 
@@ -133,6 +133,10 @@ def execute(root, entry, call, *, scheduled, approval, write_run):
                 token = vault.token_locked(entry.provider, saved, scopes)
                 result = entry.invoke(token, args)
             except AccountError as error:
+                if isinstance(error, AccountHTTPError) and error.status == 401:
+                    # Never retry a write. The next read can renew the same grant.
+                    current = vault.read(entry.provider)
+                    vault.record_locked(entry.provider, current, entry.account, "reconnect")
                 return {"server": entry.server, "tool": entry.tool.name, "operation": Access.WRITE,
                         "status": "error", "detail": str(error)}
         return {"server": entry.server, "tool": entry.tool.name, "operation": Access.WRITE,

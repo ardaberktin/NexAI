@@ -89,7 +89,6 @@ class PrivateWorkflowTests(unittest.IsolatedAsyncioTestCase):
             else:
                 with patch("nex.conversation.tools.prepare_account", return_value=("TickTick", [], "")) as read:
                     result = fetch(self.store, self.turn, plan.tools[0], private=True, coordinates=None)
-                self.assertFalse(read.call_args.kwargs["describe_empty"])
                 self.assertTrue(read.call_args.args[1].lists)
                 self.assertEqual(result.data, {"status": "ok", "visible_lists": [], "detail": ""})
 

@@ -46,7 +46,7 @@ class HostedAccountSettingsTests(HostedAccountFixture):
         for invalid in ("gmail", "../google", ["google"], None):
             self.request("POST", path, member["token"], workspace=member_workspace, body={"provider": invalid}, status=422)
 
-        both = dict.fromkeys(("gmail", "calendar", "ticktick"), "connected")
+        both = dict.fromkeys(("gmail", "calendar", "ticktick"), "unchecked")
         expected = both | {"gmail": "disconnected", "calendar": "disconnected"}
         for _ in range(2):
             result = self.request("POST", path, member["token"], body=google, workspace=member_workspace)

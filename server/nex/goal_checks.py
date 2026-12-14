@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from .accounts import gmail_watch
-from .accounts.credentials import GMAIL, LABELS, Credentials
+from .accounts.credentials import GMAIL, Credentials
 from .accounts.google import calendar_events
-from .accounts.http import AccountError, AccountHTTPError
+from .accounts.health import checked_read
 from .goal_writing import model_messages, yes_no
 from .recall_dates import time_zone
 from .tool_dates import date_selection, local_bounds
@@ -23,6 +23,7 @@ class WatchCheck:
     pending: bool = False
     error: str | None = None
     evidence: tuple = ()
+    checked: bool = True
 
 
 def fingerprint(key):
@@ -95,7 +96,7 @@ def upcoming_events(store, goal, vault, anchor, query, classify, selection=None)
     start = anchor.astimezone(time_zone(goal["zone"]))
     begin, end = local_bounds(selection, goal["zone"]) if selection else (start, start + timedelta(days=7))
     if end <= start:
-        return WatchCheck()
+        return WatchCheck(checked=False)
     rows = calendar_events(vault, max(begin, start), end, watch=True)
     with store.connect() as db:
         seen = {row[0] for row in db.execute(
@@ -121,18 +122,12 @@ def upcoming_events(store, goal, vault, anchor, query, classify, selection=None)
 
 
 def check_watch(store, goal, anchor, classify, provider, query, *, tool=None):
-    label = LABELS[provider]
     vault = Credentials(store.root)
-    if vault.status()[provider] != "connected":
-        raise AccountError(f"Connect {label} on Excalibur to run this watch.")
-    try:
+
+    def read():
         if provider == "gmail":
             phrase = query if 0 < len(query) <= 120 and f'"{query}"' in goal["prompt"] and '"' not in query else ""
             return recent_mail(store, goal, vault, anchor, classify, phrase)
         return upcoming_events(store, goal, vault, anchor, query, classify, date_selection(tool or {}))
-    except AccountHTTPError as exc:
-        if exc.status in (401, 403):
-            raise AccountError(f"Reconnect {label} on Excalibur.") from None
-        raise AccountError(f"{label} is temporarily unavailable. Nex will retry.") from None
-    except (AccountError, ValueError, TypeError, KeyError, OSError):
-        raise AccountError(f"{label} couldn’t be checked. Check Connected accounts in Settings.") from None
+
+    return checked_read(vault, provider, read)

@@ -504,14 +504,19 @@ final class Controller: ObservableObject {
         } while syncRequested && !Task.isCancelled
     }
 
-    func refreshStatus() async throws {
+    func refreshStatus(verifyConnections: Bool = false) async throws {
         guard let connection = api else { return }
         let featureVersion = workspaceFeatureVersion
         let privacyVersion = chatPrivacyVersion
         let opening = privacy.generation
         do {
-            let remote: ServerStatus = try await connection.get("/v1/status")
-            guard api === connection else { return }
+            let remote: ServerStatus
+            if verifyConnections {
+                remote = try await connection.send("/v1/accounts/check", body: [String: String](), timeout: 65)
+            } else {
+                remote = try await connection.get("/v1/status")
+            }
+            guard api === connection, opening == privacy.generation, !Task.isCancelled else { return }
             status = remote
             if featureVersion == workspaceFeatureVersion && !savingWorkspaceFeature {
                 applyWorkspaceFeatures(remote.workspaceFeatures)

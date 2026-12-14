@@ -2,6 +2,7 @@
 
 import json
 import re
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -16,10 +17,35 @@ class AccountError(Exception):
     pass
 
 
+class ReconnectRequired(AccountError):
+    """The current grant cannot authorize a new session."""
+
+
 class AccountHTTPError(AccountError):
-    def __init__(self, status):
+    def __init__(self, status, *, invalid_grant=False, rate_limited=False):
         self.status = status
+        self.invalid_grant = invalid_grant
+        self.rate_limited = rate_limited
         super().__init__(f"The provider returned HTTP {status}.")
+
+    @classmethod
+    def from_response(cls, error):
+        # Keep only known error categories. Provider bodies can include private data.
+        code = None
+        with error:
+            try:
+                body = json.loads(error.read(16_384))
+                code = body.get("error") if isinstance(body, dict) else None
+            except (HTTPException, OSError, ValueError, RecursionError):
+                pass
+        limited = False
+        if isinstance(code, dict):
+            reasons = code.get("errors")
+            limited = code.get("status") == "RESOURCE_EXHAUSTED" or (isinstance(reasons, list) and any(
+                isinstance(item, dict) and item.get("reason") in ("rateLimitExceeded", "userRateLimitExceeded",
+                                                                 "quotaExceeded", "dailyLimitExceeded")
+                for item in reasons))
+        return cls(error.code, invalid_grant=code == "invalid_grant", rate_limited=limited)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -59,8 +85,8 @@ def request(url, *, token=None, form=None, payload=None, headers=None, method=No
                     raise AccountError("The account response was too large.")
             return (json.loads(data) if data else {}), response.headers
     except HTTPError as error:
-        raise AccountHTTPError(error.code) from None
-    except (OSError, UnicodeError, ValueError):
+        raise AccountHTTPError.from_response(error) from None
+    except (HTTPException, OSError, UnicodeError, ValueError, RecursionError):
         if token and outgoing.get_method() == "POST":
             raise AccountError("The provider did not confirm the change. Check the account before retrying.") from None
         raise AccountError("The account service could not be read.") from None

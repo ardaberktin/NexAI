@@ -144,7 +144,7 @@ class AppSignIn:
             flow.save(self.vault, codes[0])
             with self.lock:
                 self.clear_pending(provider)
-            return {"connections": self.vault.status()}
+            return {"connections": self.vault.status(authorizing=provider)}
         finally:
             with self.lock:
                 self.finishing.discard(provider)

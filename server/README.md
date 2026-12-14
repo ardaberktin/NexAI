@@ -130,6 +130,19 @@ journalctl --user -u nex.service -n 30
 
 See [Live voice and optional integrations](deploy/README.md) for the second service and account configuration.
 
+## Check a connection
+
+Open **Settings → Connected Accounts** or choose **Refresh connection status** to test read access.
+Nex checks Gmail message metadata, the Calendar list and primary events endpoints, and the TickTick
+project list. A successful check can return zero items. Ordinary status requests use the most recent
+result and show **Not verified** when a successful check is more than five minutes old.
+
+**Reconnect needed** means the service rejected authorization or the session expired without a way to
+renew it. Use **Reconnect Google** for the sign-in shared by Gmail and Google Calendar. **Access denied**
+can affect a single service. Check its permissions. For **Temporarily unavailable**, retry later.
+After restoring access, use **Run now** on an affected goal to get a new report. Successful reads let
+Nex retire obsolete access warnings from goal memory. Earlier reports remain in history.
+
 ## Allow writes to a connected account
 
 In Nex on Mac or iPhone, unlock the workspace and open **Settings → Connected Accounts**. Expand a connected
@@ -149,6 +162,10 @@ MCP endpoint URL. Choose **Streamable HTTP** or **Legacy HTTP with SSE** accordi
 If it requires authentication, enter a bearer token or add the provider's HTTP headers. **Connect** discovers
 the available tools and shares the connection with your other signed-in device. Use **Refresh Tools** after
 the provider changes its catalog. Pause a connection with **Enabled**, or remove it to delete its saved settings.
+
+Opening **MCP Servers** or choosing **Refresh connection status** checks discovery on enabled servers.
+The check leaves the saved catalog and permissions intact. It does not run a tool. Individual tools
+can require further authorization even when discovery succeeds.
 
 Open a connection to set access for each tool. **Read only** permits calls to tools the server marks
 read-only. **Write only** permits explicitly requested changes through tools that may write. **Read & write**

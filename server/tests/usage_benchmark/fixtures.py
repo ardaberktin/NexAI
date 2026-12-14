@@ -41,7 +41,7 @@ def restrict_io(model_socket):
 
 @contextmanager
 def providers(case, reads):
-    def mailbox(_root, intent, query, *_, describe_empty=True):
+    def mailbox(_root, intent, query, *_):
         reads.append({"account": asdict(intent), "query": query})
         if intent.provider != "gmail" or case == "jobs-disconnected":
             return intent.provider, [], "Test account disconnected"
@@ -49,7 +49,7 @@ def providers(case, reads):
         terms = [t.casefold() for t in (intent.topic, *intent.search_variants) if t]
         rows = [m for m in MAIL if not terms or any(
             word in " ".join(m.values()).casefold() for t in terms for word in t.split() if len(word) >= 3)]
-        return "Gmail", rows, "" if rows or not describe_empty else "No matching test messages"
+        return "Gmail", rows, ""
 
     def lookup(request):
         reads.append({"web_query": request.terms, "url": request.url})

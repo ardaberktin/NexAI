@@ -69,7 +69,7 @@ class CredentialsTests(unittest.TestCase):
             record = vault.accept("google", client, {"access_token": "token", "scope": GMAIL})
             with vault.locked("google"):
                 vault.write("google", record)
-            self.assertEqual(vault.status(), {"gmail": "connected", "calendar": "disconnected",
+            self.assertEqual(vault.status(), {"gmail": "unchecked", "calendar": "disconnected",
                                              "ticktick": "disconnected"})
             self.assertEqual((Path(root) / "accounts/google.json").stat().st_mode & 0o777, 0o600)
             with self.assertRaises(AccountError):

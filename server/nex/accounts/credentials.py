@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import time
 
-from .http import TOKEN, AccountError, request
+from .http import TOKEN, AccountError, AccountHTTPError, ReconnectRequired, request
 
 GMAIL = "https://www.googleapis.com/auth/gmail.readonly"
 CALENDARS = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
@@ -23,6 +23,23 @@ ALLOWED_SCOPES = {provider: base | {WRITE_SCOPES[key] for key in PROVIDERS if PR
                   for provider, base in SCOPES.items()}
 TOKEN_URLS = {"google": "https://oauth2.googleapis.com/token", "ticktick": "https://api.ticktick.com/oauth/token"}
 LABELS = {"gmail": "Gmail", "calendar": "Google Calendar", "ticktick": "TickTick"}
+READ_SCOPES = {"gmail": {GMAIL}, "calendar": {CALENDARS, EVENTS}, "ticktick": {TICK_TASKS}}
+CHECK_LIFETIME = 300
+
+
+def connection_state(saved, account, *, authorization=False):
+    if not has_scopes(saved, READ_SCOPES[account]):
+        return "disconnected"
+    expired = saved["expires_at"] <= time()
+    if saved.get("invalid_grant") or (expired and not saved.get("refresh_token")):
+        return "reconnect"
+    if authorization:
+        return "connected"
+    check = saved.get("checks", {}).get(account, {})
+    state = check.get("state", "unchecked")
+    if state == "connected" and (expired or not 0 <= time() - check.get("at", 0) < CHECK_LIFETIME):
+        return "unchecked"
+    return state
 
 
 def has_scopes(saved, required):
@@ -40,6 +57,7 @@ def write_settings(saved, provider):
 class Credentials:
     def __init__(self, root):
         self.root = Path(root) / "accounts"
+        self._used = {}
 
     @contextmanager
     def locked(self, provider):
@@ -97,40 +115,67 @@ class Credentials:
 
     def token(self, provider, scopes):
         with self.locked(provider):
-            return self.token_locked(provider, self.read(provider), scopes)
+            access = self.token_locked(provider, self.read(provider), scopes)
+            self._used[provider] = (access, time())
+            return access
 
     def token_locked(self, provider, saved, scopes):
-        if not has_scopes(saved, scopes):
-            raise AccountError("This account needs authorization on Excalibur.")
-        if saved.get("expires_at", 0) > time() + 40:
+        if saved.get("invalid_grant") or not has_scopes(saved, scopes):
+            raise ReconnectRequired("This account needs authorization.")
+        if saved["expires_at"] > time() + (40 if saved.get("refresh_token") else 0):
             return saved["access_token"]
         refresh = saved.get("refresh_token")
         if not refresh:
-            raise AccountError("The account session expired. Reconnect it on Excalibur.")
+            raise ReconnectRequired("The account session expired.")
         client = {key: saved[key] for key in ("client_id", "client_secret") if key in saved}
         try:
             response, _ = request(TOKEN_URLS[provider], form={
                 **client, "grant_type": "refresh_token", "refresh_token": refresh,
             })
             updated = self.accept(provider, client, response, prior=saved)
-        except AccountError:
-            raise AccountError("The account needs to be reconnected on Excalibur.") from None
+        except AccountError as exc:
+            if isinstance(exc, AccountHTTPError) and exc.invalid_grant:
+                self.write(provider, saved | {"invalid_grant": True})
+                raise ReconnectRequired("Authorization expired or was revoked. Reconnect in Settings.") from None
+            checks = {name: {"state": "unavailable", "at": time()} for name, key in PROVIDERS.items() if key == provider}
+            self.write(provider, saved | {"checks": checks})
+            raise AccountError("The provider could not refresh access right now.") from None
         updated["write_settings"] = write_settings(saved, provider)
+        updated["checks"] = saved.get("checks", {})
         self.write(provider, updated)
         if not has_scopes(updated, scopes):
-            raise AccountError("Nex did not receive the requested account permissions.")
+            raise ReconnectRequired("Nex did not receive the requested account permissions.")
         return updated["access_token"]
+
+    def record_check(self, account, state):
+        provider = PROVIDERS[account]
+        if provider not in self._used:
+            return
+        with self.locked(provider):
+            saved = self.read(provider)
+            access, started = self._used[provider]
+            prior = saved.get("checks", {}).get(account, {})
+            if saved.get("access_token") != access or saved.get("invalid_grant") or prior.get("at", 0) > started:
+                return  # A sign-in, sign-out or token rotation superseded this request.
+            self.record_locked(provider, saved, account, state, started)
+
+    def record_locked(self, provider, saved, account, state, started=None):
+        checks = saved.get("checks", {}) | {account: {"state": state, "at": started or time()}}
+        self.write(provider, saved | {"checks": checks})
+
+    def retry_unauthorized(self, provider):
+        with self.locked(provider):
+            saved = self.read(provider)
+            if not saved.get("refresh_token") or saved.get("invalid_grant"):
+                return False
+            if provider in self._used and saved["access_token"] == self._used[provider][0]:
+                self.write(provider, saved | {"expires_at": 0})
+            return True
 
     def write_access(self):
         return write_settings(self.read("google"), "google") | write_settings(self.read("ticktick"), "ticktick")
 
-    def status(self):
-        google = self.read("google")
-        ticktick = self.read("ticktick")
-        states = {}
-        for name, saved, scopes in (("gmail", google, {GMAIL}), ("calendar", google, {CALENDARS, EVENTS}),
-                                    ("ticktick", ticktick, {TICK_TASKS})):
-            granted = has_scopes(saved, scopes)
-            usable = saved.get("expires_at", 0) > time() or saved.get("refresh_token")
-            states[name] = "connected" if granted and usable else "reconnect" if granted else "disconnected"
-        return states
+    def status(self, *, authorizing=None):
+        records = {provider: self.read(provider) for provider in SCOPES}
+        return {name: connection_state(records[key], name, authorization=key == authorizing)
+                for name, key in PROVIDERS.items()}

@@ -104,7 +104,7 @@ class AppSignInTests(unittest.TestCase):
         with patch("nex.accounts.setup.request", return_value=(accepted, {})):
             self.sign_in.finish("google", callback(retry), "iphone")
         self.assertEqual(vault.write_access(), {"calendar": False})
-        self.assertEqual(vault.status()["calendar"], "connected")
+        self.assertEqual(vault.status()["calendar"], "unchecked")
         self.assertEqual(vault.token("google", {EVENTS}), "new-token")
 
     def test_ticktick_write_consent_and_revocation_invalidate_pending_sign_in(self):

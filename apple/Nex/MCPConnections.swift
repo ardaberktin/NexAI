@@ -48,8 +48,19 @@ struct MCPConnection: Decodable, Identifiable {
     let transport: MCPTransport
     let enabled: Bool
     let allowGoals: Bool
+    let status: String?
     let hasCredentials: Bool
     let tools: [Tool]
+
+    var connectionLabel: LocalizedStringKey {
+        guard enabled else { return "Paused" }
+        switch status {
+        case "connected": return "Connected"
+        case "denied": return "Access denied"
+        case "unavailable": return "Server unavailable"
+        default: return "Not verified"
+        }
+    }
 
     var path: String { "/v1/workspace/mcp/" + id }
     var hasReadTools: Bool { tools.contains { $0.readOnly && $0.selectedAccess.allowsRead } }
@@ -81,6 +92,29 @@ extension Controller {
     func mcpConnections() async throws -> [MCPConnection] {
         let result: ListResponse<MCPConnection> = try await connection().get("/v1/workspace/mcp")
         return result.items
+    }
+
+    func checkMCPConnection(_ item: MCPConnection) async throws -> MCPConnection {
+        guard item.enabled else { return item }
+        return try await connection().send(item.path + "/check", body: [String: String](), timeout: 25)
+    }
+
+    func checkMCPConnections() async throws -> [MCPConnection] {
+        var items = try await mcpConnections()
+        let generation = privacy.generation
+        // Keep capacity for interactive MCP operations while Settings checks the catalog.
+        for start in stride(from: 0, to: items.count, by: 3) {
+            try Task.checkCancellation()
+            guard privacy.connected, generation == privacy.generation else { throw CancellationError() }
+            try await withThrowingTaskGroup(of: (Int, MCPConnection).self) { group in
+                for index in start..<min(start + 3, items.count) where items[index].enabled {
+                    let item = items[index]
+                    group.addTask { (index, try await self.checkMCPConnection(item)) }
+                }
+                for try await (index, checked) in group { items[index] = checked }
+            }
+        }
+        return items
     }
 
     func addMCPConnection(_ draft: MCPConnectionDraft) async throws -> MCPConnection {

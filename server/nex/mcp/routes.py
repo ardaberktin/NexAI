@@ -5,7 +5,7 @@ import re
 from . import connections
 
 ROOT = "/v1/workspace/mcp"
-ACTION = re.compile(ROOT + r"/(" + connections.ID.pattern + r")/(refresh|remove)$")
+ACTION = re.compile(ROOT + r"/(" + connections.ID.pattern + r")/(refresh|remove|check)$")
 PERMISSION = re.compile(ROOT + r"/(" + connections.ID.pattern + r")/tool-access$")
 ITEM = re.compile(ROOT + r"/(" + connections.ID.pattern + r")$")
 
@@ -25,6 +25,6 @@ def request(api, method, path, device, problem):
         return connections.update(store, match[1], api.object(256))
     if method == "POST" and (match := ACTION.fullmatch(path)):
         api.object(64)
-        operation = connections.refresh if match[2] == "refresh" else connections.remove
+        operation = {"refresh": connections.refresh, "remove": connections.remove, "check": connections.check}[match[2]]
         return operation(store, match[1])
     raise problem(404, "MCP settings route not found.")

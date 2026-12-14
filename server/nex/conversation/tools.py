@@ -135,8 +135,9 @@ def account_result(store, turn, tool):
                            date_selection=date_selection(tool),
                            unread=tool.get("unread", False), lists=tool.get("lists", False),
                            priority=tool.get("priority", False), access_check=tool.get("access_check", False), include_body=name == "gmail")
-    describe_empty = name != "gmail" and not intent.lists
-    _, rows, error = prepare_account(store.root, intent, query, turn.zone, turn.started, describe_empty=describe_empty)
+    _, rows, error = prepare_account(store.root, intent, query, turn.zone, turn.started)
+    if intent.access_check and not error:
+        return Evidence(rows, engine="account_read")
     if name == "gmail":
         data = ({"status": "unavailable", "detail": error} if error else
                 {"status": "ok" if rows else "empty", "messages": [mail_context(row, 480) for row in rows[:6]]})
@@ -149,7 +150,9 @@ def account_result(store, turn, tool):
         lists = [row["title"] for row in rows if row.get("title")]
         return Evidence({"status": "unavailable" if error else "ok", "visible_lists": lists, "detail": error},
                         engine="account_read")
-    return Evidence(error or rows[:12], engine="account_read")
+    if error:
+        return Evidence({"status": "unavailable", "detail": error}, engine="account_read")
+    return Evidence(rows[:12] or {"status": "empty", "items": []}, engine="account_read")
 
 
 def goal_result(store, turn, tool):

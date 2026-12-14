@@ -7,7 +7,7 @@ from time import monotonic
 
 from sseclient import SSEClient
 
-from . import MCPError
+from . import MCPAccessError, MCPError
 
 MAX_BODY = 512_000
 ACCEPT = "application/json, text/event-stream"
@@ -60,7 +60,7 @@ class HTTP:
             response = conn.getresponse()
             with response:
                 if response.status in (401, 403):
-                    raise MCPError("The MCP server denied access. Check its authentication settings.")
+                    raise MCPAccessError("The MCP server denied access. Check its authentication settings.")
                 if response.status not in accepted:
                     raise MCPError(f"The MCP server returned HTTP {response.status}. Check its URL and transport.")
                 if response.headers.get("Content-Encoding", "identity").lower() != "identity":

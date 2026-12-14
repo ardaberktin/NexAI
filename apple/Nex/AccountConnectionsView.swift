@@ -3,12 +3,14 @@ import SwiftUI
 struct AccountConnectionsView: View {
     @ObservedObject var model: Controller
     @ObservedObject private var signIn: AccountSignIn
+    @ObservedObject private var privacy: AppPrivacy
     @State private var refreshing = false
     @State private var clientToSave: GoogleAccountClient?
 
     init(model: Controller) {
         self.model = model
         signIn = model.accountSignIn
+        privacy = model.privacy
     }
 
     var body: some View {
@@ -23,7 +25,7 @@ struct AccountConnectionsView: View {
                     }
                 }
                 .buttonStyle(.borderless)
-                .disabled(signIn.busy)
+                .disabled(signIn.busy || refreshing)
                 if hasGoogleGrant || signIn.disconnecting == .google {
                     disconnectButton("Disconnect Google", provider: .google)
                 }
@@ -32,7 +34,7 @@ struct AccountConnectionsView: View {
             account("TickTick", .ticktick, actions: "Create and complete tasks.")
             if model.serverProfile != nil {
                 Button(tickTickButton, systemImage: "person.badge.key") { signIn.start(.ticktick, model: model) }
-                    .disabled(signIn.busy)
+                    .disabled(signIn.busy || refreshing)
                 if hasGrant("ticktick") || signIn.disconnecting == .ticktick {
                     disconnectButton("Disconnect TickTick", provider: .ticktick)
                 }
@@ -47,7 +49,7 @@ struct AccountConnectionsView: View {
                 Button(refreshing ? "Refreshing…" : "Refresh connection status", systemImage: "arrow.clockwise") {
                     Task { await refresh() }
                 }
-                .disabled(refreshing)
+                .disabled(signIn.busy || refreshing)
             } else {
                 Text("Pair with Excalibur to connect these accounts.")
                     .foregroundStyle(.secondary)
@@ -55,7 +57,7 @@ struct AccountConnectionsView: View {
             if let error = signIn.error { Text(error).foregroundStyle(.red) }
             if let confirmation = signIn.confirmation { Text(confirmation).foregroundStyle(.secondary) }
         }
-        .task(id: model.serverProfile?.url) { await refresh() }
+        .task(id: privacy.connected ? model.serverProfile?.account.deviceId : nil) { await refresh() }
         .sheet(isPresented: $signIn.showGoogleSetup, onDismiss: saveSelectedClient) {
             GoogleConnectionSetup { client in
                 clientToSave = client
@@ -81,12 +83,12 @@ struct AccountConnectionsView: View {
                systemImage: "minus.circle", role: .destructive) {
             signIn.disconnect(provider, model: model)
         }
-        .disabled(signIn.busy)
+        .disabled(signIn.busy || refreshing)
     }
 
     private func hasGrant(_ key: String) -> Bool {
         guard !model.statusUnavailable, let state = model.status?.connections?[key] else { return false }
-        return state == "connected" || state == "reconnect"
+        return ["connected", "reconnect", "denied", "unavailable", "unchecked"].contains(state)
     }
 
     private func account(_ label: LocalizedStringKey, _ account: ConnectedAccount,
@@ -127,20 +129,24 @@ struct AccountConnectionsView: View {
 
     private func status(_ key: String) -> LocalizedStringKey {
         guard model.serverProfile != nil else { return "Pair to connect" }
+        if refreshing { return "Checking…" }
         switch model.statusUnavailable ? nil : model.status?.connections?[key] {
         case "connected": return model.status?.accountWriteAccess?[key] == nil
             ? "Connected (read-only)" : "Connected (read & write)"
         case "reconnect": return "Reconnect needed"
         case "disconnected": return "Not connected"
-        default: return refreshing ? "Checking…" : "Status unavailable"
+        case "denied": return "Access denied"
+        case "unavailable": return "Temporarily unavailable"
+        case "unchecked": return "Not verified"
+        default: return "Status unavailable"
         }
     }
 
     private func refresh() async {
-        guard model.serverProfile != nil, !refreshing else { return }
+        guard privacy.connected, model.serverProfile != nil, !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
-        try? await model.refreshStatus()
+        try? await model.refreshStatus(verifyConnections: true)
     }
 
     private func saveSelectedClient() {

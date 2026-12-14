@@ -34,7 +34,7 @@ def agenda_evidence(store, query, zone, reference, *, limit=12, selection=None, 
                  for provider in ("calendar", "ticktick")]
         for provider, call in zip(("calendar", "ticktick"), calls, strict=True):
             label, rows, status = call.result()
-            if status and not status.startswith("I found no matching items"):
+            if status:
                 unavailable.append(status)
                 unavailable_sources.append(provider)
             for row in rows:
@@ -44,8 +44,6 @@ def agenda_evidence(store, query, zone, reference, *, limit=12, selection=None, 
     last_day = end.date() - timedelta(days=1)
     if last_day > start.date():
         date += " through " + last_day.strftime("%A, %B %d").replace(" 0", " ")
-    if len(unavailable) == 2 and all(message.startswith("Connect ") for message in unavailable):
-        unavailable = ["Connect Google Calendar and TickTick in Settings to include events and tasks."]
     rows, events, tasks = [], [], []
     first_day = start.date().isoformat()
     for stamp, label, title, kind, end_stamp in sorted(items)[:limit]:
@@ -58,7 +56,8 @@ def agenda_evidence(store, query, zone, reference, *, limit=12, selection=None, 
             tasks.append({"title": title, "due": stamp})
         rows.append(item)
     result = {"date": date, "items": rows, "more": max(0, len(items) - limit), "unavailable": unavailable,
-              "unavailable_sources": unavailable_sources}
+              "unavailable_sources": unavailable_sources,
+              "checked_sources": [key for key in ("calendar", "ticktick") if key not in unavailable_sources]}
     if overlaps := deadline_overlaps(events, tasks):
         result["deadline_overlaps"] = overlaps
     return result

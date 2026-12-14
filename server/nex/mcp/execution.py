@@ -1,7 +1,9 @@
 """Recheck MCP tool metadata and workspace permissions at dispatch."""
 
+from contextlib import ExitStack
+
 from ..accounts import write_tools
-from . import MCPError, client, processing
+from . import MCPError, client, health, processing
 from .client import MODERN
 from .connections import discovered_tool, listed, redact
 from .tool import validate_arguments, validate_call
@@ -39,8 +41,8 @@ def account_write_already_attempted(alias, attempts):
     )
 
 
-def live_tool(client, advertised, secrets):
-    current = next((item for item in client.list_tools() if item.get("name") == advertised.name), None)
+def live_tool(tools, advertised, secrets):
+    current = next((item for item in tools if item.get("name") == advertised.name), None)
     if current is None:
         raise MCPError("The MCP server no longer advertises this tool.")
     tool = discovered_tool(current, secrets)
@@ -68,8 +70,11 @@ def execute(store, call, *, scheduled=False, approval=None, write_run=None):
             return saved
     if review:
         raise MCPError("Nex needs a local processing check before it can use this external tool.")
-    with client.connect(store.root, connection.url, connection.headers, connection.transport) as session:
-        tool = live_tool(session, advertised, connection.redactions())
+    with ExitStack() as stack:
+        with health.observed(store, connection):
+            session = stack.enter_context(client.connect(store.root, connection.url, connection.headers, connection.transport))
+            tools = session.list_tools()
+        tool = live_tool(tools, advertised, connection.redactions())
         validate_arguments(tool, arguments)
         headers = tool.argument_headers(arguments) if session.version == MODERN else {}
 
@@ -83,7 +88,8 @@ def execute(store, call, *, scheduled=False, approval=None, write_run=None):
                 raise MCPError("The MCP tool’s permissions changed before it could run.")
 
         def invoke():
-            result = session.call("tools/call", {"name": tool.name, "arguments": arguments}, argument_headers=headers)
+            with health.observed(store, connection):
+                result = session.call("tools/call", {"name": tool.name, "arguments": arguments}, argument_headers=headers)
             data = outcome(connection, tool, result)
             return data | {"operation": approval.operation if approval is not None else "read"}
 
