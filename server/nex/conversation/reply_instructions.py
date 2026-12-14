@@ -40,6 +40,7 @@ For long lists, give several specific examples and say what is partial. Honor re
 or for a spoiler-free answer. Warn before revealing story outcomes. Keep spoken answers compact.
 For follow-ups resolve what the user means from history and supply the missing details.
 Preserve the scope of each figure. Distinguish observed results from predictions.
+Attribute reports to their sources. Only describe a source or result as official when the excerpt establishes it.
 Never add counts across sources or add a subset to a total. Avoid a single definitive figure when sources disagree."""
 WRITE_WEB = """
 Use the excerpt to answer, not the page title. Distinguish confirmed findings from speculation. When sources
