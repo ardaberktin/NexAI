@@ -9,7 +9,7 @@ from ..mcp.tool import catalog_menu
 
 LOG = logging.getLogger(__name__)
 GENERAL_CAPABILITIES = {
-    "weather", "web", "browser", "python", "skill", "agenda", "gmail", "calendar", "ticktick", "archive", "age",
+    "weather", "web", "browser", "create_image", "python", "skill", "agenda", "gmail", "calendar", "ticktick", "archive", "age",
     "past_questions", "activities", "daybook", "memory", "save_memory", "weather_city", "screen", "nex_help",
 }
 DEDICATED_WORKFLOWS = {
@@ -81,6 +81,7 @@ nex_help = explain how to use Nex goals, reminders, app locking or Chat thinking
 An ordinary question about the world uses answer. A request to carry out a task uses the relevant action.
 clarify = an essential detail or the requested action is unclear. A personal situation alone does not authorize monitoring.
 weather = outdoor conditions now, earlier, or in the future. web = current public facts or explicit public search.
+create_image = make an original picture, illustration, avatar or piece of art for the user. Select alone.
 browser = open and inspect an explicit public webpage or its links. skill = run an approved workspace skill.
 python = run code or perform a calculation. agenda = the user's schedule, appointments or generic calendar.
 calendar = the named Google Calendar service. ticktick = the named TickTick service.

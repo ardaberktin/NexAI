@@ -15,6 +15,41 @@ from nex.store import Store
 
 
 class SentencePlaybackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_mac_can_take_over_only_before_the_first_answer_delta(self):
+        await self.check_takeover("")
+        await self.check_takeover("First sentence. More")
+
+    async def check_takeover(self, prefix):
+        store = Store(self.enterContext(tempfile.TemporaryDirectory()), 0, 2**20)
+        dialogue = Dialogue(store, "/unused", "/unused-mac")
+        self.addAsyncCleanup(dialogue.close)
+        plan = model([], compose="unused")
+        writers, spoken = [], []
+
+        async def complete(client, messages, tokens, *, temperature, on_delta=None):
+            if on_delta is None:
+                return plan(messages)
+            writers.append(client)
+            if client is dialogue.local:
+                if prefix:
+                    await on_delta(prefix)
+                raise httpx.ReadError("writer unavailable")
+            await on_delta("From the paired Mac.")
+            return "From the paired Mac."
+
+        dialogue.complete = complete
+        turn = Turn(str(uuid4()), "iphone", "Explain a rainbow.", "en", "UTC", datetime.now(UTC))
+        reply = dialogue.live_reply(turn, [], lambda text, _: spoken.append(text))
+        if prefix:
+            with self.assertRaises(httpx.ReadError):
+                await reply
+            self.assertEqual(writers, [dialogue.local])
+            self.assertEqual(spoken, ["First sentence."])
+        else:
+            result, _ = await reply
+            self.assertEqual(writers, [dialogue.local, dialogue.mac])
+            self.assertEqual(spoken, [result["text"]])
+
     async def test_truncated_stream_does_not_commit_a_partial_reply(self):
         dialogue = Dialogue(None, "/unused", None)
         self.addAsyncCleanup(dialogue.close)

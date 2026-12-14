@@ -134,7 +134,7 @@ async def compute(turn, tool, generate):
     return Evidence(data, engine=PYTHON_ENGINE, attachment=attachment)
 
 
-SINGLE_PASS_ONLY = frozenset({"goal", "manage_goal", "clock", "create_pdf", "screen", "save_memory", "weather_city",
+SINGLE_PASS_ONLY = frozenset({"create_image", "goal", "manage_goal", "clock", "create_pdf", "screen", "save_memory", "weather_city",
                               "unavailable_account_action"})
 
 
@@ -433,6 +433,10 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions += "\n" + WRITE_RECALL
         question, recalled = data.pop("question"), data.pop("recalled_chat")
         data = {"question": question, "recalled_chat": recalled, **data}
+    if "create_image" in evidence:
+        instructions += (" Use the image tool receipt. A created image is attached by the app. Do not invent "
+                         "links, filenames or visual details you have not seen. Explain failures accurately. "
+                         "Be brief and omit discussion of conversation history or internal procedures.")
     if "web" in evidence:
         instructions += "\n" + WRITE_WEB
         if any(isinstance(p, dict) and p.get("edition_date") for p in evidence["web"].data):

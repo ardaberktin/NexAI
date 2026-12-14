@@ -58,10 +58,7 @@ struct PhoneWorkspaceView<Content: View>: View {
             .fixedSize()
             .accessibilityLabel("Workspace menu")
             Spacer()
-            HStack(spacing: 8) {
-                NexMark(size: 31)
-                Text("Nex").font(.system(.headline, design: .rounded, weight: .bold))
-            }
+            PictureButton(model: model, size: 36)
             Spacer()
             CaptureStatusButton(capture: model.capture, open: { tool = .capture })
         }

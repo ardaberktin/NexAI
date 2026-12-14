@@ -24,6 +24,7 @@ final class WorkspaceChat: ObservableObject {
         let draft: String
         let id: String
         let access: ChatAccess
+        let attachments: [String]
         let thinking: ThinkingMode
         let afterGoalUpdate: String?
     }
@@ -56,6 +57,7 @@ final class WorkspaceChat: ObservableObject {
     func clearPrivateReply() {
         privateDraftGeneration = UUID()
         sendingMessage = nil
+        attachments = []
         current.removeAll(where: \.privateQuestion)
         publish()
         if access.requiresPrivateReply { draft = "" }
@@ -191,8 +193,9 @@ final class WorkspaceChat: ObservableObject {
     }
 
     private func clearRecoveredSend() {
-        if draft == pending?.draft {
+        if draft == pending?.draft && attachments == pending?.attachments {
             draft = ""
+            attachments = []
             access = .automatic
         }
         pending = nil
@@ -207,9 +210,9 @@ final class WorkspaceChat: ObservableObject {
         let attached = attachments
         let requestAccess: ChatAccess = replyingPrivately ? .privateReply : access
         let text = web && !replyingPrivately ? WebLookup.request(for: value) : value
-        let retry = pending.flatMap { $0.text == text && $0.access == requestAccess ? $0 : nil }
+        let retry = pending.flatMap { $0.text == text && $0.access == requestAccess && $0.attachments == attached ? $0 : nil }
         let request = retry ?? PendingSend(text: text, draft: value, id: nexID(), access: requestAccess,
-                                           thinking: thinking, afterGoalUpdate: afterGoalUpdate)
+                                           attachments: attached, thinking: thinking, afterGoalUpdate: afterGoalUpdate)
         let id = request.id
         pending = request
         sendError = nil
@@ -247,6 +250,7 @@ final class WorkspaceChat: ObservableObject {
             if draft.isEmpty {
                 privateDraftBackup = backup
                 draft = value
+                if attachments.isEmpty { attachments = attached }
             }
             sendError = error.localizedDescription
         }

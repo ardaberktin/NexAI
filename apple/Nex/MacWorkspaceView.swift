@@ -17,7 +17,7 @@ struct MacWorkspaceView<Content: View>: View {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .textBackgroundColor))
-                .navigationTitle(selection.title)
+                .navigationTitle(selection == .chat ? "Nex" : selection.title)
                 .toolbar {
                     if model.serverProfile != nil {
                         ToolbarItem(placement: .automatic) {
@@ -42,10 +42,7 @@ struct MacWorkspaceView<Content: View>: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                NexMark(size: 32)
-                Text("Nex").font(.title2.weight(.semibold))
-            }
+            PictureButton(model: model, size: 38)
             .padding(.horizontal, 18)
             .padding(.top, 8)
             .padding(.bottom, 14)

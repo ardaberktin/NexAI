@@ -15,6 +15,8 @@ CATALOG = {
     "unavailable_account_action": "Report an explicitly requested account write that is unavailable. Use alone.",
     "clock": CLOCK_DESCRIPTION,
     "create_pdf": PDF_DESCRIPTION,
+    "create_image": "Generate one original picture locally. Use alone. query = a concise visual description in English "
+                    "with the requested subject, composition, colors and style, using relevant conversation details.",
     "weather": "Current, earlier, or future outdoor conditions, temperatures and precipitation. "
                "query = named city or omit for local. period = current, past, or forecast. "
                "Set date to the requested YYYY-MM-DD using the device date. Current conditions use local_date.",

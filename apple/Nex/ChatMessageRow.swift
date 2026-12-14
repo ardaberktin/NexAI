@@ -29,7 +29,7 @@ struct ChatMessageRow: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
             HStack(alignment: .top, spacing: 11) {
-                NexMark(size: 28)
+                NexPortrait(size: 30)
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Nex").font(.subheadline.weight(.semibold))
                     contents
@@ -45,11 +45,11 @@ struct ChatMessageRow: View {
             contents
             footer
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
+        .padding(.horizontal, outgoing ? 16 : 0)
+        .padding(.vertical, outgoing ? 11 : 4)
         .background {
             RoundedRectangle(cornerRadius: 20).fill(
-                outgoing ? WorkspaceStyle.accent.opacity(0.15) : Color.primary.opacity(0.055))
+                outgoing ? WorkspaceStyle.accent.opacity(0.13) : Color.clear)
         }
         .contextMenu {
             if let text = message.copyableText {
@@ -60,13 +60,21 @@ struct ChatMessageRow: View {
                 Button("Reply", systemImage: "arrowshape.turn.up.left", action: reply)
             }
         }
-        .padding(outgoing ? .leading : .trailing, 28)
+        .padding(outgoing ? .leading : .trailing, outgoing ? 34 : 4)
         .frame(maxWidth: .infinity, alignment: outgoing ? .trailing : .leading)
         #endif
     }
 
     private var contents: some View {
         VStack(alignment: .leading, spacing: 8) {
+            #if os(iOS)
+            if message.role == .assistant {
+                HStack(spacing: 7) {
+                    NexPortrait(size: 24)
+                    Text("Nex").font(.subheadline.weight(.semibold))
+                }
+            }
+            #endif
             if let title = message.title {
                 Label(title, systemImage: "checkmark.square")
                     .font(.subheadline.weight(.semibold))
@@ -85,6 +93,9 @@ struct ChatMessageRow: View {
                     #if os(macOS)
                     .lineSpacing(2)
                     #endif
+            }
+            if let request = message.privateRequest, request.hasImage == true {
+                ChatImageCard(model: model, request: request.id)
             }
             if let pdf = message.pdfAttachment {
                 ChatPDFCard(artifact: pdf, loadPDF: { try await model.artifactPDF(pdf.id) }, open: { openPDF(pdf) })

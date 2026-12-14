@@ -5,6 +5,7 @@ struct PersonalContextView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection: ContextFileName = .now
     @State private var context: PersonalContext?
+    @State private var importing = false
     @State private var edited: ContextFile?
     @State private var error: String?
 
@@ -56,6 +57,9 @@ struct PersonalContextView: View {
                 catch { break }
             }
         }
+        .sheet(isPresented: $importing, onDismiss: { Task { await load() } }) {
+            MemoryImport(model: model, privacy: model.privacy)
+        }
         .sheet(item: $edited, onDismiss: { Task { await load() } }) { file in
             ContextEditor(model: model, file: file)
         }
@@ -72,8 +76,8 @@ struct PersonalContextView: View {
     private func document(_ file: ContextFile) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label(file.name.filename, systemImage: file.name.symbol)
-                    .font(.system(.headline, design: .monospaced))
+                Label(file.name.title, systemImage: file.name.symbol)
+                    .font(.system(.title3, design: .rounded, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -81,6 +85,20 @@ struct PersonalContextView: View {
                     .buttonStyle(.bordered)
             }
             Text(file.name.detail).font(.subheadline).foregroundStyle(.secondary)
+            if file.name == .memory {
+                Button { importing = true } label: {
+                    HStack {
+                        Image(systemName: "square.and.arrow.down.on.square")
+                        Text("Import from another AI").fontWeight(.medium)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                    .foregroundStyle(WorkspaceStyle.accent)
+                    .padding(14)
+                    .background(WorkspaceStyle.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+            }
             Divider()
             ContextMarkdown(file: file)
             if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(file.modified) {

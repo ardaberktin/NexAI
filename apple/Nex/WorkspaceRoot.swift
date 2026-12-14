@@ -14,6 +14,7 @@ private struct WorkspaceRoot: View {
     @Environment(\.scenePhase) private var scene
     @ObservedObject var model: Controller
     @ObservedObject var privacy: AppPrivacy
+    @StateObject private var picture = NexPicture()
     @StateObject private var chat = WorkspaceChat()
     @State private var tab = WorkspaceTab.chat
     @State private var activityDate = Calendar.current.startOfDay(for: .now)
@@ -33,6 +34,11 @@ private struct WorkspaceRoot: View {
 
     var body: some View {
         windowContent
+            .environmentObject(picture)
+            .task(id: privacy.unlocked && privacy.connected && scene == .active) {
+                guard privacy.unlocked, privacy.connected else { picture.clear(); return }
+                if scene == .active { await picture.load(model) }
+            }
             .modifier(WorkspaceRecordingMonitor(model: model))
             #if os(iOS)
             .safeAreaInset(edge: .top, spacing: 0) { privateInbox }
@@ -50,6 +56,7 @@ private struct WorkspaceRoot: View {
             .onReceive(model.voiceChatMessages) { chat.receiveVoiceMessage($0) }
             .onReceive(privacy.$items) { chat.reconcilePrivate($0) }
             .onChange(of: privacy.generation) {
+                picture.clear()
                 chat.clearPrivateReply()
                 model.stopPrivateChatSpeech()
             }

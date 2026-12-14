@@ -21,13 +21,23 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
                             thinking_mode=getattr(voice, "thinking_mode", "off"))
     playback = SentencePlayback(emit)
 
-    async def generate(messages, tokens):
-        return await dialogue.complete(dialogue.local, messages_for_mode(messages, turn.thinking_mode),
-                                       tokens, temperature=0)
+    async def generate(messages, tokens, *, on_delta=None):
+        prompt = messages_for_mode(messages, turn.thinking_mode)
+        options = {"on_delta": on_delta} if on_delta else {}
+        relay = getattr(dialogue, "mac", None)
+        try:
+            text = await dialogue.complete(dialogue.local, prompt, tokens, temperature=0, **options)
+        except (httpx.HTTPError, IndexError, KeyError, TypeError, ValueError):
+            # Never splice a second writer onto a partially delivered answer.
+            if not relay or (on_delta and playback.raw):
+                raise
+            text = None
+        if text or not relay or (on_delta and playback.raw):
+            return text
+        return await dialogue.complete(relay, prompt, tokens, temperature=0, **options)
 
     async def stream_answer(messages, tokens, history):
-        return await dialogue.complete(dialogue.local, messages_for_mode(messages, turn.thinking_mode),
-                                       tokens, temperature=0, on_delta=playback.writer(history, turn.language))
+        return await generate(messages, tokens, on_delta=playback.writer(history, turn.language))
 
     if read_clock and not turn.journal:
         turn.device_clock, turn.mcp_tools = await asyncio.gather(

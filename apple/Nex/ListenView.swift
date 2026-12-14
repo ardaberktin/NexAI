@@ -90,10 +90,30 @@ struct CitationButtons: View {
     let open: (String) async -> Void
 
     var body: some View {
-        ForEach(Array(sources.enumerated()), id: \.offset) { index, identifier in
-            Button("Open source \(index + 1)", systemImage: "doc.text.magnifyingglass") {
-                Task { await open(identifier) }
+        if !sources.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(Array(sources.enumerated()), id: \.offset) { index, identifier in
+                        if let url = URL(string: identifier), url.scheme == "https" {
+                            Link(destination: url) {
+                                Label(url.host() ?? "Page", systemImage: "arrow.up.right")
+                                    .font(.caption.weight(.medium)).padding(.horizontal, 10).padding(.vertical, 8)
+                                    .background(.quaternary, in: Capsule())
+                            }
+                        } else {
+                            Button {
+                                Task { await open(identifier) }
+                            } label: {
+                                Label("Source \(index + 1)", systemImage: "doc.text.magnifyingglass")
+                                    .font(.caption.weight(.medium)).padding(.horizontal, 10).padding(.vertical, 8)
+                                    .background(.quaternary, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
+            .scrollIndicators(.hidden)
         }
     }
 }

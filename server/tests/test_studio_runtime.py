@@ -1,0 +1,61 @@
+import asyncio
+import unittest
+from threading import Barrier
+from unittest.mock import AsyncMock, patch
+
+import httpx
+
+from nex.live.dialogue import Dialogue
+from nex.web_html import Page
+from nex.web_intent import WebRequest
+from nex.web_search import diverse_pages, lookup
+from nex.web_transport import WebReadError
+
+
+class StudioRuntimeTests(unittest.TestCase):
+    def test_parallel_reads_keep_citation_order_and_partial_results(self):
+        pages = [Page(str(i), f"https://site{i}.org/", "snippet") for i in range(12)]
+        barrier = Barrier(len(pages), timeout=4)
+
+        def read(url):
+            barrier.wait()
+            if url == pages[3].url:
+                raise WebReadError("blocked")
+            return Page("result", url, "body")
+
+        with patch("nex.web_search.search", return_value=pages), patch("nex.web_search.read_page", side_effect=read):
+            results = lookup(WebRequest(terms="eclipse"))
+        self.assertEqual([p.url for p in results], [p.url for p in pages])
+        self.assertEqual(results[3], pages[3])
+        self.assertIn("body", results[8].text)
+
+    def test_ranking_diversifies_hosts_and_removes_duplicate_urls(self):
+        pages = [Page("Sun", "https://example.org/"), Page("Solar eclipse", "https://example.org/news"),
+                 Page("New moon", "https://other.org/")]
+        self.assertEqual(diverse_pages(pages * 2, "solar eclipse"), [pages[1], pages[2], pages[0]])
+
+
+class ModelPriorityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_background_prefers_excalibur_and_only_retries_failure(self):
+        dialogue = Dialogue(None, "unused", "unused")
+        self.addAsyncCleanup(dialogue.close)
+        dialogue.complete = AsyncMock(side_effect=["local", httpx.ConnectError("offline"), "fallback"])
+        self.assertEqual(await dialogue.background_text([], 6), "local")
+        self.assertEqual(await dialogue.background_text([], 6), "fallback")
+        self.assertEqual([call.args[0] for call in dialogue.complete.await_args_list],
+                         [dialogue.local, dialogue.local, dialogue.mac])
+
+    async def test_stream_does_not_repeat_a_partial_response(self):
+        dialogue = Dialogue(None, "unused", "unused")
+        self.addAsyncCleanup(dialogue.close)
+
+        async def interrupted(client, messages, limit, emit, **kwargs):
+            await emit("partial")
+            raise httpx.ReadError("interrupted")
+
+        dialogue.stream_complete = AsyncMock(side_effect=interrupted)
+        emit = AsyncMock()
+        await asyncio.wait_for(dialogue.stream_background([], 5, emit), 3)
+        dialogue.stream_complete.assert_awaited_once()
+        self.assertIs(dialogue.stream_complete.await_args.args[0], dialogue.local)
+        emit.assert_awaited_once_with("partial")

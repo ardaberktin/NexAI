@@ -85,7 +85,7 @@ def validate_operation(name, tool):
     if name in {"memory", "save_memory"} and tool.get("file", "memory") not in (
             {"memory", "soul"} if name == "save_memory" else {"now", "memory", "soul"}):
         raise ValueError("Unknown memory file.")
-    needs_query = (name == "web" and "date" not in tool) or name == "save_memory" or (
+    needs_query = (name == "web" and "date" not in tool) or name in {"save_memory", "create_image"} or (
         name == "goal" and ("target" not in tool or "query" in tool))
     if needs_query and not tool.get("query", "").strip():
         raise ValueError(f"{name} requires a nonempty query.")
@@ -142,7 +142,7 @@ def validated(tools):
     mail_check_and_watch = names == {"gmail", "goal"} and any(
         tool.get("watch_provider") == "gmail" and "target" not in tool for tool in tools
     )
-    exclusive = {"screen", "goal", "manage_goal", "save_memory", "weather_city", "clock", "mail_reminder", "unavailable_account_action"}
+    exclusive = {"create_image", "screen", "goal", "manage_goal", "save_memory", "weather_city", "clock", "mail_reminder", "unavailable_account_action"}
     if len(names) > 1 and names & exclusive and not mail_check_and_watch:
         raise ValueError("Request a change or a screen inspection on its own.")
     return Plan(tuple(tools))

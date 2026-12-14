@@ -27,7 +27,7 @@ FEED_TYPES = {"text/xml", "application/xml", "application/rss+xml", "application
 MAX_BODY = 780_000
 REDIRECTS = {301, 302, 303, 307, 308}
 TLS = ssl.create_default_context()
-SLOTS = threading.BoundedSemaphore(4)
+SLOTS = threading.BoundedSemaphore(16)
 
 
 class WebReadError(Exception):

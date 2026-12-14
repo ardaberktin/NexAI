@@ -234,7 +234,21 @@
 		7EF100000000000000000502 /* WorkspaceChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000501; };
 		7EF100000000000000000503 /* WorkspaceChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000501; };
 		7EF100000000000000000602 /* WorkspaceChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000601; };
+		75DE00000000000000000002 /* ChatDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000001; };
+		75DE00000000000000000012 /* ChatImageCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000011; };
+		75DE00000000000000000022 /* ChatStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000021; };
+		75DE00000000000000000032 /* ComputerPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000031; };
+		75DE00000000000000000042 /* MemoryImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000041; };
+		75DE00000000000000000052 /* MemoryTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000051; };
+		75DE00000000000000000062 /* NexPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000061; };
 		7EF100000000000000000603 /* WorkspaceChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000601; };
+		75DE00000000000000000003 /* ChatDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000001; };
+		75DE00000000000000000013 /* ChatImageCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000011; };
+		75DE00000000000000000023 /* ChatStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000021; };
+		75DE00000000000000000033 /* ComputerPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000031; };
+		75DE00000000000000000043 /* MemoryImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000041; };
+		75DE00000000000000000053 /* MemoryTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000051; };
+		75DE00000000000000000063 /* NexPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000061; };
 		7EFC00000000000000000102 /* ChatThreadScrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC00000000000000000101; };
 		7EFC00000000000000000103 /* ChatThreadScrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC00000000000000000101; };
 		7EF100000000000000000702 /* NewsFeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000701; };
@@ -488,6 +502,13 @@
 		7EF100000000000000000401 /* WorkspaceKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceKit.swift; sourceTree = "<group>"; };
 		7EF100000000000000000501 /* WorkspaceChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChat.swift; sourceTree = "<group>"; };
 		7EF100000000000000000601 /* WorkspaceChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChatView.swift; sourceTree = "<group>"; };
+		75DE00000000000000000001 /* ChatDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDay.swift; sourceTree = "<group>"; };
+		75DE00000000000000000011 /* ChatImageCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatImageCard.swift; sourceTree = "<group>"; };
+		75DE00000000000000000021 /* ChatStudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStudio.swift; sourceTree = "<group>"; };
+		75DE00000000000000000031 /* ComputerPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComputerPanel.swift; sourceTree = "<group>"; };
+		75DE00000000000000000041 /* MemoryImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryImport.swift; sourceTree = "<group>"; };
+		75DE00000000000000000051 /* MemoryTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryTransfer.swift; sourceTree = "<group>"; };
+		75DE00000000000000000061 /* NexPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexPicture.swift; sourceTree = "<group>"; };
 		7EFC00000000000000000101 /* ChatThreadScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatThreadScrollView.swift; sourceTree = "<group>"; };
 		7EF100000000000000000701 /* NewsFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsFeedView.swift; sourceTree = "<group>"; };
 		7EFC00000000000000000201 /* NewsFeedStories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewsFeedStories.swift; sourceTree = "<group>"; };
@@ -680,6 +701,13 @@
 				7EF100000000000000000401 /* WorkspaceKit.swift */,
 				7EF100000000000000000501 /* WorkspaceChat.swift */,
 				7EF100000000000000000601 /* WorkspaceChatView.swift */,
+				75DE00000000000000000001 /* ChatDay.swift */,
+				75DE00000000000000000011 /* ChatImageCard.swift */,
+				75DE00000000000000000021 /* ChatStudio.swift */,
+				75DE00000000000000000031 /* ComputerPanel.swift */,
+				75DE00000000000000000041 /* MemoryImport.swift */,
+				75DE00000000000000000051 /* MemoryTransfer.swift */,
+				75DE00000000000000000061 /* NexPicture.swift */,
 				7EFC00000000000000000101 /* ChatThreadScrollView.swift */,
 				7EF100000000000000000701 /* NewsFeedView.swift */,
 				7EFC00000000000000000201 /* NewsFeedStories.swift */,
@@ -1053,6 +1081,13 @@
 				7EF100000000000000000402 /* WorkspaceKit.swift */,
 				7EF100000000000000000502 /* WorkspaceChat.swift */,
 				7EF100000000000000000602 /* WorkspaceChatView.swift */,
+				75DE00000000000000000002 /* ChatDay.swift */,
+				75DE00000000000000000012 /* ChatImageCard.swift */,
+				75DE00000000000000000022 /* ChatStudio.swift */,
+				75DE00000000000000000032 /* ComputerPanel.swift */,
+				75DE00000000000000000042 /* MemoryImport.swift */,
+				75DE00000000000000000052 /* MemoryTransfer.swift */,
+				75DE00000000000000000062 /* NexPicture.swift */,
 				7EFC00000000000000000102 /* ChatThreadScrollView.swift in Sources */,
 				7EF100000000000000000702 /* NewsFeedView.swift */,
 				7EFC00000000000000000202 /* NewsFeedStories.swift in Sources */,
@@ -1184,6 +1219,13 @@
 				7EF100000000000000000403 /* WorkspaceKit.swift */,
 				7EF100000000000000000503 /* WorkspaceChat.swift */,
 				7EF100000000000000000603 /* WorkspaceChatView.swift */,
+				75DE00000000000000000003 /* ChatDay.swift */,
+				75DE00000000000000000013 /* ChatImageCard.swift */,
+				75DE00000000000000000023 /* ChatStudio.swift */,
+				75DE00000000000000000033 /* ComputerPanel.swift */,
+				75DE00000000000000000043 /* MemoryImport.swift */,
+				75DE00000000000000000053 /* MemoryTransfer.swift */,
+				75DE00000000000000000063 /* NexPicture.swift */,
 				7EFC00000000000000000103 /* ChatThreadScrollView.swift in Sources */,
 				7EF100000000000000000703 /* NewsFeedView.swift */,
 				7EFC00000000000000000203 /* NewsFeedStories.swift in Sources */,

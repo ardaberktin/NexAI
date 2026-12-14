@@ -19,14 +19,33 @@ struct SettingsView: View {
     #endif
 
     @ObservedObject var model: Controller
+    @State private var query = ""
+
+    private var matchingGroups: [SettingsGroup] {
+        SettingsGroup.allCases.filter { !$0.categories(matching: query).isEmpty }
+    }
+
+    private var categories: some View {
+        ForEach(matchingGroups, id: \.self) { group in
+            Section(group.title) {
+                ForEach(group.categories(matching: query), id: \.self) { category in
+                    #if os(iOS)
+                    NavigationLink(value: category) { category.label }
+                    #else
+                    category.label.tag(category)
+                    #endif
+                }
+            }
+        }
+    }
 
     var body: some View {
         #if os(iOS)
         NavigationStack(path: $path) {
-            List(SettingsCategory.allCases, id: \.self) { category in
-                NavigationLink(value: category) { category.label }
-            }
+            List { categories }
             .listStyle(.insetGrouped)
+            .searchable(text: $query, prompt: "Search settings")
+            .overlay { if matchingGroups.isEmpty { ContentUnavailableView.search(text: query) } }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { done }
@@ -37,10 +56,10 @@ struct SettingsView: View {
         }
         #else
         NavigationSplitView {
-            List(SettingsCategory.allCases, id: \.self, selection: $selection) { category in
-                category.label
-            }
+            List(selection: $selection) { categories }
             .listStyle(.sidebar)
+            .searchable(text: $query, prompt: "Search settings")
+            .overlay { if matchingGroups.isEmpty { ContentUnavailableView.search(text: query) } }
             .navigationTitle("Settings")
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
@@ -63,6 +82,24 @@ struct SettingsView: View {
     #endif
 }
 
+private enum SettingsGroup: String, CaseIterable {
+    case preferences, connections, devices
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .preferences: "Preferences"
+        case .connections: "Accounts & connections"
+        case .devices: "Devices & models"
+        }
+    }
+
+    func categories(matching query: String) -> [SettingsCategory] {
+        SettingsCategory.allCases.filter {
+            $0.group == self && (query.isEmpty || $0.name.localizedStandardContains(query))
+        }
+    }
+}
+
 enum SettingsCategory: CaseIterable, Hashable {
     case workspace
     case speech
@@ -77,7 +114,20 @@ enum SettingsCategory: CaseIterable, Hashable {
     case watch
     #endif
 
-    var title: LocalizedStringKey {
+    fileprivate var group: SettingsGroup {
+        switch self {
+        case .workspace, .speech, .notifications, .privacy: .preferences
+        case .accounts, .nexAccount, .mcp: .connections
+        case .models, .excalibur: .devices
+        #if os(iOS)
+        case .watch: .devices
+        #endif
+        }
+    }
+
+    var title: LocalizedStringKey { LocalizedStringKey(name) }
+
+    fileprivate var name: String {
         switch self {
         case .workspace: "Workspace"
         case .speech: "Voice & Recording"

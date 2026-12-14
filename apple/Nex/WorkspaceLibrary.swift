@@ -2,7 +2,8 @@ import SwiftUI
 
 struct WorkspaceLibrary: View {
     @ObservedObject var model: Controller
-    @State private var media = false
+    private enum LibrarySection { case files, media, images }
+    @State private var section: LibrarySection = .files
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,23 +21,24 @@ struct WorkspaceLibrary: View {
             .frame(maxWidth: .infinity)
             #endif
 
-            if media {
-                ArchiveView(model: model, mediaOnly: true)
-            } else {
-                GoalArtifactList(model: model)
+            switch section {
+            case .files: GoalArtifactList(model: model)
+            case .media: ArchiveView(model: model, mediaOnly: true)
+            case .images: ImageLibrary(model: model, privacy: model.privacy)
             }
         }
         #if os(macOS)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { libraryPicker.frame(width: 150) }
+            ToolbarItem(placement: .primaryAction) { libraryPicker.frame(width: 235) }
         }
         #endif
     }
 
     private var libraryPicker: some View {
-        Picker("Library", selection: $media) {
-            Text("Files").tag(false)
-            Text("Media").tag(true)
+        Picker("Library", selection: $section) {
+            Text("Files").tag(LibrarySection.files)
+            Text("Media").tag(LibrarySection.media)
+            Text("Images").tag(LibrarySection.images)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
