@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from ..goal_writing import json_object, model_messages, yes_no
 from ..store import excerpt
+from ..web_evidence import prompt_pages
 from ..web_grounding import CITATION, VERIFY_WEB, supported_answer
 from .tools import Evidence, bounded
 
@@ -91,7 +92,7 @@ async def cited_answer(turn, web, generate, *, approvals=()):
              "properties": {"sentence": {"type": "string"}, "page": {"enum": list(pages)}, "quotation": {"type": "string"}}}
     schema = {"type": "object", "additionalProperties": False, "required": ["claims"],
               "properties": {"claims": {"type": "array", "maxItems": 6, "items": claim}}}
-    data = {"question": turn.text, "history": turn.prompt()["history"], "language": turn.language, "pages": bounded(web.data, 4300)}
+    data = {"question": turn.text, "history": turn.prompt()["history"], "language": turn.language, "pages": prompt_pages(web.data, 4300, turn.text)}
     instructions = CITE_ANSWER
     if approvals:
         data["awaiting_owner_decision"] = approvals

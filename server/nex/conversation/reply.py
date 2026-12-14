@@ -74,7 +74,7 @@ from .reply_instructions import (
 from .schedule_pattern import unsupported_schedule
 from .skill_tool import call_skill
 from .thinking import ThinkingUnavailable, considered_context
-from .tools import Evidence, bounded, fetch
+from .tools import Evidence, fetch, tool_context
 from .verify_tool_reply import verify_or_revise
 from .web_citations import followup_issue, merge_pages, review_web_reply, verified_web
 from .word_order import comparison_task
@@ -239,7 +239,7 @@ async def collect(store, turn, plan, generate, private, coordinates):
                 break
     if pdf_tool:
         budget = min(4300, 6800 // max(1, len(evidence)))
-        inputs = {name: bounded(item.data, budget) for name, item in evidence.items()}
+        inputs = tool_context(evidence, budget, turn.text)
         result = await create_pdf(store, turn, pdf_tool, inputs, generate)
         evidence["create_pdf"] = Evidence(result, engine="create_pdf")
     return evidence
@@ -401,8 +401,7 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         text = await generate(model_messages(instructions, data), tokens)
         return text.strip() if isinstance(text, str) else ""
     budget = min(4300, 6800 // max(1, len(evidence)))
-    data = {"spoken": turn.spoken, "clarify_transcript": clarify, "tools": {
-        name: bounded(item.data, budget) for name, item in evidence.items()}, **turn.prompt()}
+    data = {"spoken": turn.spoken, "clarify_transcript": clarify, "tools": tool_context(evidence, budget, turn.text), **turn.prompt()}
     if not evidence:
         data["goal_schedule_capabilities"] = {
             "fixed_intervals_minutes": list(FREQUENCIES[1:]), "single_weekly_weekday": True,
