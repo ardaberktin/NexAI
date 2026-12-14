@@ -12,6 +12,7 @@ from ..conversation.goal_context import routing_titles, with_goal_state
 from ..conversation.plan import validated
 from ..conversation.reply import reply, spoken_text
 from ..conversation.sync import execute, generator, make_turn, select
+from ..live.sentence_playback import SentencePlayback
 from ..live.weather_location import Coordinates
 from ..personal_learning import enqueue_context
 from ..store import now
@@ -50,6 +51,7 @@ def answer(assistant, state, identifier, device, text, preference, zone, *, jour
     private = needs_unlock(turn, plan, force)
     if lookup_only and (private or not can_preflight(plan)):
         return None
+    playback = SentencePlayback(emit) if spoken else None
     if private:
         result = handoff(assistant, turn, plan, asked_at=asked_at, speaker=speaker, spoken=spoken)
         if spoken:
@@ -58,8 +60,10 @@ def answer(assistant, state, identifier, device, text, preference, zone, *, jour
         return location_request(turn)
     else:
         coordinates = Coordinates.for_turn(identifier, location) if location is not None and plan.location else None
-        result = execute(assistant, turn, plan, coordinates=coordinates)
-    if emit and (speech := spoken_text(result)):
+        result = execute(assistant, turn, plan, coordinates=coordinates, playback=playback)
+    if playback:
+        playback.finish(result)
+    elif emit and (speech := spoken_text(result)):
         emit(speech, result["language"])
     return result | {"public_voice": True} if spoken else result
 

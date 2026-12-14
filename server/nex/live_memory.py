@@ -55,7 +55,7 @@ class LiveMemory(Store):
                 self.add_memory(db, "q-" + turn.id, started, "question", turn.device, turn.text)
                 # A reconnect can arrive before the phone finishes uploading the clip.
                 sources = list(dict.fromkeys([turn.id, *result["sources"]])) if turn.archived else result["sources"]
-                self.add_memory(db, "a-" + turn.id, started if turn.archived else now(), "answer", turn.device,
+                self.add_memory(db, "a-" + turn.id, started, "answer", turn.device,
                                 result["text"], sources, result["engine"], recall_cursor=result.get("recall_cursor"))
 
     def stage_result(self, db, identifier, device, transcript, reply):

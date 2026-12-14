@@ -85,7 +85,12 @@ struct Reply: Codable, Sendable {
     var goalId: String? = nil
     var approvalNotice: String? = nil
 
-    var voiceText: String { engine == "private_request" ? approvalNotice ?? "" : text }
+    var spokenText: String? = nil
+
+    var voiceText: String {
+        if engine == "private_request" { return approvalNotice ?? "" }
+        return spokenText ?? text
+    }
 
     var statusMessage: String? {
         switch engine {
@@ -99,6 +104,7 @@ struct Reply: Codable, Sendable {
 
 struct VoiceStreamEvent: Decodable {
     let kind: String
+    let speechComplete: Bool?
     let audio: Data?
     let reply: Reply?
     let state: String?

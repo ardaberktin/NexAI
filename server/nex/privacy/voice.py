@@ -27,4 +27,4 @@ async def with_approval_notice(result, generate):
 def voice_reply_text(result):
     if result.get("engine") == "private_request":
         return result.get("approval_notice") or ""
-    return result.get("text", "")
+    return result.get("spoken_text", result.get("text", ""))

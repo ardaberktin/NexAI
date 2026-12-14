@@ -251,7 +251,7 @@ final class NexAPI {
 
     @MainActor
     func watchVoice(_ id: String, receiveChime: () -> Void,
-                    receiveAudio: (Data) throws -> Void) async throws -> VoiceStreamEvent {
+                    receiveAudio: (Data, Bool) throws -> Void) async throws -> VoiceStreamEvent {
         try await checkPrivacyVersion()
         let request = try makeRequest("/v1/recordings/\(id)/voice-stream", method: "GET", timeout: 130)
         let (stream, response) = try await session.bytes(for: request)
@@ -265,7 +265,7 @@ final class NexAPI {
                 receiveChime()
                 continue
             }
-            if let audio = event.audio { try receiveAudio(audio) }
+            if let audio = event.audio { try receiveAudio(audio, event.speechComplete == true) }
         }
         throw URLError(.networkConnectionLost)
     }

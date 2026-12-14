@@ -76,7 +76,8 @@ class CompletionLimitTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(evidence["tools"]["weather"], weather)
             self.assertEqual(evidence["history"][-1]["content"], "It was sunny.")
             self.assertGreater(retry["max_tokens"], first["max_tokens"])
-            self.assertEqual(retry, first | {"max_tokens": retry["max_tokens"]})
+            self.assertTrue(first["stream"])
+            self.assertEqual(retry, first | {"max_tokens": retry["max_tokens"], "stream": False})
 
     async def test_stream_retry_can_only_extend_the_already_delivered_prefix(self):
         prefix = "Water condenses. It forms"
@@ -87,7 +88,7 @@ class CompletionLimitTests(unittest.IsolatedAsyncioTestCase):
         text = await self.dialogue.complete(self.dialogue.local, self.messages, 64, on_delta=playback.writer([], "en"))
         playback.finish({"text": text, "language": "en"})
         self.assertEqual(text, answer)
-        self.assertEqual("".join(speech), answer)
+        self.assertEqual(speech, ["Water condenses."])
         self.assertEqual(playback.raw, answer)
         self.assertEqual([body["stream"] for body in self.requests], [True, False])
 

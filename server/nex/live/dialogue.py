@@ -1,12 +1,13 @@
 """Keep interactive generation separate from queued archive work."""
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from time import monotonic
 
 import httpx
 
+from ..conversation.public_dialogue import SPOKEN, VOICE_OPENING
 from ..conversation.routing_prompt import CHAT_ROUTE, VOICE_ROUTE
 from ..daybook import DayContext
 from ..goal_writing import model_messages
@@ -23,6 +24,7 @@ from ..model_context import (
     thinking_options,
 )
 from ..model_output import CompletionLimit, CompletionStream
+from .chat_writer import INTERRUPTED, PendingChat, finish_when_idle, until_voice
 from .public_reply import public_reply
 from .voice_priority import VoicePriority
 from .weather_location import Coordinates
@@ -43,6 +45,7 @@ class Turn:
     location_requested: bool = False
     thinking_mode: str = "off"
     streaming_public: bool = False
+    speech_ready: asyncio.Event = field(default_factory=asyncio.Event)
 
 
 def reply(text, language, sources=(), engine="local_model"):
@@ -59,6 +62,7 @@ class Dialogue:
         self.mac = self.client(mac_socket) if mac_socket else None
         self.local_model_id = local_model_id
         self.local_context = DEFAULT_CONTEXT
+        self.pending_chat = PendingChat()
         self.background_slot = asyncio.Lock()
         self.priority_waiters = 0
         self.priority_done = asyncio.Event()
@@ -77,6 +81,7 @@ class Dialogue:
 
     async def close(self):
         self.priority.update(self.priority_token, False)
+        await self.pending_chat.close()
         await self.local.aclose()
         if self.mac:
             await self.mac.aclose()
@@ -94,7 +99,7 @@ class Dialogue:
                 # Prime only the static instruction prefix. No account, request or
                 # generated answer is loaded or retained by the application.
                 if self.local_model_id and self.local_model_id() == "qwen-3.5-4b" and self.local_context >= 4096:
-                    for instructions in (VOICE_ROUTE, CHAT_ROUTE):
+                    for instructions in (SPOKEN + VOICE_OPENING, VOICE_ROUTE, CHAT_ROUTE):
                         await self.complete(self.local, model_messages(instructions, {}), 1, immediate=True)
                 else:
                     await self.complete(self.local, [{"role": "user", "content": "Say ready."}], 4, immediate=True)
@@ -276,10 +281,11 @@ class Dialogue:
                     if client is None or sent:
                         break
                     try:
-                        result = await self.stream_complete(
-                            client, messages, limit, forward, temperature=temperature, thinking=thinking,
-                            reasoning_effort=reasoning_effort,
-                        )
+                        options = {"temperature": temperature, "thinking": thinking, "reasoning_effort": reasoning_effort}
+                        stream = self.stream_complete(client, messages, limit, forward, **options)
+                        result = await until_voice(stream, self.become_busy)
+                        if result is INTERRUPTED:
+                            result = await finish_when_idle(self, client, messages, limit, **options)
                         if result:
                             return result
                     except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
@@ -309,17 +315,7 @@ class Dialogue:
             return ""
 
     async def local_background(self, messages, limit, **options):
-        while True:
-            await self.idle.wait()
-            request = asyncio.create_task(self.complete(self.local, messages, limit, **options))
-            interrupt = asyncio.create_task(self.become_busy.wait())
-            try:
-                await asyncio.wait((request, interrupt), return_when=asyncio.FIRST_COMPLETED)
-                if request.done():
-                    return request.result()
-            except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
-                return ""
-            finally:
-                request.cancel()
-                interrupt.cancel()
-                await asyncio.gather(request, interrupt, return_exceptions=True)
+        try:
+            return await finish_when_idle(self, self.local, messages, limit, **options)
+        except (httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
+            return ""

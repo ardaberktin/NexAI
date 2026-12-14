@@ -241,6 +241,8 @@ final class LiveConversation {
             playbackFinished?.cancel()
             audio?.interrupt()
             onState?(.listening)
+        case "speech_end":
+            if event.id == currentTurnID { showListeningAfterPlayback() }
         case "reply", "background":
             guard let id = event.id, id == currentTurnID else { return }
             if let reply = event.reply { onReply?(id, reply) }

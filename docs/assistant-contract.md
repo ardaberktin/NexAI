@@ -70,7 +70,10 @@ Typed Chat accepts an optional `thinking_mode` of `auto`, `on`, or `off`. Auto a
 
 Live Conversation has its own device preference and defaults to Off. Off sends the question directly through the usual tool and answer workflow with native thinking disabled. On adds a reasoning review, and Auto lets Nex decide for each question from the conversation and available evidence. The live WebSocket accepts `thinking_mode` at startup and advertises `thinking_mode_supported` in its ready event. A client can then send `{"kind":"thinking_mode","mode":"auto"}` (or `on` or `off`) before its next question. Each question keeps the mode it started with through playback, private approval, and recording retries. Watch voice questions carry that choice through the paired iPhone. Older live clients receive Off by default.
 
-For a public spoken question that needs reasoning, the reviewer weighs the listener’s stated constraints and writes a playback-ready answer. Only the spoken answer is released. Tool-backed replies use the review alongside the authorized tool results and their usual verification.
+For a public spoken question that needs reasoning, the reviewer weighs the listener’s stated constraints,
+writes a short playback-ready answer and decides whether to expand it in Chat. Only the public answer
+and finished Chat text leave generation. Tool-backed replies use the authorized results and their usual
+verification.
 
 During continuous recording a Mac or iPhone can request early pickup with `early_pickup=1` alongside
 `wake_chime=1` on the listen socket. After the server confirms `early_pickup`, the device may send a
@@ -82,8 +85,10 @@ audio without adding it to the archive again. Older clients and servers retain t
 
 An automatically opened live conversation can also request early pickup for idle follow-ups. A cue
 alone never interrupts playback, publishes a transcript, or authorizes work. An ordinary public
-answer can start playing at a completed sentence boundary. Private handoffs, tool results and
-reasoning reviews still wait for their complete checked output.
+answer starts with a self-contained sentence for playback. The same writer can continue with details
+for Chat while the device speaks. A current weather answer can stream after receiving the weather
+result. Web answers still wait for citation verification. A private handoff can play only its public
+approval notice. Explicit read-aloud uses the selected message.
 
 During a live reply, microphone activity starts a candidate turn. Mac and iPhone send
 `playback_pause: true` at startup. Sustained speech can then pause queued playback with
@@ -97,6 +102,13 @@ A live question routed to shared Chat is saved before tools and answer generatio
 Until routing completes, the transcript appears as a device-local preview in the unlocked
 workspace. When the user interrupts a public answer during generation, the sent phrases
 remain available to follow-ups in that conversation. Only completed answers enter shared Chat.
+
+Live and recorded public voice replies carry the full answer in `text` and optional automatic playback
+in `spoken_text`. Earlier receipts without that field retain their original behavior. A live `speech_end`
+event or a recorded `speech_complete` flag lets devices finish playback while the writer is still
+working. A new live turn takes priority over unfinished writing. After the opening is released, the
+public writer may finish in the background using the same model and request. It cannot rerun tools,
+replace the spoken opening or send more audio. The saved answer stays with the original question.
 
 Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.
 

@@ -5,6 +5,8 @@ import logging
 import re
 from time import monotonic
 
+from ..voice_stream import SpeechChunks
+
 LOG = logging.getLogger(__name__)
 
 
@@ -17,12 +19,14 @@ class ReplyAudio:
         self.sent = []
 
     def enqueue(self, text, language):
-        self.phrases.put_nowait((text, language))
+        chunks = SpeechChunks(lambda part, lang: self.phrases.put_nowait((part, lang)))
+        chunks.add(text, language)
+        chunks.flush(language, final=True)
 
     def finish(self):
         self.phrases.put_nowait(None)
 
-    async def play(self):
+    async def play(self, on_drained=None):
         while (phrase := await self.phrases.get()) is not None:
             text, language = phrase
             # Keep formatting in the archive, not the synthesizer.
@@ -38,3 +42,5 @@ class ReplyAudio:
                         LOG.debug("Voice reply accepted_to_first_audio_ms=%.0f", (monotonic() - self.started) * 1000)
                     self.sent.append(text)
                     first = False
+            if on_drained and self.phrases.empty():
+                await on_drained()

@@ -54,7 +54,7 @@ class VoiceStreams:
         self._publish(identifier, {"kind": "chime"}, restart=True)
 
     def publish(self, identifier, text, language):
-        self._publish(identifier, {"kind": "speech", "text": text, "language": language})
+        self._publish(identifier, {"kind": "speech", "text": text, "language": language, "speech_complete": True})
 
     def _publish(self, identifier, event, *, restart=False):
         with self.changed:

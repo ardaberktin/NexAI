@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from nex.conversation.plan import choose
+from nex.conversation.public_dialogue import SPOKEN, VOICE_OPENING
 from nex.conversation.reply import run
 from nex.conversation.routing_prompt import CHAT_ROUTE, VOICE_ROUTE
 from nex.conversation.sync import make_turn
@@ -110,8 +111,9 @@ class ChatLatencyTests(unittest.IsolatedAsyncioTestCase):
         dialogue.local.get = AsyncMock(return_value=Mock(is_success=False))
         dialogue.complete = AsyncMock()
         await dialogue.wait_ready()
-        self.assertEqual(dialogue.complete.await_count, 2)
-        for call, prefix in zip(dialogue.complete.await_args_list, (VOICE_ROUTE, CHAT_ROUTE), strict=True):
+        prefixes = (SPOKEN + VOICE_OPENING, VOICE_ROUTE, CHAT_ROUTE)
+        self.assertEqual(dialogue.complete.await_count, len(prefixes))
+        for call, prefix in zip(dialogue.complete.await_args_list, prefixes, strict=True):
             client, messages, limit = call.args
             self.assertIs(client, dialogue.local)
             self.assertEqual(messages, [{"role": "system", "content": prefix}, {"role": "user", "content": "{}"}])

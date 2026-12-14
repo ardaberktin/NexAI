@@ -12,6 +12,7 @@ from ..mcp.connections import catalog
 from ..model_context import messages_for_mode
 from ..privacy.requests import queue
 from ..privacy.voice import with_approval_notice
+from .chat_writer import INTERRUPTED, finish_when_idle, until_voice
 from .sentence_playback import SentencePlayback
 
 
@@ -19,25 +20,46 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
     turn = ConversationTurn(voice.id, voice.device, voice.text, voice.language, voice.zone, voice.started,
                             history=history, journal=voice.journal, spoken=True, exclude=voice.id,
                             thinking_mode=getattr(voice, "thinking_mode", "off"))
-    playback = SentencePlayback(emit)
+    released = getattr(voice, "speech_ready", None)
+
+    def speak(text, language):
+        emit(text, language)
+        if released is not None and voice.streaming_public:
+            dialogue.leave()
+            released.set()
+
+    playback = SentencePlayback(speak)
+
+    async def complete(client, prompt, tokens, on_delta):
+        if not on_delta:
+            return await dialogue.complete(client, prompt, tokens, temperature=0)
+        request = dialogue.complete(client, prompt, tokens, temperature=0, on_delta=on_delta)
+        if released is None:
+            return await request
+        text = await until_voice(request, dialogue.become_busy, released=released)
+        if text is INTERRUPTED:
+            async with dialogue.background_slot:
+                return await finish_when_idle(dialogue, client, prompt, tokens, temperature=0)
+        return text
 
     async def generate(messages, tokens, *, on_delta=None):
         prompt = messages_for_mode(messages, turn.thinking_mode)
-        options = {"on_delta": on_delta} if on_delta else {}
         relay = getattr(dialogue, "mac", None)
         try:
-            text = await dialogue.complete(dialogue.local, prompt, tokens, temperature=0, **options)
+            text = await complete(dialogue.local, prompt, tokens, on_delta)
         except (httpx.HTTPError, IndexError, KeyError, TypeError, ValueError):
             # Never splice a second writer onto a partially delivered answer.
-            if not relay or (on_delta and playback.raw):
+            if not relay or (on_delta and (playback.raw or playback.sent)):
                 raise
             text = None
-        if text or not relay or (on_delta and playback.raw):
+        if text or not relay or (on_delta and (playback.raw or playback.sent)):
             return text
-        return await dialogue.complete(relay, prompt, tokens, temperature=0, **options)
+        return await complete(relay, prompt, tokens, on_delta)
 
-    async def stream_answer(messages, tokens, history):
+    async def stream_answer(messages, tokens, history, *, reviewed=None):
         voice.streaming_public = True
+        if reviewed:
+            playback.reviewed_answer(reviewed, turn.language)
         return await generate(messages, tokens, on_delta=playback.writer(history, turn.language))
 
     if read_clock and not turn.journal:

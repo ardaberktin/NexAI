@@ -1,4 +1,4 @@
-"""Turn authorized evidence into one answer for speech and Chat."""
+"""Compose Chat from authorized evidence and release eligible voice openings early."""
 import asyncio
 import re
 from urllib.parse import quote
@@ -46,6 +46,7 @@ from .plan import Plan, validated
 from .public_dialogue import (
     SPOKEN_CLARIFY,
     SPOKEN_WEATHER,
+    VOICE_OPENING,
     conversation_context,
     writing_task,
 )
@@ -81,6 +82,7 @@ from .reply_instructions import (
 )
 from .schedule_pattern import unsupported_schedule
 from .skill_tool import call_skill
+from .spoken_thinking import CHAT_FROM_REVIEW
 from .thinking import ThinkingUnavailable, considered_context
 from .tools import Evidence, fetch, tool_context
 from .verify_tool_reply import verify_or_revise
@@ -549,7 +551,7 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions, data = task
         if turn.recalled_chat is not None:
             data = data | {"recalled_chat": turn.recalled_chat}
-    if not turn.spoken and (public_conversation or data.get("web_coverage") == "explain_each"):
+    if public_conversation or data.get("web_coverage") == "explain_each":
         tokens = 1200
     if turn.goal_update and (work := turn.goal_update.get("requested_work")) and not evidence:
         instructions, data = with_preferences(DELIVER_GOAL_REPLY, {
@@ -560,12 +562,20 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions += "\n" + GOAL_FOLLOW_UP
     decision = evidence["web"].web_decision if web_only else None
     instructions, data = await considered_context(turn, generate, instructions, data, decision=decision)
-    messages = _with_attachments(model_messages(instructions, data), turn.attachments)
-    # The reviewer writes a playback-ready answer for an ordinary public conversation.
     reviewed_voice = data.get("working_brief") if public_conversation and turn.spoken else None
+    if turn.spoken and public_context and not clarify and not reviewed_voice:
+        if web_only:
+            instructions += "\nMake the first claim's sentence a short spoken answer with the key finding and its scope."
+        else:
+            instructions += VOICE_OPENING
+    messages = _with_attachments(model_messages(instructions, data), turn.attachments)
     if isinstance(reviewed_voice, dict):
         text = reviewed_voice["spoken_answer"]
-    elif public_conversation and turn.spoken and stream_answer and not turn.recalled_chat:
+        if stream_answer and reviewed_voice.get("expand_in_chat") is True and not repeats_previous_reply(original_context, text):
+            text = await stream_answer(model_messages(CHAT_FROM_REVIEW, data), tokens, original_context["history"],
+                                       reviewed=text)
+    elif stream_answer and turn.spoken and public_context and not turn.recalled_chat and (
+            public_conversation or evidence.keys() == {"weather"}):
         text = await stream_answer(messages, tokens, original_context["history"])
     elif web_only and not turn.attachments:
         text = await web_draft(instructions, data, generate, tokens)
@@ -667,7 +677,7 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None, s
     try:
         text = await compose(turn, evidence, generate, clarify=plan.clarify, clarification_tool=plan.clarification_tool,
                              preferences=preferences, active_memory=active_memory, verify_actions=verify_actions,
-                             stream_answer=None if private or plan.tools else stream_answer)
+                             stream_answer=None if private else stream_answer)
     except ThinkingUnavailable:
         text = ""
     if text is None:

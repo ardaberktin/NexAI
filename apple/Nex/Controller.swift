@@ -702,9 +702,13 @@ final class Controller: ObservableObject {
                 let result = try await connection.watchVoice(queued.id, receiveChime: {
                     guard !chimed, self.api === connection, self.canPlayStream(queued) else { return }
                     chimed = self.capture.questionChime.play()
-                }) { audio in
+                }) { audio, finished in
                     guard self.api === connection, playStream else { return }
                     playStream = try self.playStreamAudio(audio, clip: queued)
+                    if finished, self.speakingStream == queued.id {
+                        self.speech.endAudioStream()
+                        playStream = false
+                    }
                 }
                 guard self.api === connection else { return }
                 if let answer = result.reply {

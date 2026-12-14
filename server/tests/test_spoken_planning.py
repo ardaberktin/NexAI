@@ -8,6 +8,7 @@ from nex.conversation.public_dialogue import (
     REWRITE,
     SPOKEN_CLARIFY,
     SPOKEN_WEATHER,
+    VOICE_OPENING,
 )
 from nex.conversation.reply import compose
 from nex.conversation.routing_prompt import route_turn
@@ -72,5 +73,5 @@ class SpokenPlanningTests(unittest.IsolatedAsyncioTestCase):
         await compose(turn("Put that another way.", history=history), {}, generate)
         first, _, last = generate.await_args_list
         self.assertEqual(first.args[0][0]["content"], CHOOSE_REVISION)
-        self.assertEqual(last.args[0][0]["content"], REWRITE)
+        self.assertEqual(last.args[0][0]["content"], REWRITE + VOICE_OPENING)
         self.assertEqual(json.loads(last.args[0][1]["content"])["previous_answer"], history[1]["text"])

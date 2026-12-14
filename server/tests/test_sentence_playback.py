@@ -79,7 +79,7 @@ class SentencePlaybackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(spoken, ["About 3.14."])
         await write(" use a fraction.\n\n```python\nprint(3.14)\n```")
         voice.finish({"language": "en", "text": voice.raw})
-        self.assertEqual("".join(spoken).strip(), "About 3.14. You can also use a fraction.")
+        self.assertEqual(spoken, ["About 3.14."])
 
     async def test_rejected_repeated_answer_cannot_be_heard(self):
         spoken = Mock()
@@ -134,6 +134,7 @@ class SentencePlaybackTests(unittest.IsolatedAsyncioTestCase):
             resume.set()
             result, _ = await pending
         self.assertEqual(result["text"], "The first sentence. The second sentence.")
-        self.assertEqual(spoken, [("The first sentence.", "en"), ("The second sentence.", "en")])
+        self.assertEqual(result["spoken_text"], "The first sentence.")
+        self.assertEqual(spoken, [("The first sentence.", "en")])
         self.assertEqual(sum(item["stream"] for item in requests), 1)
         self.assertIn(turn.text, str(requests[-1]["messages"]))

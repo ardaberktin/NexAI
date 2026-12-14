@@ -18,10 +18,11 @@ def generator(assistant, turn):
 
     options = {"thinking": turn.thinking} if turn.thinking is not None else {}
 
-    async def generate(messages, tokens):
+    async def generate(messages, tokens, *, on_delta=None):
         messages = messages_for_mode(messages, turn.thinking_mode)
+        stream = {"on_delta": on_delta} if on_delta else {}
         value = await asyncio.to_thread(assistant.generate_conversation, messages, config, turn.language,
-                                        tokens, None, use_warm=True, temperature=0, **options)
+                                        tokens, None, use_warm=True, temperature=0, **stream, **options)
         return value if isinstance(value, str) else None
     return generate
 
@@ -32,5 +33,13 @@ def select(assistant, turn, *, recall=None):
     return asyncio.run(choose(turn, generator(assistant, turn), recall=recall))
 
 
-def execute(assistant, turn, plan, **options):
-    return asyncio.run(run(assistant.store, turn, plan, generator(assistant, turn), **options))
+def execute(assistant, turn, plan, *, playback=None, **options):
+    generate = generator(assistant, turn)
+
+    async def stream_answer(messages, tokens, history, *, reviewed=None):
+        if reviewed:
+            playback.reviewed_answer(reviewed, turn.language)
+        return await generate(messages, tokens, on_delta=playback.recorded_writer(history, turn.language))
+
+    return asyncio.run(run(assistant.store, turn, plan, generate,
+                           stream_answer=stream_answer if playback else None, **options))

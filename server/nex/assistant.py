@@ -34,7 +34,7 @@ class Assistant:
         return chat(self, request_id, device, query, preference, zone, journal=journal, lookup_only=lookup_only)
 
     def generate_conversation(self, messages, config, language, limit, on_speech, *, use_warm, temperature=None,
-                              thinking=None):
+                              thinking=None, on_delta=None):
         if self.engines is None:
             return None
         chunks = SpeechChunks(on_speech) if on_speech is not None else None
@@ -43,9 +43,12 @@ class Assistant:
         def forward(text):
             nonlocal streamed
             streamed = True
-            chunks.add(text, language)
+            if on_delta:
+                on_delta(text)
+            elif chunks:
+                chunks.add(text, language)
 
-        stream = {"on_text": forward} if chunks else {}
+        stream = {"on_text": forward} if chunks or on_delta else {}
         sampling = {"temperature": temperature} if temperature is not None else {}
         with self.interactive:
             try:

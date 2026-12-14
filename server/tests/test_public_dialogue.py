@@ -4,7 +4,14 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from nex.conversation.plan import Turn
-from nex.conversation.public_dialogue import CHOOSE_REVISION, FOLLOW_UP, PUBLIC, REWRITE
+from nex.conversation.public_dialogue import (
+    CHOOSE_REVISION,
+    FOLLOW_UP,
+    PUBLIC,
+    REWRITE,
+    SPOKEN,
+    VOICE_OPENING,
+)
 from nex.conversation.quantity_comparison import (
     CHOOSE_EVIDENCE,
     CONTINUE,
@@ -74,7 +81,7 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
         generate = AsyncMock(side_effect=['{"mode":"follow_up"}', "The study room would keep everyone dry."])
         self.assertEqual(await compose(self.turn, {}, generate), "The study room would keep everyone dry.")
         message = generate.await_args.args[0]
-        self.assertEqual(message[0]["content"], FOLLOW_UP)
+        self.assertEqual(message[0]["content"], SPOKEN + VOICE_OPENING)
         context = json.loads(message[1]["content"])
         self.assertEqual([item["content"] for item in context["history"]], [item["text"] for item in self.turn.history])
         self.assertEqual((context["question"], context["spoken"]), (self.turn.text, True))
@@ -167,7 +174,7 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
                                                   choice, "The reading room."])
                 self.assertEqual(await compose(self.turn, {}, generate), "The reading room.")
                 instructions, message = generate.await_args.args[0]
-                self.assertEqual(instructions["content"], CONTINUE)
+                self.assertEqual(instructions["content"], CONTINUE + VOICE_OPENING)
                 context = json.loads(message["content"])
                 self.assertEqual((context["previous_answer"], context["latest_request"], context["spoken"]),
                                  (self.turn.history[1]["text"], self.turn.text, True))

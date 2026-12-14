@@ -16,6 +16,7 @@ from ..voice_chime import CHIME_PCM
 from ..wake import next_wake_body, spoken_wake_body
 from . import OUTPUT_RATE
 from .attention import confirm_wake_transcript, possible_request
+from .chat_writer import live_answer
 from .control import control_payload
 from .device_clock import DeviceClockTurn
 from .dialogue import Turn, reply
@@ -56,6 +57,7 @@ class Session:
                                on_sustained=self.pause_reply if playback_pause else None,
                                on_words=self.chime_for_words if local_chime and gate is None else None)
         self.playback = None
+        self.speech_finished = False
         self.history = []
         self.sending = asyncio.Lock()
         self.closed = False
@@ -66,7 +68,7 @@ class Session:
         self.output_ready.set()
 
     def responding(self):
-        return self.playback is not None and not self.playback.done()
+        return not self.speech_finished and self.playback is not None and not self.playback.done()
 
     def timed_out(self):
         return (not self.input.turn_id and not self.responding()
@@ -193,6 +195,7 @@ class Session:
             await self.send_audio(CHIME_PCM)
 
     def start_reply(self, turn, audio):
+        self.speech_finished = False
         self.playback = asyncio.create_task(self.respond(turn, audio))
 
     def control_result(self, raw):
@@ -246,6 +249,9 @@ class Session:
         await self.event("stop_audio")
 
     def remember(self, turn, result):
+        if self.history and self.history[-1].get("id") == "a-" + turn.id:
+            self.history[-1] = {"kind": "answer", "id": "a-" + turn.id, **result}
+            return
         self.history.append({"kind": "question", "id": "q-" + turn.id, "text": turn.text,
                              "started": time_key(turn.started)})
         self.history.append({"kind": "answer", "id": "a-" + turn.id, **result})
@@ -253,7 +259,14 @@ class Session:
 
     async def respond(self, turn, audio):
         output = ReplyAudio(self.speech, self.send_audio)
-        speaking = asyncio.create_task(output.play())
+
+        async def drained():
+            if turn.speech_ready.is_set() and output.sent:
+                self.speech_finished = True
+                self.remember(turn, reply(" ".join(output.sent), turn.language))
+                await self.event("speech_end", id=turn.id)
+
+        speaking = asyncio.create_task(output.play(drained))
         clock = asyncio.create_task(self.read_clock(turn.id)) if self.clock_supported else None
 
         async def clock_reading(identifier):
@@ -266,9 +279,8 @@ class Session:
             history = self.history.copy()
             locate = self.locate_weather if self.weather_location_supported else None
             try:
-                result, _ = await self.dialogue.live_reply(
-                    turn, history, output.enqueue, locate=locate, read_clock=clock_reading if clock else None,
-                )
+                result = await live_answer(self.dialogue, turn, history, output.enqueue,
+                                           locate=locate, read_clock=clock_reading if clock else None)
             except asyncio.CancelledError:
                 # A follow-up can refer to a sentence that played before the writer finished.
                 # Keep only public speech in this call, never commit a partial answer to Chat.
@@ -278,7 +290,6 @@ class Session:
             if result["engine"] == "private_request":
                 self.history.clear()
             elif result["text"]:
-                await asyncio.to_thread(self.dialogue.memory.save_turn_reply, turn, result)
                 self.remember(turn, result)
             output.finish()
             await speaking

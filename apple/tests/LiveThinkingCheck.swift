@@ -5,6 +5,19 @@ enum LiveConversation {}
 
 @main
 enum LiveThinkingCheck {
+    static func checkSpokenReplies(_ decoder: JSONDecoder) throws {
+        let body = #"{"text":"Full explanation.","spoken_text":"Short answer.","language":"en","engine":"local_model","sources":[]}"#
+        let reply = try decoder.decode(Reply.self, from: Data(body.utf8))
+        precondition(reply.voiceText == "Short answer." && reply.text == "Full explanation.")
+        let legacy = Reply(text: "Earlier answer.", language: "en", sources: [], engine: "local_model")
+        precondition(legacy.voiceText == legacy.text)
+        let gated = Reply(text: "Hidden.", language: "en", sources: [], engine: "private_request", spokenText: "Hidden.")
+        precondition(gated.voiceText.isEmpty)
+        let stream = #"{"kind":"speech","speech_complete":true}"#
+        let event = try decoder.decode(VoiceStreamEvent.self, from: Data(stream.utf8))
+        precondition(event.speechComplete == true)
+    }
+
     @MainActor
     static func main() throws {
         let name = "nex.live-thinking-test." + UUID().uuidString
@@ -34,6 +47,7 @@ enum LiveThinkingCheck {
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
+        try checkSpokenReplies(decoder)
         for welcome in [#"{"kind":"ready"}"#, #"{"kind":"ready","thinking_mode_supported":true}"#] {
             let event = try decoder.decode(LiveConversation.Event.self, from: Data(welcome.utf8))
             let supported = event.thinkingModeSupported == true

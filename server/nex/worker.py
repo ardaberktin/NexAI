@@ -8,6 +8,7 @@ from .models import ModelError
 from .personal_learning import enqueue_context
 from .privacy.public import answer as public_answer
 from .privacy.recorded import recorded_speaker
+from .privacy.voice import voice_reply_text
 from .recorded_intent import select_request
 from .store import now
 from .transcription import UNRECOGNIZED, has_spoken_text
@@ -164,8 +165,8 @@ class Worker:
                                question.text, preference, target["time_zone"], spoken=True,
                                asked_at=target["started"], speaker=speaker, emit=emit, exclude=exclude, history=history,
                                thinking_mode=thinking_mode)
-        if not streamed and result["text"]:
-            emit(result["text"], result["language"])
+        if not streamed and (speech := voice_reply_text(result)):
+            emit(speech, result["language"])
         return result | {"speaker": speaker}
 
     def store_reply(self, db, row, question, reply):
