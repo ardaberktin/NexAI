@@ -9,7 +9,7 @@ from ..web_evidence import PREVIEW_LENGTH, READING_BUDGET, prompt_pages
 from ..web_grounding import CITATION, VERIFY_WEB, supported_answer
 from .tools import Evidence, bounded
 from .web_claims import claim_schema, render_claims
-from .web_table import table_draft
+from .web_table import TableDraft, table_draft
 from .web_writing import BREAKDOWN, draft_instructions
 
 
@@ -165,7 +165,10 @@ async def review_web_reply(turn, text, evidence, generate, instructions, data, t
     async def supported(draft):
         return await verified_web(draft, evidence, turn.text, generate, approvals=approvals, history=data.get("history"))
 
-    if await supported(text):
+    if isinstance(text, TableDraft):
+        if grounded(text.text, evidence["web"], turn.text, mixed=False) and await text.verify(generate):
+            return text.text
+    elif await supported(text):
         return text
     if data.get("web_coverage") == "explain_each":
         # Avoid spending the interactive deadline on a second identical long-form generation.

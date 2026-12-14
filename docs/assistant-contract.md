@@ -37,10 +37,16 @@ and spoiler limits. For a manageable set of distinct options, give the count and
 When the set is too large or the evidence is incomplete, make the scope and gaps explicit.
 
 For public lookups, Nex can inspect short previews and choose which pages to read in more depth.
+For ordinary typed searches, the routing decision can include the public query. The same query
+validation and egress rules apply. The page reader can also classify the work for Auto thinking.
+Keep the separate planner and classifier available for missing decisions and private context.
 In interactive web searches the model can request a complete breakdown while selecting pages.
 The writer declares its total and whether its coverage is complete. A complete breakdown of multiple
 options requires a distinct name and explanation for each entry, including during citation repair.
-Keep table values associated with their rows. Check the full answer against the cited passages. Keep
+Keep table values associated with their rows. Check the full answer against the cited passages.
+When the renderer copies every row, the verifier can review the opening and exact column selection
+against the original table without a second copy of every cell. Keep a separate verification decision
+and repair rejected answers. Never reuse a previous answer for a new lookup. Keep
 original citation numbers intact when displaying referenced sources first. A previous summary can
 resolve references in a follow-up, but does not establish new facts about the topic.
 

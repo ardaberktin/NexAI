@@ -75,18 +75,23 @@ def page_previews(pages, question):
     """Show the planner a broad index before spending the writing budget on selected passages."""
     # Include both the first search and the latest follow-up when the batches are large.
     visible = pages if len(pages) <= 16 else pages[:8] + pages[-8:]
+    # Share a preview budget across broad result sets. Only the index is sampled.
+    sample = min(215, 1300 // max(1, len(visible)))
     previews = []
     for page in visible:
         text = page["excerpt"]
-        preview = {"number": page["number"], "title": page["title"][:115], "excerpt": text[:145]}
+        preview = {"number": page["number"], "title": page["title"][:115], "excerpt": text[:min(145, sample)]}
         if len(text) > PREVIEW_LENGTH:
-            preview["more"] = matching_passage(text[min(640, len(text) // 3):], question, limit=215)
+            preview["more"] = matching_passage(text[min(640, len(text) // 3):], question, limit=sample)
             # Let the reader compare the actual detail available beyond an article's headline.
             rows = [line for line in text.splitlines() if " | " in line]
             if len(rows) >= 3:
-                preview["more"] = "\n".join(rows[:3])[:275]
+                preview["more"] = "\n".join(rows[:2])[:max(150, sample)]
             elif sections := [part for part in text.split("\n…\n")[1:] if "\n" in part]:
-                preview["more"] = "\n".join(section[:115] for section in sections[-2:])
+                preview["more"] = "\n".join(section[:sample // 2] for section in sections[-2:])
+            if len(visible) > 6 and preview["more"].strip():
+                # Keep one concrete passage from inside each article in a broad index.
+                del preview["excerpt"]
         previews.append(preview)
     # Put pages with actual body text before search snippets without hiding either.
     return sorted(previews, key=lambda row: "more" not in row)

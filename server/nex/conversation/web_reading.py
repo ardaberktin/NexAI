@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from ..web_evidence import page_previews
+from .thinking import DECISION_SCHEMA, WORK
 
 COVERAGE = ("explain_each", "standard", "brief")
 
@@ -25,6 +26,13 @@ for a requested comparison or a missing part. Use call_tools for a new web query
 the results address a required detail. Do not search for a consensus or official confirmation unless
 the user requested it."""
 
+CLASSIFY_READING = """
+Classify the work the user requested. Use direct for reporting a fact or listing findings from a
+guide. The presence of multiple pages does not constitute a comparison. Choose compare only to
+weigh alternatives, plan to organize steps, solve to derive a result or synthesize to interpret
+separate findings. Use supplied for facts answered by a page, device_clock for time-sensitive
+calculations. A count of distinct outcomes calls for explain_each and direct."""
+
 SEARCH_AGAIN = """
 Only a page address supplied by the user may be opened directly. For a linked page, search for its
 title or link label and the public subject. Avoid repeating a failed lookup."""
@@ -34,23 +42,29 @@ title or link label and the public subject. Avoid repeating a failed lookup."""
 class PageSelection:
     numbers: tuple[int, ...]
     coverage: str = "standard"
+    work: str | None = None
+    time_basis: str | None = None
 
     @classmethod
-    def read(cls, chosen, visible, coverage="standard"):
+    def read(cls, chosen, visible, coverage="standard", *, work=None, time_basis=None):
         if coverage not in COVERAGE or not isinstance(chosen, list) or not 1 <= len(chosen) <= 2:
             return None
         if any(type(number) is not int or number not in visible for number in chosen):
             return None
-        return cls(tuple(dict.fromkeys(chosen)), coverage)
+        numbers = tuple(dict.fromkeys(chosen))
+        if work in WORK and time_basis in DECISION_SCHEMA["properties"]["time_basis"]["enum"]:
+            return cls(numbers, coverage, work, time_basis)
+        return cls(numbers, coverage)
 
     def apply(self, web):
         # Retain all source IDs so sparse selections still open the original pages.
         pages = {page["number"]: page for page in web.data}
         web.data = [pages[number] for number in self.numbers]
         web.web_coverage = self.coverage
+        web.web_decision = {"work": self.work, "time_basis": self.time_basis} if self.work else None
 
 
-def reading_schema(pages, tool_calls, *, final=False):
+def reading_schema(pages, tool_calls, *, final=False, classify=False):
     def choice(action, field, value):
         return {"type": "object", "additionalProperties": False, "required": ["action", field],
                 "properties": {"action": {"enum": [action]}, field: value}}
@@ -59,6 +73,9 @@ def reading_schema(pages, tool_calls, *, final=False):
     read = choice("read", "read_pages", selection)
     read["properties"]["coverage"] = {"enum": list(COVERAGE)}
     read["required"].append("coverage")
+    if classify:
+        read["properties"].update(DECISION_SCHEMA["properties"])
+        read["required"].extend(DECISION_SCHEMA["required"])
     if final:
         return read
     return {"anyOf": [read, choice("call_tools", "tools", tool_calls | {"minItems": 1, "maxItems": 2})]}

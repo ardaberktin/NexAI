@@ -48,7 +48,11 @@ async def public_topic(question, generate):
     return subject.strip() if isinstance(subject, str) and 0 < len(subject.strip()) <= 420 else None
 
 
-async def plan_web(context, generate):
+async def plan_web(context, generate, *, search=None):
+    # An ordinary public query can arrive with the routing decision. Use the same
+    # validation and dispatch checks. Leave ambiguous inputs to the scoped planner.
+    if isinstance(search, str) and 0 < len(search.strip()) <= 420 and not PRIVATE.search(search):
+        return validated([{"name": "web", "query": Search(query=search).query}])
     agent = local_agent(direct_generation(generate), PLAN_WEB, [], [
         ToolOutput(News, name="read_news_edition", description="Read dated headlines, optionally filtered by topic."),
         ToolOutput(Search, name="search_public_web", description="Search public pages for factual information."),

@@ -44,18 +44,19 @@ class ThinkingUnavailable(Exception):
     pass
 
 
-async def considered_context(turn, generate, instructions, data):
+async def considered_context(turn, generate, instructions, data, *, decision=None):
     mode = turn.thinking_mode
     if mode in (None, "off"):
         return instructions, data
     context = turn.prompt() | data
     tools = context.get("tools", {})
     web_only = tools.keys() == {"web"} and isinstance(tools["web"], list)
-    classification = context
-    if web_only:
-        # Only the work classifier uses a preview. Review and writing keep the full evidence budget.
-        classification = context | {"tools": {"web": prompt_pages(tools["web"], 1600, turn.text)}}
-    decision = json_object(await generate(model_messages(DECIDE, classification, schema=DECISION_SCHEMA), 48) or "")
+    if decision is None or mode != "auto" or not web_only:
+        classification = context
+        if web_only:
+            # Only the work classifier uses a preview. Review and writing keep the full evidence budget.
+            classification = context | {"tools": {"web": prompt_pages(tools["web"], 1600, turn.text)}}
+        decision = json_object(await generate(model_messages(DECIDE, classification, schema=DECISION_SCHEMA), 48) or "")
     choice = decision.get("work")
     if mode == "auto":
         if choice not in WORK:

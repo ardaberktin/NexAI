@@ -27,6 +27,7 @@ ROUTE_SCHEMA = {
             {"type": "array", "minItems": 1, "maxItems": 4, "items": {"enum": sorted(GENERAL_CAPABILITIES)}},
         ]},
         "language": {"enum": ["en", "tr"]},
+        "search": {"type": "string", "maxLength": 420},
     },
 }
 RECALL_ROUTE_SCHEMA = {
@@ -81,7 +82,11 @@ Choose web for changing or uncertain public facts and for explicit searches. No 
 word is needed. For follow-ups asking for missing details from an earlier public lookup, resolve the
 subject from the conversation and choose web again. A general explanation can use stable knowledge.
 Respect requests to stay offline.
-Never send private details to public search."""
+Never send private details to public search.
+For web alone, include search with a concise public query naming the subject, version and requested
+detail. For distinct options seek the full list and differences. Copy explicit search terms or URLs
+verbatim. Omit search for dated news editions, headlines, ambiguous or private context, or other
+capabilities. Those requests use a separate planner."""
 WEB_FOLLOW_UP = """
 The last answer was a public web summary. Its source pages are not in history. For a follow-up on
 that topic, distinguish changing the wording from adding information. Reuse the answer to reformat
@@ -140,8 +145,8 @@ Use history to connect a clarification answer to the original PDF request. Respe
 ROUTE_EXAMPLES = """
 Examples:
 "How does a solar eclipse work?" -> {"capabilities":["answer"],"language":"en"}
-"How many episodes are in the new season of Severance?" -> {"capabilities":["web"],"language":"en"}
-"Does the Pixel 10 support satellite messaging?" -> {"capabilities":["web"],"language":"en"}
+"How many episodes are in the new season of Severance?" -> {"capabilities":["web"],"language":"en","search":"Severance latest season episode list"}
+"Does the Pixel 10 support satellite messaging?" -> {"capabilities":["web"],"language":"en","search":"Pixel 10 satellite messaging support"}
 "What's on my calendar tomorrow?" -> {"capabilities":["agenda"],"language":"en"}
 "Show next week's events in Google Calendar" -> {"capabilities":["calendar"],"language":"en"}
 "Keep sending the inventory digest at its usual time and include a PDF copy" -> {"capabilities":["document"],"language":"en"}
@@ -207,6 +212,7 @@ class Route:
     recall_query: str | None = None
     exchange: int | None = None
     required_reads: frozenset = frozenset()
+    search: str | None = None
 
 
 def route_schema(schema, general):
@@ -325,7 +331,8 @@ async def route_turn(turn, generate, data, *, allow_recall=False):
         if selected & GOAL_MANAGEMENT and selected <= GOAL_MANAGEMENT | {"schedule", "recurring", "check_in"}:
             return Route("manage", exchange=exchange)
         if 1 <= len(selected) <= 4 and selected <= general:
-            return Route("general", selected, exchange=exchange)
+            search = decision.get("search") if capabilities == ["web"] else None
+            return Route("general", selected, exchange=exchange, search=search)
     label = raw.strip().lower().rstrip(".")
     label = {"social": "answer", "unclear": "clarify"}.get(label, label)
     if label in DEDICATED_WORKFLOWS:

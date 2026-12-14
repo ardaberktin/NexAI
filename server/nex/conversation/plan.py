@@ -127,6 +127,12 @@ class Turn:
     def language(self):
         return self.preference if self.preference in ("en", "tr") else self.resolved_language or "en"
 
+    @property
+    def can_combine_web_steps(self):
+        """Keep the scoped decisions when a turn carries extra or private context."""
+        return not (self.spoken or self.private_chat or self.journal or self.recalled_chat or self.goal_update
+                    or self.attachments or any(item.get("private") for item in self.history))
+
     def prompt(self, *, planning=False):
         local = self.device_clock.local_time() if self.device_clock else self.started.astimezone(time_zone(self.zone))
         data = {
@@ -245,7 +251,8 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if label == "general" and not turn.journal and mcp_route is None:
         from .read_planning import scoped_read
 
-        if (scoped := await scoped_read(turn, route.tools, data, generate)) is not None:
+        search = route.search if turn.can_combine_web_steps else None
+        if (scoped := await scoped_read(turn, route.tools, data, generate, search=search)) is not None:
             return scoped
     if (not turn.journal and label == "general" and route.tools and not mcp_route
             and route.tools <= {"agenda", "calendar", "ticktick", "weather"}):

@@ -87,6 +87,7 @@ from .web_citations import (
     web_draft,
 )
 from .web_reading import PageSelection
+from .web_table import TableDraft
 from .word_order import comparison_task
 
 
@@ -222,12 +223,14 @@ async def collect(store, turn, plan, generate, private, coordinates):
             available = {"web"}
         if "python" in evidence and evidence["python"].data.get("source_kind") == "supplied":
             available.discard("python")
-        local_time = turn.prompt()["local_time"]
+        context = turn.prompt()
+        classify = turn.thinking_mode == "auto" and turn.can_combine_web_steps
         failed_searches = []
         for step in range(2, MAX_CHAT_STEPS + 1):
             next_tools = await decide_next_step(
-                turn.text, evidence, executed, available, generate, local_time=local_time, followup_failures=failed_searches,
-                final=step == MAX_CHAT_STEPS,
+                turn.text, evidence, executed, available, generate, local_time=context["local_time"],
+                followup_failures=failed_searches, final=step == MAX_CHAT_STEPS,
+                auto_history=context["history"] if classify else None,
             )
             if isinstance(next_tools, PageSelection):
                 next_tools.apply(evidence["web"])
@@ -264,6 +267,8 @@ async def collect(store, turn, plan, generate, private, coordinates):
 
 
 def repeats_previous_reply(data, text):
+    if isinstance(text, TableDraft):
+        text = text.text
     history = data["history"]
     if len(history) < 2 or not isinstance(text, str) or len(text.strip()) < 48:
         return False
@@ -539,7 +544,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         }, preferences)
     elif turn.goal_update is not None:
         instructions += "\n" + GOAL_FOLLOW_UP
-    instructions, data = await considered_context(turn, generate, instructions, data)
+    decision = evidence["web"].web_decision if web_only else None
+    instructions, data = await considered_context(turn, generate, instructions, data, decision=decision)
     messages = _with_attachments(model_messages(instructions, data), turn.attachments)
     # The reviewer writes a playback-ready answer for an ordinary public conversation.
     reviewed_voice = data.get("working_brief") if public_conversation and turn.spoken else None

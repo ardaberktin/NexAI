@@ -42,6 +42,18 @@ class WebTableTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(field=field, value=value):
                 self.assertIsNone(row_claim(self.selection | {field: value}, tables))
 
+    def test_all_and_subset_bind_to_exactly_one_table_and_validate_indices(self):
+        page = self.page | {"excerpt": self.page["excerpt"] + "\nLake | Windy | Closed | Closed"}
+        tables = list(tables_in([page, self.page]))
+        for mode, names in (("all", ["Cove", "Bay", "Lake"]), ({"include": [3, 1]}, ["Cove", "Lake"])):
+            claim = row_claim(self.selection | {"rows": mode, "total": len(names)}, tables)
+            self.assertEqual([item["name"] for item in claim["items"]], names)
+        for rows in ("none", "subset", {"include": [1, 1]}, {"include": [1, 4]}, {"include": [1, 2], "other": True}):
+            self.assertIsNone(row_claim(self.selection | {"rows": rows}, tables))
+        oversized = [(1, ["Name", "Detail"], [[str(i), "yes"] for i in range(21)])]
+        choice = self.selection | {"rows": "all", "detail_columns": [2]}
+        self.assertIsNone(row_claim(choice, oversized))
+
     async def test_irrelevant_table_can_be_declined_and_the_writer_still_uses_the_pages(self):
         claim = {"page": 2, "total": 2, "coverage": "complete", "sentence": "There are two routes.",
                  "items": [{"name": "Cove", "detail": "sheltered"}, {"name": "Bay", "detail": "exposed"}]}
