@@ -180,7 +180,7 @@ class ImplicitWebTests(unittest.TestCase):
                 self.assertEqual(result, "The guide counts 6 distinct endings. [1]")
                 messages = generate.await_args_list[2].args[0]
                 schema = messages.response_format["json_schema"]["schema"]
-                self.assertEqual(schema["properties"]["claims"]["maxItems"], 2)
+                self.assertEqual(schema["properties"]["claims"]["maxItems"], 1)
                 if repair:
                     final = generate.await_args_list[3].args[0].response_format["json_schema"]["schema"]
                     self.assertEqual(final["properties"]["claims"]["maxItems"], 1)

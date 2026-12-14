@@ -12,7 +12,7 @@ from nex.conversation.reply import run
 from nex.conversation.routing_prompt import CHECK_PUBLIC_SUMMARY, route_turn
 from nex.conversation.sync import make_turn
 from nex.conversation.tools import Evidence
-from nex.conversation.web_citations import web_draft
+from nex.conversation.web_citations import review_web_reply, web_draft
 from nex.conversation.web_reading import PageSelection
 from nex.store import Store
 from nex.web_html import Page
@@ -84,6 +84,30 @@ class WebReadingTests(unittest.IsolatedAsyncioTestCase):
         messages = generate.await_args.args[0]
         self.assertEqual(json.loads(messages[1]["content"])["tools"]["web"], [full])
         self.assertEqual(data["tools"]["web"], [short, full])
+
+    async def test_disputed_comparison_can_recover_a_verified_breakdown_from_one_guide(self):
+        turn = make_turn(str(uuid4()), "iphone", "How many paths are there?", "en", "UTC")
+        pages = [{"number": 1, "title": "Walks", "excerpt": "Three walks include shortcuts."},
+                 {"number": 2, "title": "Map", "excerpt": "Two main paths. Ridge climbs. Mill follows the river."}]
+        evidence = {"web": Evidence(pages, ["walks", "map"], "web_lookup")}
+        claim = {"page": 2, "items": ["Ridge climbs.", "Mill follows the river."],
+                 "sentence": "The map lists two main paths."}
+        expected = claim["sentence"] + " [2]\n- Ridge climbs.\n- Mill follows the river."
+        for repair in (False, True):
+            with self.subTest(quote_recovery=repair):
+                draft = claim | {"quotation": "Two main paths."} if repair else claim
+                retry = ['{"claims":[]}'] if repair else []
+                generate = AsyncMock(side_effect=["NO", *retry, json.dumps({"claims": [draft]}), "YES"])
+                answer = await review_web_reply(turn, "Five paths. [1] [2]", evidence, generate, "",
+                                                {"tools": {"web": pages}}, 400, approvals=())
+                self.assertEqual(answer, expected)
+                for call in generate.await_args_list[1:-1]:
+                    schema = call.args[0].response_format["json_schema"]["schema"]["properties"]["claims"]
+                    self.assertEqual(schema["maxItems"], 1)
+                    self.assertIn("items", schema["items"]["required"])
+                review = json.loads(generate.await_args.args[0][1]["content"])
+                self.assertEqual(review["reply"], expected)
+                self.assertEqual(review["cited_pages"], [pages[1]])
 
     async def test_selection_is_limited_to_visible_ids_and_never_invokes_a_tool(self):
         pages = [{"number": i, "title": "Guide", "excerpt": "Three routes"} for i in range(1, 24)]

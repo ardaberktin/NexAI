@@ -11,9 +11,10 @@ best concrete explanation. Add a second page only if it provides information nee
 Prefer a full article with evidence in more over a search snippet. For a count of distinct things, prioritize a page
 showing the names or a breakdown of individual items and how they differ. Avoid redundant sources
 and pages that merely promise a list. Respect explicit requests for brevity or no spoilers.
-If totals differ, read the most informative breakdowns. Explanations of what counts can resolve a
-disagreement. Use call_tools for a new web query only when none of the results address a required
-detail. Do not search for a consensus or official confirmation unless the user requested it."""
+When one article already explains a breakdown and why totals vary, read that page alone. Add another
+for a requested comparison or a missing part. Use call_tools for a new web query only when none of
+the results address a required detail. Do not search for a consensus or official confirmation unless
+the user requested it."""
 
 SEARCH_AGAIN = """
 Only a page address supplied by the user may be opened directly. For a linked page, search for its

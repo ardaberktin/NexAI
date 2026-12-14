@@ -9,9 +9,9 @@ def claim_schema(pages, *, quotation, limit=6, include_items=True):
     properties = {"page": {"enum": list(pages)}}
     if quotation:
         properties["quotation"] = {"type": "string"}
-    properties["sentence"] = {"type": "string"}
     if include_items:
         properties["items"] = {"type": "array", "maxItems": MAX_ITEMS, "items": {"type": "string"}}
+    properties["sentence"] = {"type": "string"}
     claim = {"type": "object", "additionalProperties": False, "required": list(properties), "properties": properties}
     return {"type": "object", "additionalProperties": False, "required": ["claims"],
             "properties": {"claims": {"type": "array", "maxItems": limit, "items": claim}}}
