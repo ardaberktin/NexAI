@@ -77,7 +77,8 @@ class ChatThinkingTests(unittest.TestCase):
         zone = "America/Cambridge_Bay"
         sample = {"unix_seconds": 1797233040, "utc_offset_seconds": -25200, "time_zone": zone}
         cases = (("hello how are you", "supplied"), ("How are you doing today?", "supplied"),
-                 ("Which city am I in?", "supplied"), ("What time is it?", "device_clock"),
+                 ("Which city am I in?", "supplied"), ("What time is it?", "time_only"),
+                 ("What's today's date?", "date_only"), ("How long until 2 AM?", "device_clock"),
                  ("What is the configured time zone?", "device_zone"))
         for question, basis in cases:
             with self.subTest(question=question):
@@ -95,8 +96,13 @@ class ChatThinkingTests(unittest.TestCase):
                 self.assertEqual(writer.get("local_time_zone"), zone if basis == "device_zone" else None)
                 if basis == "supplied":
                     self.assertTrue(CLOCK_FIELDS.isdisjoint(writer))
+                elif basis == "date_only":
+                    self.assertEqual(CLOCK_FIELDS.intersection(writer), {"local_date"})
+                    self.assertEqual(writer["local_date"], "2026-12-14")
                 else:
                     self.assertEqual(writer["local_time_display"], "12:24 AM")
+                    if basis == "time_only":
+                        self.assertEqual(CLOCK_FIELDS.intersection(writer), {"local_time_display"})
 
     def test_explicit_modes_and_legacy_clients(self):
         for mode in ("on", "off", None):

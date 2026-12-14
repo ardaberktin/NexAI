@@ -104,7 +104,7 @@ async def plan_clock(turn, context, generate):
         return Plan((), clarify=True, clarification_tool="clock") if timing_unconfirmed else Plan((), "model_unavailable")
     action = result.output
     if isinstance(action, ReadDeviceClock):
-        if turn.time_basis != "device_zone":
+        if turn.time_basis == "supplied":
             turn.time_basis = "device_clock"
         return Plan(())
     if isinstance(action, NeedDetail):
