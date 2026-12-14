@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Foundation
 import NexVoiceCapture
 import Speech
@@ -69,6 +70,7 @@ final class DeviceSpeech: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDe
     private var utteranceID: ObjectIdentifier?
     private var onEnd: (() -> Void)?
     var active: Bool { onEnd != nil }
+    @Published private(set) var playingReply = false
 
     func speak(_ text: String, language: String, onEnd: @escaping () -> Void) -> Bool {
         guard AppleModelRecovery.isEnabled(), let voice = AppleModelRecovery.voice(for: language) else { return false }
@@ -80,11 +82,12 @@ final class DeviceSpeech: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDe
         line.voice = voice
         utteranceID = ObjectIdentifier(line)
         synthesizer.speak(line)
+        playingReply = true
         return true
     }
 
-    func play(_ data: Data, onEnd: @escaping () -> Void) throws {
-        try startAudio(data)
+    func play(_ data: Data, isReply: Bool, onEnd: @escaping () -> Void) throws {
+        try startAudio(data, isReply: isReply)
         self.onEnd = onEnd
     }
 
@@ -106,11 +109,12 @@ final class DeviceSpeech: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDe
         if player == nil { finish() }
     }
 
-    private func startAudio(_ data: Data) throws {
+    private func startAudio(_ data: Data, isReply: Bool = true) throws {
         let next = try AVAudioPlayer(data: data)
         next.delegate = self
         guard next.play() else { throw NexError.capture("Could not play this audio.") }
         player = next
+        playingReply = isReply
     }
 
     func stop() {
@@ -124,6 +128,7 @@ final class DeviceSpeech: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDe
         onEnd = nil
         utteranceID = nil
         player = nil
+        playingReply = false
         receivingAudio = false
         queuedAudio.removeAll()
         callback?()
@@ -148,6 +153,7 @@ final class DeviceSpeech: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDe
         while !queuedAudio.isEmpty {
             if (try? startAudio(queuedAudio.removeFirst())) != nil { return }
         }
-        if !receivingAudio { finish() }
+        if receivingAudio { playingReply = false }
+        else { finish() }
     }
 }

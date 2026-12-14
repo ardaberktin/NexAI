@@ -283,8 +283,12 @@ def fetch(store, turn, tool, *, private, coordinates):
             return Evidence({"goals": {"create_or_edit_in": "Chat", "inputs": ["task", "timing"],
                                        "supports": ["one-time reminders", "recurring goals", "connected Gmail watches"],
                                        "supported_repeat_minutes": list(FREQUENCIES[1:])},
-                             "thinking": {"control": "brain icon in the Chat composer", "default": "Auto",
+                             "thinking": {"control": "Chat tools in the composer", "default": "Auto",
                                           "options": ["Auto", "On", "Off"]},
+                             "chat_tools": {"control": "sliders button in the Chat composer",
+                                            "tools": ["Web search", "Image generation"],
+                                            "Auto": "Nex decides", "On": "Run for the next message",
+                                            "Off": "Disable in this chat until changed"},
                              "app_lock": {"iPhone_and_Mac": "Settings → Privacy & Security → Require Biometrics → Don’t Lock",
                                           "Watch": "Settings → Don’t Lock", "scope": "this device"}})
         if name == "web":

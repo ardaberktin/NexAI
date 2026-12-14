@@ -502,7 +502,7 @@ class API(BaseHTTPRequestHandler):
                                   journal=journal, force=access == "private", standard=access == "standard",
                                   private_reply=access == "private" and data.get("private_reply") is True,
                                   lookup_only=lookup_only, thinking=data.get("thinking"),
-                                  thinking_mode=data.get("thinking_mode"),
+                                  thinking_mode=data.get("thinking_mode"), tool_modes=data.get("tool_modes"),
                                   after_goal_update=data.get("after_goal_update"), chat_id=data.get("chat_id", "main"),
                                   followups=self.chat_followups, location=data.get("weather_location"),
                                   ask_location=data.get("weather_location_supported") is True,

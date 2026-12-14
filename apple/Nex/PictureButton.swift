@@ -22,7 +22,9 @@ struct PictureButton: View {
         Menu {
             Button("Choose from Photos", systemImage: "photo") { photos = true }
             Button("Choose from Files", systemImage: "folder") { files = true }
-            if picture.image != nil {
+            if picture.style == .animation {
+                Button("Show image", systemImage: "person.crop.circle") { picture.style = .image }
+            } else if picture.image != nil {
                 Button("Reset picture", systemImage: "arrow.counterclockwise", role: .destructive) {
                     update { try await picture.save(nil, using: model) }
                 }
@@ -85,7 +87,7 @@ struct PictureButton: View {
     }
 
     private var portrait: some View {
-        NexPortrait(size: size)
+        NexPortrait(size: size, animated: true)
             .overlay { if creatingImage { GenerationRing() } }
             .overlay { if busy { ProgressView().controlSize(.small) } }
     }

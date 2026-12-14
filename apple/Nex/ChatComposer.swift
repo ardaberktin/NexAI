@@ -5,10 +5,11 @@ struct ChatComposer: View {
     @ObservedObject var model: Controller
     @ObservedObject var chat: WorkspaceChat
     let openMainChat: () -> Void
-    let send: (Bool, ThinkingMode) -> Void
+    let send: (ThinkingMode) -> Void
     @AppStorage(ThinkingMode.chatPreferenceKey) private var thinking: ThinkingMode = .auto
     @FocusState private var focused: Bool
     @State private var pickingImage = false
+    @State private var showingTools = false
 
     private var canSend: Bool {
         !chat.sending && !chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -16,6 +17,9 @@ struct ChatComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if chat.tools != .init() {
+                toolSummary
+            }
             if !chat.attachments.isEmpty {
                 HStack(spacing: 8) {
                     Label("\(chat.attachments.count) image\(chat.attachments.count == 1 ? "" : "s") attached",
@@ -43,8 +47,7 @@ struct ChatComposer: View {
                 .menuStyle(.borderlessButton)
                 .frame(width: 28, height: 28)
                 .help("Message options")
-            thinkingMenu
-                .menuStyle(.borderlessButton)
+            toolsButton
                 .frame(width: 28, height: 28)
             editor.padding(.vertical, 6)
             trailingButton
@@ -64,7 +67,7 @@ struct ChatComposer: View {
         #else
         HStack(alignment: .bottom, spacing: 6) {
             options
-            thinkingMenu
+            toolsButton
             editor.padding(.vertical, 10)
             trailingButton
         }
@@ -97,8 +100,6 @@ struct ChatComposer: View {
             }
             Button("Attach image…", systemImage: "photo") { pickingImage = true }
                 .disabled(chat.sending || chat.attachments.count >= 3)
-            Button("Search the web", systemImage: "globe") { submit(web: true) }
-                .disabled(!canSend || chat.replyingPrivately)
             if model.playing { Button("Stop playback", systemImage: "stop.fill", action: model.stopPlayback) }
         } label: {
             #if os(macOS)
@@ -121,20 +122,48 @@ struct ChatComposer: View {
             .onChange(of: chat.replyInsertion) { focused = true }
     }
 
-    private var thinkingMenu: some View {
-        Menu {
-            ChatThinkingPicker(selection: $thinking)
+    private var toolsButton: some View {
+        let active = thinking == .on || chat.tools != .init()
+        let summary = "Thinking \(thinking.rawValue), web search \(chat.tools.web.rawValue), image generation \(chat.tools.image.rawValue)"
+        return Button {
+            showingTools.toggle()
         } label: {
-            Image(systemName: "brain")
-                .foregroundStyle(thinking == .on ? WorkspaceStyle.accent : Color.primary.opacity(0.72))
+            Image(systemName: "slider.horizontal.3")
+                .foregroundStyle(active ? WorkspaceStyle.accent : Color.primary.opacity(0.72))
                 #if os(iOS)
                 .frame(width: 40, height: 44)
+                #else
+                .frame(width: 28, height: 28)
                 #endif
+                .contentShape(Rectangle())
         }
-        .menuIndicator(.hidden)
-        .accessibilityLabel("Typed chat thinking")
-        .accessibilityValue(thinking.rawValue.capitalized)
-        .help("Typed chat thinking (\(thinking.rawValue.capitalized))")
+        .buttonStyle(.plain)
+        .accessibilityLabel("Chat tools")
+        .accessibilityValue(summary)
+        .help("Chat tools · \(summary)")
+        .popover(isPresented: $showingTools) {
+            ChatToolsPicker(thinking: $thinking, tools: $chat.tools)
+                .presentationCompactAdaptation(.popover)
+        }
+        .disabled(chat.sending)
+    }
+
+    private var toolSummary: some View {
+        HStack(spacing: 12) {
+            if chat.tools.web != .auto {
+                Label(chat.tools.web == .on ? "Search on" : "Search off", systemImage: "globe")
+            }
+            if chat.tools.image != .auto {
+                Label(chat.tools.image == .on ? "Images on" : "Images off", systemImage: "photo")
+            }
+            Button("Reset") { chat.tools = .init() }
+                .buttonStyle(.borderless)
+                .disabled(chat.sending)
+                .accessibilityLabel("Reset search and image generation to Auto")
+        }
+        .font(.caption.weight(.medium))
+        .foregroundStyle(WorkspaceStyle.accent)
+        .padding(.horizontal, WorkspaceStyle.inset)
     }
 
     @ViewBuilder private var trailingButton: some View {
@@ -160,12 +189,13 @@ struct ChatComposer: View {
         }
     }
 
-    private func submit(web: Bool = false) {
+    private func submit() {
         guard canSend else { return }
         #if os(iOS)
         focused = false
         #endif
-        send(web, thinking)
+        showingTools = false
+        send(thinking)
     }
 
     private func attachImage(_ url: URL) {

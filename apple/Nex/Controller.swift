@@ -59,6 +59,8 @@ final class Controller: ObservableObject {
     @Published private(set) var liveError: String?
     @Published var liveState: LiveConversation.State?
     @Published private(set) var liveTranscript: String?
+    let picture: NexPicture
+    var replyPlayback: Published<Bool>.Publisher { speech.$playingReply }
     @Published var playing = false
     @Published private(set) var chatSpeechID: String?
     @Published private(set) var chatSpeechError: String?
@@ -114,6 +116,7 @@ final class Controller: ObservableObject {
         self.spool = if let profile { try spool.scoped(to: profile.workspaceScope) } else { spool }
         capture = Capture(spool: self.spool)
         privacy = AppPrivacy(deviceSlot: profile?.biometricSlot)
+        picture = NexPicture(privacy: privacy)
         language = NexLanguage(rawValue: saved.string(forKey: "language") ?? "auto") ?? .auto
         handsFree = saved.bool(forKey: "handsFree")
         automaticVoice = saved.object(forKey: "automaticVoice") as? Bool ?? true
@@ -211,6 +214,7 @@ final class Controller: ObservableObject {
         resetConnectionStatus()
         if eraseLocalData {
             saved.removeObject(forKey: "nex.workspaceFeatures." + profile.workspaceScope)
+            saved.removeObject(forKey: AvatarStyle.key(for: profile.workspaceScope))
             GoalNotifications.eraseCursor(accountScope: profile.workspaceScope)
             do { try spoolRoot.eraseAccount(profile.workspaceScope) }
             catch { message = error.localizedDescription }
@@ -265,6 +269,7 @@ final class Controller: ObservableObject {
         api?.cancelPending()
         api = connection
         workspaceFeatureVersion += 1
+        picture.bind(to: featureCacheScope)
         workspaceFeatureCacheKey = featureCacheScope.map { "nex.workspaceFeatures." + $0 }
         let cached = workspaceFeatureCacheKey.flatMap(saved.data(forKey:))
         applyWorkspaceFeatures(cached.flatMap { try? JSONDecoder().decode(WorkspaceFeatures.self, from: $0) })
@@ -814,7 +819,7 @@ final class Controller: ObservableObject {
         if self.api !== api || playing || capture.voice { return }
         stopLive()
         beginPlayback()
-        do { try speech.play(data) { [weak self] in self?.endPlayback() } }
+        do { try speech.play(data, isReply: false) { [weak self] in self?.endPlayback() } }
         catch { endPlayback(); throw error }
     }
 
@@ -830,7 +835,7 @@ final class Controller: ObservableObject {
         beginPlayback()
         if let audio {
             do {
-                try speech.play(audio) { [weak self] in self?.endPlayback() }
+                try speech.play(audio, isReply: true) { [weak self] in self?.endPlayback() }
                 return
             } catch { message = error.localizedDescription }
         }

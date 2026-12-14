@@ -9,6 +9,8 @@ struct SettingsPage: View {
             switch category {
             case .workspace:
                 WorkspaceFeatureSettings(model: model)
+            case .avatar:
+                AvatarSettings(model: model).environmentObject(model.picture)
             case .speech:
                 SpeechRecordingSettings(model: model)
                 if model.serverProfile != nil {

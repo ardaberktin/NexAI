@@ -9,13 +9,16 @@ final class WorkspaceChat: ObservableObject {
         self.chatID = chatID
     }
 
-    var hasLocalWork: Bool { sending || pending != nil || !draft.isEmpty || !attachments.isEmpty }
+    var hasLocalWork: Bool {
+        sending || pending != nil || !draft.isEmpty || !attachments.isEmpty || tools != .init()
+    }
 
     @Published var draft = "" {
         didSet { if draft.isEmpty { privateDraftBackup = nil } }
     }
     @Published var attachments: [String] = []
     @Published var access = ChatAccess.automatic
+    @Published var tools = ChatToolModes()
     @Published private(set) var replyInsertion = 0
     @Published private(set) var messages: [WorkspaceMessage] = []
     @Published private(set) var sending = false
@@ -30,11 +33,11 @@ final class WorkspaceChat: ObservableObject {
     private var current: [WorkspaceMessage] = []
     private struct PendingSend {
         let text: String
-        let draft: String
         let id: String
         let access: ChatAccess
         let attachments: [String]
         let thinking: ThinkingMode
+        let tools: ChatToolModes
         let afterGoalUpdate: String?
     }
     private var pending: PendingSend?
@@ -75,6 +78,7 @@ final class WorkspaceChat: ObservableObject {
         privateDraftBackup = nil
         pending = nil
         access = .automatic
+        tools = tools.afterSending
     }
 
     func observe(_ model: Controller) async {
@@ -204,26 +208,28 @@ final class WorkspaceChat: ObservableObject {
     }
 
     private func clearRecoveredSend() {
-        if draft == pending?.draft && attachments == pending?.attachments {
+        if draft == pending?.text && attachments == pending?.attachments && tools == pending?.tools {
             draft = ""
             attachments = []
             access = .automatic
+            tools = tools.afterSending
         }
         pending = nil
         sendError = nil
     }
 
-    func send(_ model: Controller, web: Bool = false, thinking: ThinkingMode = .auto, afterGoalUpdate: String? = nil) async {
+    func send(_ model: Controller, thinking: ThinkingMode = .auto, afterGoalUpdate: String? = nil) async {
         let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sending, !value.isEmpty else { return }
         let backup = privateDraftBackup
         let generation = privateDraftGeneration
         let attached = attachments
         let requestAccess: ChatAccess = replyingPrivately ? .privateReply : access
-        let text = web && !replyingPrivately ? WebLookup.request(for: value) : value
-        let retry = pending.flatMap { $0.text == text && $0.access == requestAccess && $0.attachments == attached ? $0 : nil }
-        let request = retry ?? PendingSend(text: text, draft: value, id: nexID(), access: requestAccess,
-                                           attachments: attached, thinking: thinking, afterGoalUpdate: afterGoalUpdate)
+        let retry = pending.flatMap {
+            $0.text == value && $0.access == requestAccess && $0.attachments == attached && $0.tools == tools ? $0 : nil
+        }
+        let request = retry ?? PendingSend(text: value, id: nexID(), access: requestAccess, attachments: attached,
+                                           thinking: thinking, tools: tools, afterGoalUpdate: afterGoalUpdate)
         let id = request.id
         pending = request
         sendError = nil
@@ -234,13 +240,15 @@ final class WorkspaceChat: ObservableObject {
         sendingMessage = question
         draft = ""
         attachments = []
+        tools = tools.afterSending
         defer {
             sendingMessage = nil
             sending = false
         }
         do {
-            let reply = try await model.ask(text, id: id, publishReply: false, access: requestAccess,
-                                            thinking: request.thinking, afterGoalUpdate: request.afterGoalUpdate,
+            let reply = try await model.ask(value, id: id, publishReply: false, access: requestAccess,
+                                            thinking: request.thinking, tools: request.tools,
+                                            afterGoalUpdate: request.afterGoalUpdate,
                                             attachments: attached, chatID: chatID)
             guard generation == privateDraftGeneration else { return }
             if !requestAccess.requiresPrivateReply && reply.engine != "private_request" {
@@ -261,6 +269,7 @@ final class WorkspaceChat: ObservableObject {
             if draft.isEmpty {
                 privateDraftBackup = backup
                 draft = value
+                tools = request.tools
                 if attachments.isEmpty { attachments = attached }
             }
             sendError = error.localizedDescription

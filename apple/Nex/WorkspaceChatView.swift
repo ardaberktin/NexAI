@@ -43,9 +43,9 @@ struct WorkspaceChatView: View {
                     WorkspaceIssue(message: error)
                         .padding(.horizontal, WorkspaceStyle.inset)
                 }
-                ChatComposer(model: model, chat: chat, openMainChat: openMainChat) { web, thinking in
+                ChatComposer(model: model, chat: chat, openMainChat: openMainChat) { thinking in
                     sourceError = nil
-                    Task { await chat.send(model, web: web, thinking: thinking, afterGoalUpdate: messages.last?.goalUpdateID) }
+                    Task { await chat.send(model, thinking: thinking, afterGoalUpdate: messages.last?.goalUpdateID) }
                 }
             }
         }

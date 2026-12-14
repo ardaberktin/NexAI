@@ -44,6 +44,11 @@
 		7ECA00000000000000000011 /* MCPConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECA00000000000000000010 /* MCPConnections.swift */; };
 		7ECA00000000000000000021 /* MCPSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECA00000000000000000020 /* MCPSettings.swift */; };
 		7ECA00000000000000000031 /* MCPConnectionEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECA00000000000000000030 /* MCPConnectionEditor.swift */; };
+		A7A400000000000000000002 /* AvatarMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000001 /* AvatarMotion.swift */; };
+		A7A400000000000000000012 /* AvatarFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000011 /* AvatarFace.swift */; };
+		A7A400000000000000000022 /* NexAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000021 /* NexAvatar.swift */; };
+		A7A400000000000000000032 /* AvatarSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000031 /* AvatarSettings.swift */; };
+		A7A400000000000000000042 /* AvatarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000041 /* AvatarStatus.swift */; };
 		7EFA00000000000000000102 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000101 /* SettingsPage.swift */; };
 		7EFA00000000000000000112 /* ChatPrivacySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000111 /* ChatPrivacySettings.swift */; };
 		7EFA00000000000000000202 /* NexServerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000201 /* NexServerSettings.swift */; };
@@ -63,6 +68,11 @@
 		7ECA00000000000000000012 /* MCPConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECA00000000000000000010 /* MCPConnections.swift */; };
 		7ECA00000000000000000022 /* MCPSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECA00000000000000000020 /* MCPSettings.swift */; };
 		7ECA00000000000000000032 /* MCPConnectionEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECA00000000000000000030 /* MCPConnectionEditor.swift */; };
+		A7A400000000000000000003 /* AvatarMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000001 /* AvatarMotion.swift */; };
+		A7A400000000000000000013 /* AvatarFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000011 /* AvatarFace.swift */; };
+		A7A400000000000000000023 /* NexAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000021 /* NexAvatar.swift */; };
+		A7A400000000000000000033 /* AvatarSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000031 /* AvatarSettings.swift */; };
+		A7A400000000000000000043 /* AvatarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000041 /* AvatarStatus.swift */; };
 		7EFA00000000000000000103 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000101 /* SettingsPage.swift */; };
 		7EFA00000000000000000113 /* ChatPrivacySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000111 /* ChatPrivacySettings.swift */; };
 		7EFA00000000000000000203 /* NexServerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000201 /* NexServerSettings.swift */; };
@@ -430,6 +440,11 @@
 		7ECA00000000000000000010 /* MCPConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPConnections.swift; sourceTree = "<group>"; };
 		7ECA00000000000000000020 /* MCPSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPSettings.swift; sourceTree = "<group>"; };
 		7ECA00000000000000000030 /* MCPConnectionEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPConnectionEditor.swift; sourceTree = "<group>"; };
+		A7A400000000000000000001 /* AvatarMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarMotion.swift; sourceTree = "<group>"; };
+		A7A400000000000000000011 /* AvatarFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarFace.swift; sourceTree = "<group>"; };
+		A7A400000000000000000021 /* NexAvatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexAvatar.swift; sourceTree = "<group>"; };
+		A7A400000000000000000031 /* AvatarSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarSettings.swift; sourceTree = "<group>"; };
+		A7A400000000000000000041 /* AvatarStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarStatus.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000101 /* SettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPage.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000111 /* ChatPrivacySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatPrivacySettings.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000201 /* NexServerSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexServerSettings.swift; sourceTree = "<group>"; };
@@ -681,6 +696,11 @@
 				7ECA00000000000000000010 /* MCPConnections.swift */,
 				7ECA00000000000000000020 /* MCPSettings.swift */,
 				7ECA00000000000000000030 /* MCPConnectionEditor.swift */,
+				A7A400000000000000000001 /* AvatarMotion.swift */,
+				A7A400000000000000000011 /* AvatarFace.swift */,
+				A7A400000000000000000021 /* NexAvatar.swift */,
+				A7A400000000000000000031 /* AvatarSettings.swift */,
+				A7A400000000000000000041 /* AvatarStatus.swift */,
 				7EFA00000000000000000101 /* SettingsPage.swift */,
 				7EFA00000000000000000111 /* ChatPrivacySettings.swift */,
 				7EFA00000000000000000201 /* NexServerSettings.swift */,
@@ -1057,6 +1077,11 @@
 				7ECA00000000000000000011 /* MCPConnections.swift in Sources */,
 				7ECA00000000000000000021 /* MCPSettings.swift in Sources */,
 				7ECA00000000000000000031 /* MCPConnectionEditor.swift in Sources */,
+				A7A400000000000000000002 /* AvatarMotion.swift in Sources */,
+				A7A400000000000000000012 /* AvatarFace.swift in Sources */,
+				A7A400000000000000000022 /* NexAvatar.swift in Sources */,
+				A7A400000000000000000032 /* AvatarSettings.swift in Sources */,
+				A7A400000000000000000042 /* AvatarStatus.swift in Sources */,
 				7EFA00000000000000000102 /* SettingsPage.swift in Sources */,
 				7EFA00000000000000000112 /* ChatPrivacySettings.swift in Sources */,
 				7EFA00000000000000000202 /* NexServerSettings.swift in Sources */,
@@ -1205,6 +1230,11 @@
 				7ECA00000000000000000012 /* MCPConnections.swift in Sources */,
 				7ECA00000000000000000022 /* MCPSettings.swift in Sources */,
 				7ECA00000000000000000032 /* MCPConnectionEditor.swift in Sources */,
+				A7A400000000000000000003 /* AvatarMotion.swift in Sources */,
+				A7A400000000000000000013 /* AvatarFace.swift in Sources */,
+				A7A400000000000000000023 /* NexAvatar.swift in Sources */,
+				A7A400000000000000000033 /* AvatarSettings.swift in Sources */,
+				A7A400000000000000000043 /* AvatarStatus.swift in Sources */,
 				7EFA00000000000000000103 /* SettingsPage.swift in Sources */,
 				7EFA00000000000000000113 /* ChatPrivacySettings.swift in Sources */,
 				7EFA00000000000000000203 /* NexServerSettings.swift in Sources */,

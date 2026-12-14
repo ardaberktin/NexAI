@@ -164,4 +164,4 @@ def allowed_followup_tools(turn, *, private):
         tools |= (FOLLOWUP_SAFE_TOOLS | {
             alias for alias, (_, tool) in turn.mcp_tools.items() if tool.read_only
         })
-    return tools
+    return tools - turn.tool_modes.disabled

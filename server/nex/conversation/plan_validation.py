@@ -11,6 +11,7 @@ from ..mcp.tool import is_alias, validate_call
 from ..news_sources import validate_news_date
 from ..tool_dates import clock_bounds, date_selection
 from .catalog import CATALOG, OPTIONS, PUBLIC
+from .chat_tools import AUTOMATIC
 from .goal_management_prompts import OPERATIONS
 
 
@@ -123,7 +124,7 @@ def validate_operation(name, tool):
         raise ValueError("Use a supported manage_goal operation. format_only applies to an edit.")
 
 
-def validated(tools):
+def validated(tools, *, modes=AUTOMATIC):
     if not isinstance(tools, list) or len(tools) > 4:
         raise ValueError("Expected up to four tools.")
     names = set()
@@ -139,6 +140,12 @@ def validated(tools):
             continue
         validate_fields(name, tool)
         validate_operation(name, tool)
+    if names & modes.disabled:
+        raise ValueError("Omit tools disabled by the user's Chat controls.")
+    if missing := modes.required - names:
+        raise ValueError(f"Include the tools requested for immediate execution: {', '.join(sorted(missing))}.")
+    if modes.required and names == {"web", "create_image"}:
+        return Plan(tuple(sorted(tools, key=lambda tool: tool["name"] != "web")))
     mail_check_and_watch = names == {"gmail", "goal"} and any(
         tool.get("watch_provider") == "gmail" and "target" not in tool for tool in tools
     )
