@@ -146,7 +146,8 @@ struct PhoneWorkspaceView<Content: View>: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 4)
-        .chatGlass()
+        // Let each button show its own press feedback without stretching the shared glass.
+        .chatGlass(interactive: false)
     }
 
     private var workspaceHeader: some View {
@@ -230,10 +231,10 @@ private struct CaptureStatusButton: View {
 }
 
 extension View {
-    @ViewBuilder func chatGlass(radius: CGFloat = 100) -> some View {
+    @ViewBuilder func chatGlass(radius: CGFloat = 100, interactive: Bool = true) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
         if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(), in: shape)
+            glassEffect(.regular.interactive(interactive), in: shape)
         } else {
             background(.regularMaterial, in: shape)
                 .overlay { shape.strokeBorder(.primary.opacity(0.1)).allowsHitTesting(false) }
