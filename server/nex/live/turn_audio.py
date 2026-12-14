@@ -12,7 +12,7 @@ from pipecat.audio.vad.vad_analyzer import VADState
 
 from ..transcription import has_spoken_text
 from . import INPUT_RATE
-from .verify import unfinished
+from .verify import unfinished_utterance
 
 END_CHECKS = (round(INPUT_RATE * 0.35), round(INPUT_RATE * 0.60))
 # Require continued speech beyond the detector's initial 96 ms before pausing playback.
@@ -93,7 +93,7 @@ class TurnAudio:
         self.silence = 0 if voiced else previous + count
         # A short thinking pause or self-correction belongs to the same speaker turn.
         check_due = any(previous < threshold <= self.silence for threshold in END_CHECKS)
-        incomplete = unfinished(partial)
+        incomplete = unfinished_utterance(partial)
         if check_due and not incomplete and (self.silence >= END_CHECKS[-1] or has_spoken_text(partial)):
             end, _ = await self.listener.smart.analyze_end_of_turn()
             if end is EndOfTurnState.COMPLETE:

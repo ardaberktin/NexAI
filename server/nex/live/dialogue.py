@@ -8,7 +8,7 @@ from time import monotonic
 
 import httpx
 
-from ..conversation.routing_prompt import CHAT_ROUTE
+from ..conversation.routing_prompt import CHAT_ROUTE, VOICE_ROUTE
 from ..daybook import DayContext
 from ..goal_writing import model_messages
 from ..model_context import (
@@ -94,7 +94,8 @@ class Dialogue:
                 # Prime only the static instruction prefix. No account, request or
                 # generated answer is loaded or retained by the application.
                 if self.local_model_id and self.local_model_id() == "qwen-3.5-4b" and self.local_context >= 4096:
-                    await self.complete(self.local, model_messages(CHAT_ROUTE, {}), 1, immediate=True)
+                    for instructions in (VOICE_ROUTE, CHAT_ROUTE):
+                        await self.complete(self.local, model_messages(instructions, {}), 1, immediate=True)
                 else:
                     await self.complete(self.local, [{"role": "user", "content": "Say ready."}], 4, immediate=True)
                 return

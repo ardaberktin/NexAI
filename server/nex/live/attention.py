@@ -3,6 +3,7 @@
 import asyncio
 import re
 from collections import defaultdict, deque
+from difflib import SequenceMatcher
 from time import monotonic
 
 from ..conversation_intent import words
@@ -10,6 +11,7 @@ from ..goal_writing import model_messages
 from ..store import normalized
 from ..wake import next_wake_body, spoken_wake_body
 from .attention_ticket import OpeningTickets
+from .verify import unfinished
 
 MIN_AUDIO = 16_000 * 2 // 3
 MAX_AUDIO = 16_000 * 2 * 9
@@ -76,11 +78,35 @@ async def addressed(dialogue, transcript, recent=(), conversation=(), *, partial
 
 
 async def confirm_wake_transcript(verifier, raw, language, transcript):
-    ambiguous_suffix = POSSIBLE_NEXT_SUFFIX.search(transcript) and spoken_wake_body(transcript) is None
-    if next_wake_body(transcript) is not None or ambiguous_suffix:
-        confirmed = await verifier.recover(raw, language, wake=True)
-        if spoken_wake_body(confirmed) is not None or next_wake_body(confirmed) is not None:
-            transcript = confirmed
+    named = spoken_wake_body(transcript)
+    leading = next_wake_body(transcript)
+    suffix = POSSIBLE_NEXT_SUFFIX.search(transcript) if named is None and leading is None else None
+    if leading is None and not suffix and not (named and unfinished(named)):
+        return transcript
+
+    confirmed = await verifier.recover(raw, language, wake=True)
+    body = spoken_wake_body(confirmed)
+    if suffix:
+        # A name-biased decode checks the address. Its version of the question
+        # can be worse. Require a trailing address and a related utterance.
+        if not body or not confirmed.startswith(body.rstrip("?")):
+            return transcript
+        original = transcript[:suffix.start()]
+        if not unfinished(original):
+            if SequenceMatcher(None, words(original), words(body)).ratio() < 0.5:
+                return transcript
+            return original + "," + suffix.group()
+    else:
+        original = named if named is not None else leading
+        if body is None:
+            body = next_wake_body(confirmed)
+    if original is None or body is None:
+        return transcript
+    before, after = words(original), words(body)
+    if before == after or (unfinished(original) and after.startswith(before + " ")):
+        return confirmed
+    if not unfinished(body) and SequenceMatcher(None, before, after).ratio() >= 0.75:
+        return confirmed
     return transcript
 
 

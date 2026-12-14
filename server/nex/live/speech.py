@@ -11,8 +11,15 @@ from pipecat.audio.vad.vad_analyzer import VADParams
 
 from . import INPUT_RATE, OUTPUT_RATE
 from .english_voice import EnglishVoice
+from .recognition import (
+    LEAD_IN_SAMPLES,
+    RETRY_SAMPLES,
+    TAIL_SAMPLES,
+    Hypothesis,
+    checked_text,
+    recognize,
+)
 
-LEAD_IN_SAMPLES = INPUT_RATE // 5
 START_SECONDS = 0.096
 
 
@@ -36,16 +43,9 @@ class Speech:
                 raise RuntimeError(f"The {language} live voice did not generate audio")
 
     def transcribe_candidate(self, audio, language):
-        stream = self.recognizer.create_stream()
-        stream.set_option("language", language)
         samples = np.frombuffer(audio, dtype="<i2").astype(np.float32) / 32768
-        padded = np.pad(samples, (LEAD_IN_SAMPLES, INPUT_RATE * 8 // 10))
-        stream.accept_waveform(INPUT_RATE, padded)
-        stream.input_finished()
-        with self.recognition_lock:
-            while self.recognizer.is_ready(stream):
-                self.recognizer.decode_stream(stream)
-            return str(self.recognizer.get_result(stream)).strip()
+        first = recognize(self.recognizer, self.recognition_lock, language, samples, LEAD_IN_SAMPLES)
+        return checked_text(self.recognizer, self.recognition_lock, language, samples, first)
 
     def listen(self, language):
         return Listening(self.recognizer, language, self.recognition_lock)
@@ -87,24 +87,35 @@ class Listening:
     def begin(self):
         self.stream = self.recognizer.create_stream()
         self.stream.set_option("language", self.language)
-        # Give the encoder context before the utterance without shifting the archive's audio offsets.
         self.stream.accept_waveform(INPUT_RATE, np.zeros(LEAD_IN_SAMPLES, dtype=np.float32))
+        self.retry_audio = bytearray()
 
     def feed(self, audio):
         samples = np.frombuffer(audio, dtype="<i2").astype(np.float32) / 32768
+        if self.retry_audio is not None:
+            if len(self.retry_audio) + len(audio) <= RETRY_SAMPLES * 2:
+                self.retry_audio.extend(audio)
+            else:
+                self.retry_audio = None
         self.stream.accept_waveform(INPUT_RATE, samples)
         return self.decode()
 
-    def decode(self):
+    def decode(self, *, final=False):
         with self.recognition_lock:
             while self.recognizer.is_ready(self.stream):
                 self.recognizer.decode_stream(self.stream)
+            if final:
+                return Hypothesis.read(self.recognizer, self.stream)
             return str(self.recognizer.get_result(self.stream)).strip()
 
     def finish(self):
         # Flush the final chunk with the right context used by the Sherpa streaming CLI.
-        self.feed(bytes(2 * 800 * INPUT_RATE // 1000))
+        self.stream.accept_waveform(INPUT_RATE, np.zeros(TAIL_SAMPLES, dtype=np.float32))
         self.stream.input_finished()
-        result = self.decode()
+        first = self.decode(final=True)
         self.stream = None
-        return result
+        audio, self.retry_audio = self.retry_audio, None
+        if not audio or not first.uncertain:
+            return first.text
+        samples = np.frombuffer(audio, dtype="<i2").astype(np.float32) / 32768
+        return checked_text(self.recognizer, self.recognition_lock, self.language, samples, first)

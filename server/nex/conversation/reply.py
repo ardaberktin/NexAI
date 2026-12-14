@@ -43,7 +43,12 @@ from .goal_reply_grounding import grounded_goal_reply
 from .mail_reply import mail_schedule_reply
 from .pdf_tool import create_pdf
 from .plan import Plan, validated
-from .public_dialogue import writing_task
+from .public_dialogue import (
+    SPOKEN_CLARIFY,
+    SPOKEN_WEATHER,
+    conversation_context,
+    writing_task,
+)
 from .question_quotes import question_page, select_quotes
 from .read_receipts import compose_read
 from .reply_instructions import (
@@ -528,9 +533,15 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
     if verify_actions:
         instructions += "\nUse conversation history to understand references. Only tools describes actions in this turn."
     original_context = data
-    public_conversation = not (evidence or clarify or turn.private_chat or turn.journal
-                               or turn.goal_update or turn.attachments or preferences or active_memory or verify_actions
-                               or any(item.get("private") for item in turn.history))
+    public_context = not (turn.private_chat or turn.journal or turn.goal_update or turn.attachments
+                          or preferences or active_memory or verify_actions or any(item.get("private") for item in turn.history))
+    public_conversation = public_context and not (evidence or clarify)
+    if turn.spoken and public_context and turn.recalled_chat is None and not clarification_tool:
+        if clarify and not evidence:
+            instructions = SPOKEN_CLARIFY
+            data = conversation_context(data) | {"clarify_transcript": True}
+        elif not clarify and evidence.keys() == {"weather"}:
+            instructions = SPOKEN_WEATHER + "\n" + WRITE_WEATHER
     if public_conversation and (task := await writing_task(turn, data, generate)):
         instructions, data = task
         if turn.recalled_chat is not None:

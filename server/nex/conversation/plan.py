@@ -249,6 +249,12 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     label = route.label
     if label == "mail_reminder" and not turn.journal:
         return Plan(({"name": "mail_reminder"},))
+    if turn.spoken and label == "local_conditions":
+        from .weather_planning import Current, weather_tool
+
+        plan = validated([weather_tool(turn, Current())])
+        validate_context(turn, plan)
+        return plan
     if label == "general" and not turn.journal and mcp_route is None:
         from .read_planning import scoped_read
 

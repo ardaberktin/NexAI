@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from ..conversation_intent import CLIPPED_GREETING, words
 from ..lookup_topics import current_topic
 from ..transcription import has_spoken_text, read_whisper_transcript
+from ..wake import next_wake_body, spoken_wake_body
 from . import INPUT_RATE
 from .name_verification import confusable_names, corroborates_name
 
@@ -21,6 +22,11 @@ INCOMPLETE = re.compile(r"^(?:i|we|the|a|an|ben|biz|bir|what|who|when|where|why|
 def unfinished(text):
     clean = words(text)
     return bool(CLIPPED_GREETING.fullmatch(clean) or INCOMPLETE.search(clean))
+
+
+def unfinished_utterance(text):
+    # Check the words after addressing Nex, including when the name follows the question.
+    return unfinished(spoken_wake_body(text) or next_wake_body(text) or text)
 
 
 def unclear(text):
