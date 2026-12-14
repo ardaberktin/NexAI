@@ -7,7 +7,7 @@ from uuid import uuid4
 from .accounts.credentials import Credentials
 from .active_memory import ActiveMemory
 from .feed import current_prompt, stamp
-from .idea_generation import MAX_IDEAS, IdeasUnavailable, generate_cards
+from .idea_generation import IdeasUnavailable, generate_cards
 from .news_sources import DEFAULT_TOPICS
 from .personal_files import safe_line
 from .workspace_features import enabled, require
@@ -113,7 +113,4 @@ def context(store):
 
 
 def ideas(store, generate, *, previous=()):
-    data = context(store)
-    if previous:
-        data["previous_titles"] = [safe_line(item.get("title"), 100) for item in previous[:MAX_IDEAS]]
-    return generate_cards(generate, data)
+    return generate_cards(generate, context(store), previous)

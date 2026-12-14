@@ -25,6 +25,10 @@ Use only available capabilities. No placeholders, invented facts, secrets or ext
 Drafts do not execute. Choose destination chat for one-off work or goal only for a useful recurring or
 scheduled task when goals_available is true."""
 
+REFRESH = """The user requested new ideas. The work in previous_titles has already been suggested.
+Choose a different deliverable or a different stage of the project. Changing the wording is insufficient.
+If no distinct next step is justified, return an empty ideas array."""
+
 
 class IdeasUnavailable(Exception):
     """No usable Ideas response after validation."""
@@ -93,21 +97,39 @@ def parse_cards(raw, goals_available):
     return cards
 
 
-def generate_cards(generate, data):
+def fresh_cards(cards, previous):
+    titles = {item["title"].casefold() for item in previous}
+    prompts = {item["prompt"].casefold() for item in previous}
+    return [card for card in cards if card["title"].casefold() not in titles
+            and card["prompt"].casefold() not in prompts]
+
+
+def generate_cards(generate, data, previous):
     if generate is None:
         raise IdeasUnavailable("model_unavailable")
     schema = idea_schema(data["goals_available"])
+    instructions = INSTRUCTIONS
+    if previous:
+        instructions += "\n" + REFRESH
+        data = data | {"previous_titles": [safe_line(item["title"], 100) for item in previous[:MAX_IDEAS]]}
     for attempt in range(2):
         try:
-            raw = ask(generate, INSTRUCTIONS, data, 900, schema=schema, thinking=False)
+            raw = ask(generate, instructions, data, 900, schema=schema, thinking=False)
         except (ModelError, OSError):
             raw = ""
         try:
             if not raw:
                 raise IdeasUnavailable("no_response")
-            return parse_cards(raw, data["goals_available"])
+            cards = parse_cards(raw, data["goals_available"])
         except IdeasUnavailable as exc:
             LOG.warning("Nex Ideas generation attempt=%d reason=%s", attempt + 1, exc)
             if attempt:
                 raise
-            data = data | {"validation_error": str(exc), "retry": "Return at most two complete, concise ideas."}
+            data = data | {"validation_error": str(exc)}
+            instructions += "\nReturn at most two complete, concise ideas meeting the required format."
+            continue
+        fresh = fresh_cards(cards, previous)
+        if fresh or not cards or attempt:
+            # A valid draft is still usable if a second attempt cannot improve on it.
+            return fresh or cards
+        instructions += "\nThe last attempt repeated the same task. Propose a different output for the user."
