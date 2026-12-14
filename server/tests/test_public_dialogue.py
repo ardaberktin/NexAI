@@ -96,7 +96,7 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
             if not options:
                 context = json.loads(prompt[1]["content"])
                 self.assertEqual(context["question"], self.turn.text)
-                self.assertEqual(context["local_time_zone"], self.turn.zone)
+                self.assertNotIn("local_time_zone", context)
                 self.assertNotIn("reference", context)
 
     async def test_product_help_is_supplied_as_evidence_when_the_model_requests_it(self):
@@ -104,6 +104,7 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(plan.private)
         evidence = fetch(None, self.turn, plan.tools[0], private=False, coordinates=None)
         self.assertEqual(evidence.data["goals"]["create_or_edit_in"], "Chat")
+        self.assertFalse(evidence.data["goals"]["weekday_subsets"])
         self.assertEqual(evidence.data["thinking"]["default"], "Auto")
         self.assertIn("code", evidence.data["private_chat"]["topics"])
         self.assertIn("photo", evidence.data["private_chat"]["automatic"])

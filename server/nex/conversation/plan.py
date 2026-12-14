@@ -42,7 +42,7 @@ from .catalog import (
     schedule_instructions,
 )
 from .chat_tools import ChatTools
-from .clock import DeviceClock
+from .clock import CHOOSE_TIME, DeviceClock, time_basis, with_time_basis
 from .connected_plan import (
     IncompleteConnectedPlan,
     InvalidPublicQuery,
@@ -127,6 +127,7 @@ class Turn:
     tool_modes: ChatTools = field(default_factory=ChatTools)
     private_reply: bool = False
     private_tools: frozenset[str] = frozenset()
+    time_basis: str = "supplied"
 
     @property
     def language(self):
@@ -198,6 +199,7 @@ def validate_context(turn, plan):
 
 
 async def choose(turn, generate, *, recall=None):
+    turn.time_basis = "supplied"
     data = turn.prompt(planning=True) | {"language": turn.preference}
     if turn.tool_modes.required:
         names, messages = turn.tool_modes.selected_plan(data)
@@ -365,6 +367,9 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
                          "prose and delimiters. Use null when the request requires a new program.")
     schema = plan_schema(names, source_line_count=len(source_lines), minimum=1 if route.tools and not (setting_change or direct_mcp) else 0,
                          maximum=1 if setting_change else None)
+    if not label and turn.thinking_mode in (None, "off"):
+        instructions += "\n" + CHOOSE_TIME
+        schema = with_time_basis(schema)
     plan = await generate_plan(turn, generate, plan_messages(turn, instructions, data, names, schema),
                                available=names if route.tools else None,
                                required_mcp=direct_mcp, mixed=direct_mcp and label == "mixed", required_reads=route.required_reads)
@@ -585,7 +590,8 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
         if not isinstance(raw, str) or not raw.strip():
             break
         try:
-            tools = json_object(raw).get("tools")
+            decision = json_object(raw)
+            tools = decision.get("tools")
             if isinstance(tools, list) and len(tools) <= 4:
                 tools = [normalize_plan_tool(turn, tool) for tool in tools]
                 tools = [preserve_standalone_instruction(turn, tool, goal_review) if isinstance(tool, dict) else tool
@@ -618,6 +624,8 @@ async def generate_plan(turn, generate, base, *, goal_review=None, available=Non
                 for tool in plan.tools:
                     if tool["name"] == "goal":
                         await review_goal_plan(turn, tool, generate, goal_review)
+            if turn.thinking_mode in (None, "off") and not plan.tools and "time_basis" in decision:
+                turn.time_basis = time_basis(decision)
             return plan
         except ValueError as error:
             incomplete_connected += isinstance(error, IncompleteConnectedPlan)

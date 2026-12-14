@@ -30,7 +30,7 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
           assistant=None, action=None, plan=None, history=(), defer=False, device_clock=None,
           recalled_chat=None, spoken=False, typed_chat=False, attachments=(), agent_loop=False, thinking=None,
           thinking_mode=None, goal_update=None, chat_id="main", private_message=None,
-          tool_modes=None, private_reply=False, privacy_rule=None):
+          tool_modes=None, private_reply=False, privacy_rule=None, time_basis="supplied"):
     data = {"text": text, "language": language, "zone": zone, "screen": screen,
             "needs_location": bool(plan and plan.location and not journal), "exclude": exclude,
             "asked_at": asked_at, "journal": asdict(journal) if journal else None}
@@ -70,6 +70,8 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
         data["action"] = action
     if device_clock is not None:
         data["device_clock"] = asdict(device_clock)
+    if time_basis != "supplied":
+        data["time_basis"] = time_basis
     payload = json.dumps(data, ensure_ascii=False, sort_keys=True)
     now = time()
     work = None

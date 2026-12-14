@@ -67,6 +67,8 @@ OUTPUTS = [
     ToolOutput(NeedDetail, name="need_detail", description="The requested alert needs timing details or an unsupported repetition."),
 ]
 PLAN_CLOCK = """Choose the clock function the user requests. Preserve their choice of timer or alarm.
+Use read_device_clock for a time question or a calculation of time remaining. Setting an alert
+requires a request to start a timer, set an alarm or wake the person.
 An elapsed interval is measured from now. A wall-clock time refers to the asking device's zone.
 For a specified day use the device's local calendar date. Copy timing_words from the user's request.
 The device clock is reference data and cannot supply a missing duration or deadline.
@@ -102,6 +104,8 @@ async def plan_clock(turn, context, generate):
         return Plan((), clarify=True, clarification_tool="clock") if timing_unconfirmed else Plan((), "model_unavailable")
     action = result.output
     if isinstance(action, ReadDeviceClock):
+        if turn.time_basis != "device_zone":
+            turn.time_basis = "device_clock"
         return Plan(())
     if isinstance(action, NeedDetail):
         return Plan((), clarify=True, clarification_tool="clock")

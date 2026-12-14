@@ -9,7 +9,6 @@ from ..coding.intent import ENGINE as PYTHON_ENGINE
 from ..coding.intent import PythonRequest, pasted_python
 from ..coding.markdown_prose import without_fenced_code
 from ..conversation_recall import QuestionCandidates
-from ..goal_schedule import FREQUENCIES
 from ..goal_writing import model_messages, yes_no
 from ..mcp.connections import catalog
 from ..mcp.tool import is_alias
@@ -446,11 +445,6 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         return text.strip() if isinstance(text, str) else ""
     budget = READING_BUDGET if evidence.keys() == {"web"} else min(4300, 6800 // max(1, len(evidence)))
     data = {"spoken": turn.spoken, "clarify_transcript": clarify, "tools": tool_context(evidence, budget, turn.text), **turn.prompt()}
-    if not evidence:
-        data["goal_schedule_capabilities"] = {
-            "fixed_intervals_minutes": list(FREQUENCIES[1:]), "single_weekly_weekday": True,
-            "weekday_subsets": False, "automatic_end_date": False,
-        }
     current_tools = data["tools"]
     watch_with_search = goal is not None and "gmail" in evidence and goal.data.get("watch_provider") == "gmail"
     web_only = evidence.keys() == {"web"} and bool(evidence["web"].sources)
