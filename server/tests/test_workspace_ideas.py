@@ -11,7 +11,7 @@ from nex.feed import Feed, stamp
 from nex.goals import Goals
 from nex.store import Store
 from nex.workspace_features import update
-from nex.workspace_ideas import WorkspaceIdeas, context
+from nex.workspace_ideas import WorkspaceIdeas, context, ideas
 
 CARD = {"title": "Compare lenses", "detail": "Choose fields for the catalog.",
         "prompt": "Make a comparison table for my amber lens catalog.", "destination": "chat"}
@@ -36,15 +36,13 @@ class WorkspaceIdeasTests(unittest.TestCase):
         for response in (RESPONSE, array, array + "\n```", "```json\n" + RESPONSE + "\n```"):
             with self.subTest(response=response):
                 model = Mock(return_value=response)
-                result = self.refresh(model)
+                item, = ideas(self.store, model)
                 model.assert_called_once()
                 messages, _ = model.call_args.args
                 self.assertIs(messages.thinking, False)
                 schema = messages.response_format["json_schema"]["schema"]
                 cards = schema["properties"]["ideas"]
                 self.assertEqual(set(cards["items"]["required"]), set(CARD))
-                self.assertFalse(result["failed"])
-                item, = result["items"]
                 self.assertEqual(item["prompt"], CARD["prompt"])
 
     def test_one_repair_keeps_context_and_never_passes_bad_output_as_evidence(self):
@@ -85,12 +83,30 @@ class WorkspaceIdeasTests(unittest.TestCase):
         result = self.refresh(Mock(return_value=json.dumps(response)))
         self.assertEqual([item["opens_goal"] for item in result["items"]], [False, True])
         self.assertEqual(Goals(self.store).overview(), [])
-        model = Mock(return_value=RESPONSE)
+        new = CARD | {"title": "Outline the catalog", "prompt": "Draft an outline."}
+        model = Mock(return_value=json.dumps([CARD, new]))
         second = self.refresh(model)
+        model.assert_called_once()
         data = json.loads(model.call_args.args[0][1]["content"])
         self.assertEqual(data["previous_titles"], [CARD["title"], goal["title"]])
         self.assertNotIn(CARD["prompt"], str(data))
-        self.assertEqual(second["items"], result["items"][:1])
+        self.assertEqual([item["prompt"] for item in second["items"]], [new["prompt"]])
+
+    def test_same_title_or_draft_requests_one_alternative_without_an_unbounded_loop(self):
+        self.refresh(Mock(return_value=RESPONSE))
+        for repeat in (CARD | {"title": "A different title"}, CARD | {"prompt": "A different prompt"}):
+            other = CARD | {"title": "Draft an outline", "prompt": "Outline the catalog."}
+            model = Mock(side_effect=[json.dumps([repeat]), json.dumps([other])])
+            result = self.refresh(model)
+            self.assertEqual(model.call_count, 2)
+            self.assertNotEqual(model.call_args_list[0].args[0][0], model.call_args_list[1].args[0][0])
+            self.assertEqual(result["items"][0]["title"], other["title"])
+            self.refresh(Mock(return_value=RESPONSE))
+        same = Mock(return_value=RESPONSE)
+        retained = self.refresh(same)
+        self.assertEqual(same.call_count, 2)
+        self.assertEqual(retained["items"][0]["title"], CARD["title"])
+        self.assertFalse(retained["failed"])
 
     def test_feature_change_stops_repair_and_preserves_successor_job(self):
         def change(*_):

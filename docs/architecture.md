@@ -38,7 +38,9 @@ with a saved failure retries once. Polling then reports the job status without s
 `workspace_ideas.py` supplies bounded Active Memory, enabled goals, saved stories, explicit feed interests
 and up to three headlines from a feed edition generated in the past two days. Previous card titles help
 Nex vary its next suggestions. `idea_generation.py` requests structured drafts and validates each card.
-An explicit empty list is a successful result. A missing or unusable response gets one repair attempt.
+On refresh the server prefers cards with both a new title and a new prompt. A response that only repeats
+previous cards shares the same single retry budget as a missing or unusable response. If the second
+response contains only valid repeats, those remain usable. An explicit empty list is a successful result.
 Failure preserves the previous snapshot. A feature change invalidates the pending job before it can
 publish stale suggestions. Selecting a card opens an editable Chat or Goal draft without executing it.
 
