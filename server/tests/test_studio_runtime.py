@@ -8,11 +8,22 @@ import httpx
 from nex.live.dialogue import Dialogue
 from nex.web_html import Page
 from nex.web_intent import WebRequest
-from nex.web_search import diverse_pages, lookup
+from nex.web_search import PageReaders, diverse_pages, lookup
 from nex.web_transport import WebReadError
 
 
 class StudioRuntimeTests(unittest.TestCase):
+    def test_parallel_search_releases_workers_for_browser_only_after_last_batch(self):
+        readers = PageReaders()
+        with readers.batch() as first:
+            with readers.batch() as second:
+                self.assertIs(first, second)
+            self.assertEqual(first.submit(int, "10").result(), 10)
+        with self.assertRaises(RuntimeError):
+            first.submit(int, "11")
+        with readers.batch() as next_batch:
+            self.assertIsNot(first, next_batch)
+
     def test_parallel_reads_keep_citation_order_and_partial_results(self):
         pages = [Page(str(i), f"https://site{i}.org/", "snippet") for i in range(12)]
         barrier = Barrier(len(pages), timeout=4)
