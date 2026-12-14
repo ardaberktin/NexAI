@@ -301,10 +301,12 @@ class Engines:
             return None
 
     def generate_warm(self, messages, tokens, *, decision=False, temperature=None, on_text=None,
-                      thinking=None, reasoning_effort=None):
+                      thinking=None, reasoning_effort=None, observation=False):
         # The live daemon gives its active voice conversation priority over archive clients.
         body = {"messages": messages, "max_tokens": tokens} | response_options(messages)
         mode = getattr(messages, "thinking", None)
+        if observation:
+            body["observation"] = True
         if decision:
             body["decision"] = True
         if temperature is not None:

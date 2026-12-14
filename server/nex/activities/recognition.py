@@ -14,6 +14,8 @@ TITLES = {
     "tiktok": "Using TikTok", "instagram": "Using Instagram", "phone": "Using a phone",
     "call": "On a call", "computer": "Using a computer", "music": "Listening to music",
     "conversation": "Conversation", "speech": "Speech nearby", "nex": "Talking with Nex",
+    "work": "Working", "study": "Studying", "eating": "Eating", "hydration": "Drinking",
+    "rest": "Resting", "sleep": "Sleeping", "break": "Taking a break",
     "cooking": "Cooking", "travel": "In transit", "exercise": "Exercising",
     "housework": "Housework", "reading": "Reading", "other": "Activity", "unknown": "Unclear activity",
 }

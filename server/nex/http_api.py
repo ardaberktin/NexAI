@@ -32,9 +32,11 @@ from .models import ModelError
 from .personal_files import PersonalConflict, safe_line
 from .privacy import chat_settings, public, routes
 from .privacy.keys import require_session
+from .privacy.private_voice import overlaps as private_voice_overlaps
 from .privacy.state import AccessDenied
 from .recall_dates import time_zone
 from .store import ArchiveFull, RecordingConflict, TranscriptConflict, now
+from .vision.routes import route as camera_route
 from .voice_chime import CHIME_WAV
 from .web_answers import follow_link
 from .web_transport import WebReadError
@@ -333,6 +335,9 @@ class API(BaseHTTPRequestHandler):
         if path.startswith("/v2/"):
             path = "/v1/" + path.removeprefix("/v2/")
         store = self.app.store
+        if path.startswith("/v1/vision/"):
+            camera_route(self, method, path.removeprefix("/v1/vision/"), query, Problem)
+            return
         if path.startswith("/v1/privacy/") and device != "console":
             self.send(routes.route(self, method, path.removeprefix("/v1/privacy/"), device, Problem,
                                    threads=query.get("threads") == "1", avatar_revision=query.get("avatar_revision")))
@@ -553,6 +558,9 @@ class API(BaseHTTPRequestHandler):
                 raise Problem(403, "Only your signed-in Mac can report screen activity.")
             body = self.object(4_000)
             observed = datetime.fromisoformat(timestamp(body.get("observed")))
+            if private_voice_overlaps(self.app.store.privacy, observed.timestamp(), observed.timestamp()):
+                self.send({"ok": True, "discarded": True})
+                return
             summary = body.get("summary")
             if summary is not None and (not isinstance(summary, str) or len(summary) > 480):
                 raise ValueError("Use a short screen activity description.")
@@ -564,6 +572,9 @@ class API(BaseHTTPRequestHandler):
                 raise Problem(403, "Only a signed-in Mac or iPhone can report device activity.")
             body = self.object(2_000)
             observed = datetime.fromisoformat(timestamp(body.get("observed")))
+            if private_voice_overlaps(self.app.store.privacy, observed.timestamp(), observed.timestamp()):
+                self.send({"ok": True, "discarded": True})
+                return
             app = body.get("app")
             if app is not None and (not isinstance(app, str) or len(app) > 120):
                 raise ValueError("Use a short application name.")
@@ -690,6 +701,10 @@ class API(BaseHTTPRequestHandler):
         data = self.read(4_194_304)
         if len(data) < 32 or data[4:8] != b"ftyp":
             raise ValueError("The recording is missing its MPEG-4 header.")
+        started = datetime.fromisoformat(start).timestamp()
+        if private_voice_overlaps(self.app.store.privacy, started, started + duration):
+            self.send({"id": identifier, "started": start, "mode": mode, "state": "ready", "discarded": True})
+            return
         row, fresh = self.app.store.save_recording(
             identifier, device, start, duration, mode, wake, language, data, zone=zone, live_handled=live_handled,
             watch_conversation=conversation, media_playing=media_playing, live_thinking_mode=thinking_mode,

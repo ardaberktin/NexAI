@@ -22,6 +22,7 @@ from .attention import MAX_AUDIO, MAX_CONTEXT, MIN_AUDIO
 from .followup_gate import FollowupGate
 from .model_api import install_model_api
 from .model_runtime import ModelRuntime
+from .private_session import install_private_voice
 from .room_context import RoomContext
 from .session import Session
 from .speech import Speech
@@ -82,6 +83,7 @@ app.add_middleware(LiveAccess, workspaces=lambda: app.state.workspaces, loopback
 
 install_model_api(app, authenticate)
 install_standby(app, authenticate)
+install_private_voice(app)
 install_voice_enrollment(app, lambda request: request.scope.get("nex.client"))
 install_reply_voice(app, authenticate)
 

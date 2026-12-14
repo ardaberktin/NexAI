@@ -38,7 +38,7 @@ struct RecordedActivity: Decodable, Identifiable, ActivityAppearance {
     let sounds: [String]
     let count: Int?
 
-    var deviceName: String { RecordingDevice.name(device) }
+    var deviceName: String { device == "server" ? "Server" : RecordingDevice.name(device) }
     var timeRange: String { NexDate.timeRange(started, ended) }
 }
 
@@ -64,7 +64,12 @@ extension ActivityAppearance {
         case "computer": "desktopcomputer"
         case "music": "music.note"
         case "conversation", "speech", "nex": "bubble.left.and.bubble.right"
-        case "cooking": "fork.knife"
+        case "cooking", "eating": "fork.knife"
+        case "work": "briefcase"
+        case "study": "graduationcap"
+        case "rest", "sleep": "bed.double"
+        case "break": "cup.and.saucer"
+        case "hydration": "drop"
         case "exercise": "figure.run"
         case "reading": "book"
         case "housework": "house"

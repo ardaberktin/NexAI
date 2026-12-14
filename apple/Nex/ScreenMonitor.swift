@@ -74,6 +74,9 @@ final class ScreenMonitor {
         guard let reading = await ScreenReader.read(frame.jpeg), !Task.isCancelled else { return }
         let changed = timeline.record(reading, at: frame.time) != nil
         if changed {
+            // A caption belongs to the screen that produced it. Never move
+            // the previous activity forward to a changed frame's timestamp.
+            latestDescription = nil
             observed(frame.time)
         } else if let latestDescription {
             if frame.time.timeIntervalSince(lastReport) >= 45 {
@@ -82,9 +85,6 @@ final class ScreenMonitor {
             return
         }
 
-        if let latestDescription, frame.time.timeIntervalSince(lastReport) >= 45 {
-            report(latestDescription, at: frame.time)
-        }
         guard let id = timeline.entries.last?.id, !answering, caption == nil,
               Date.now.timeIntervalSince(lastCaption) >= 35 else { return }
         lastCaption = .now
@@ -95,7 +95,11 @@ final class ScreenMonitor {
                   !Task.isCancelled else { return }
             let summary = String(description.prefix(360))
             self.timeline.annotate(id, with: summary)
-            self.report(summary, at: frame.time)
+            if self.timeline.entries.last?.id == id {
+                self.report(summary, at: frame.time)
+            } else {
+                self.activity?(summary, frame.time)
+            }
         }
     }
 

@@ -9,6 +9,15 @@ class VoicePriority:
         self.idle.set()
         self.busy = asyncio.Event()
         self.active = set()
+        self.text_busy = asyncio.Event()
+        self.text_calls = 0
+
+    def text_activity(self, delta):
+        self.text_calls += delta
+        if self.text_calls:
+            self.text_busy.set()
+        else:
+            self.text_busy.clear()
 
     def update(self, owner, active):
         if active:

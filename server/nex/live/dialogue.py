@@ -251,6 +251,7 @@ class Dialogue:
         return await public_reply(self, turn, history, emit, locate, read_clock=read_clock), False
 
     async def background_text(self, messages, limit, *, temperature=None, thinking=None, reasoning_effort=None):
+        self.priority.text_activity(1)
         self.priority_waiters += 1
         self.priority_done.clear()
         try:
@@ -259,12 +260,14 @@ class Dialogue:
                     messages, limit, temperature=temperature, thinking=thinking, reasoning_effort=reasoning_effort,
                 )
         finally:
+            self.priority.text_activity(-1)
             self.priority_waiters -= 1
             if self.priority_waiters == 0:
                 self.priority_done.set()
 
     async def stream_background(self, messages, limit, on_delta, *, temperature=None, thinking=None,
                                 reasoning_effort=None):
+        self.priority.text_activity(1)
         self.priority_waiters += 1
         self.priority_done.clear()
         try:
@@ -292,6 +295,7 @@ class Dialogue:
                         continue
                 return ""
         finally:
+            self.priority.text_activity(-1)
             self.priority_waiters -= 1
             if self.priority_waiters == 0:
                 self.priority_done.set()

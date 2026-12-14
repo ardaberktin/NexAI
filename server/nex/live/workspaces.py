@@ -13,6 +13,7 @@ from ..hosted.auth import Accounts
 from ..live_memory import LiveMemory
 from ..personal_files import PersonalFiles
 from ..personal_learning import PersonalLearning
+from ..privacy.faces import key as face_key
 from ..privacy.recorded import speaker_socket
 from .attention import Attention
 from .daybook_socket import daybook_socket
@@ -86,6 +87,7 @@ class LiveWorkspaces:
     async def open_workspace(self, root, *, account=None):
         memory = LiveMemory(root)
         memory.model_assets = self.root / "assets"
+        memory.face_key = face_key(self.admin_key, account.id if account else "owner")
         with memory.connect() as db:
             db.execute("SELECT 1 FROM live_turn_results LIMIT 1")
         dialogue = Dialogue(memory, self.model_socket, None if account else self.mac_socket,

@@ -37,12 +37,12 @@ def signing_device(client):
 
 
 def challenge(state, client, purpose, subject):
-    if purpose not in ("unlock", "remember_unlock", "approve", "voice") or not isinstance(subject, str) or len(subject) > 128:
+    if purpose not in ("unlock", "remember_unlock", "approve", "voice", "private_voice", "face") or not isinstance(subject, str) or len(subject) > 128:
         raise ValueError("Invalid biometric request.")
     if purpose == "approve" and client.role != "iphone":
         raise AccessDenied("Approve private requests with Face ID on your signed-in iPhone.")
     if ((purpose in {"unlock", "remember_unlock"} and subject)
-            or (purpose == "voice" and not re.fullmatch(r"delete|enroll-[a-f0-9]{64}", subject))):
+            or (purpose in {"voice", "face"} and not re.fullmatch(r"delete|enroll-[a-f0-9]{64}", subject))):
         raise ValueError("Invalid biometric operation.")
     device = signing_device(client)
     nonce = secrets.token_urlsafe(32)

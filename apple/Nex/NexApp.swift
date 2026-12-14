@@ -23,6 +23,7 @@ struct NexApp: App {
                 PrivacyGate(model: model) {
                     NexRoot(model: model).id(model.serverProfile?.workspaceScope)
                 }
+                    .modifier(ActivityCheckInMonitor(model: model, privacy: model.privacy))
                     .modifier(ClockNotificationMonitor(model: model))
                     .task { await model.loop() }
                     #if os(macOS)
@@ -54,7 +55,7 @@ struct NexApp: App {
 
         MenuBarExtra("Nex", systemImage: "waveform") {
             if let model = setup.model {
-                CaptureMenu(model: model, capture: model.capture, privacy: model.privacy)
+                CaptureMenu(model: model, capture: model.capture, cameras: model.cameras, privacy: model.privacy)
             }
         }
         #endif
@@ -106,9 +107,14 @@ private struct AppSetup {
 private struct CaptureMenu: View {
     @ObservedObject var model: Controller
     @ObservedObject var capture: Capture
+    @ObservedObject var cameras: CameraCoordinator
     @ObservedObject var privacy: AppPrivacy
 
     var body: some View {
+        if cameras.active {
+            Button("Stop cameras", action: cameras.stopAll)
+            Divider()
+        }
         switch privacy.access {
         case .restoring:
             Text("Opening Nex…")

@@ -224,10 +224,17 @@ class ModelRuntime:
                 ["--device", "Vulkan0", "-ngl", "99", *kv_flags, *mm_flags],
                 threads, parallel, reasoning,
             ))
+            if mm_flags:
+                # Small GPUs may have room for Qwen and KV only. Keep vision on the CPU before reducing context.
+                profiles.append((
+                    "Vulkan", self.assets / "vulkan", spec.context_size,
+                    ["--device", "Vulkan0", "-ngl", "99", *kv_flags, *mm_flags, "--no-mmproj-offload"],
+                    threads, parallel, reasoning,
+                ))
             if spec.context_size > FALLBACK_CONTEXT:
                 profiles.append((
                     "Vulkan", self.assets / "vulkan", FALLBACK_CONTEXT,
-                    ["--device", "Vulkan0", "-ngl", "99"],
+                    ["--device", "Vulkan0", "-ngl", "99", *mm_flags, *(["--no-mmproj-offload"] if mm_flags else [])],
                     threads, "1", "off",
                 ))
         profiles.append((

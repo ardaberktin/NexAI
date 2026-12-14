@@ -71,3 +71,51 @@ async def classify_with_screen(dialogue, transcript, screen, sounds, fallback):
     evidence["screen"] = screen
     raw = await dialogue.background_text(screen_messages(evidence), 110, temperature=0)
     return resolve_screen_decision(read_decision(raw), evidence, fallback)
+
+
+def recognize_screen(store, generate, at=None):
+    """Use the most recent short caption even when no microphone is recording."""
+    from datetime import UTC, datetime, timedelta
+
+    from ..recall_dates import time_key
+    from ..vision.storage import require_encrypted
+    from ..workspace_features import enabled
+    from .observations import save_samples
+
+    anchor = at or datetime.now(UTC)
+    with store.connect() as db:
+        if not enabled(db, "activities"):
+            return
+        rows = db.execute(
+            "SELECT observed,summary FROM activity_screen_samples WHERE observed BETWEEN ? AND ? "
+            "ORDER BY observed DESC LIMIT 2",
+            (time_key(anchor - timedelta(seconds=95)), time_key(anchor)),
+        ).fetchall()
+        if not rows or not rows[0]["summary"]:
+            return
+        stamp, summary = rows[0]
+        key = "screen:" + stamp
+        if db.execute("SELECT 1 FROM activity_received WHERE identifier=?", (key,)).fetchone():
+            return
+        # A synced microphone already runs the richer existing mixed-input classifier.
+        observed = datetime.fromisoformat(stamp)
+        if db.execute("SELECT 1 FROM recordings WHERE started>=? AND started<=? LIMIT 1",
+                      (time_key(observed - timedelta(seconds=30)), time_key(anchor))).fetchone():
+            return
+    try:
+        require_encrypted(store)
+    except ValueError:
+        return
+    seconds = 1
+    if len(rows) == 2 and rows[1]["summary"]:
+        seconds = min(65, (observed - datetime.fromisoformat(rows[1]["observed"])).total_seconds())
+    evidence = {"screen": summary}
+    response = read_decision(generate(screen_messages(evidence), 110))
+    if response is None:
+        return
+    item = resolve_screen_decision(response, evidence, None)
+    if item is not None:
+        values = (item.category, item.title or TITLES[item.category], item.detail, "Visible on Mac")
+    else:
+        values = ("unknown", TITLES["unknown"], "", "Unclear")
+    save_samples(store, key, "mac", "screen", "Screen only", observed, seconds, [values], screen=summary)

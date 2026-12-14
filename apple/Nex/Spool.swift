@@ -18,10 +18,37 @@ struct Spool: Sendable {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try location.setResourceValues(values)
-        #if os(iOS)
-        try fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-                             ofItemAtPath: self.directory.path)
+        try fm.setAttributes(Self.permissions(directory: true), ofItemAtPath: self.directory.path)
+        // Upgrade existing queues as they open. Never follow symlinks or
+        // weaken a camera file's stricter protection while repairing audio.
+        let files = try fm.contentsOfDirectory(at: self.directory, includingPropertiesForKeys: [.isRegularFileKey])
+        for file in files where ["clip", "gap", "pcm", "m4a"].contains(file.pathExtension) {
+            if try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
+                try protect(file)
+            }
+        }
+    }
+
+    static func permissions(directory: Bool = false) -> [FileAttributeKey: Any] {
+        var result: [FileAttributeKey: Any] = [.posixPermissions: directory ? 0o700 : 0o600]
+        #if os(iOS) || os(watchOS)
+        // Ambient audio must still close and recover while the device is locked.
+        result[.protectionKey] = FileProtectionType.completeUntilFirstUserAuthentication
         #endif
+        return result
+    }
+
+    func protect(_ url: URL) throws {
+        try fm.setAttributes(Self.permissions(), ofItemAtPath: url.path)
+    }
+
+    func write(_ data: Data, to url: URL) throws {
+        #if os(iOS) || os(watchOS)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try data.write(to: url, options: .atomic)
+        #endif
+        try protect(url)
     }
 
     func scoped(to scope: String) throws -> Spool {
@@ -45,11 +72,11 @@ struct Spool: Sendable {
     func encoding(_ id: String) -> URL { file(id, "encoding.m4a") }
 
     func save(_ clip: Clip) throws {
-        try JSONEncoder().encode(clip).write(to: file(clip.id, "clip"), options: .atomic)
+        try write(JSONEncoder().encode(clip), to: file(clip.id, "clip"))
     }
 
     func save(_ gap: Gap) throws {
-        try JSONEncoder().encode(gap).write(to: file(gap.id, "gap"), options: .atomic)
+        try write(JSONEncoder().encode(gap), to: file(gap.id, "gap"))
     }
 
     func gaps() throws -> [Gap] { try list("gap") }

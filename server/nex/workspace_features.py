@@ -58,6 +58,9 @@ def update(store, feature, value):
                            "WHERE ?='activities' OR due IS NOT NULL", (due, feature))
             if feature == "activities" and not value:
                 db.execute("DELETE FROM activity_screen_samples")
+                db.execute("DELETE FROM activity_device_samples")
+                db.execute("UPDATE activity_policy SET revision=revision+1,last_text=NULL,pending=NULL,"
+                           "expires=NULL,prompt=NULL,suggestion=NULL")
             if feature == "goals" and not value:
                 db.execute("DELETE FROM clock_native_alarms")
             if feature in {"ideas", "feed", "goals", "daybook"}:

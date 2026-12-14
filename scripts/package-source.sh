@@ -11,7 +11,7 @@ commit=$(git rev-parse --verify --end-of-options "$revision^{commit}")
 stage=$(mktemp -d "$output/.source.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 
-shared=(.gitignore LICENSE THIRD_PARTY_NOTICES.md AGENTS.md docs/architecture.md docs/assistant-contract.md docs/pages.md)
+shared=(.gitignore LICENSE THIRD_PARTY_NOTICES.md AGENTS.md docs/architecture.md docs/assistant-contract.md docs/pages.md docs/vision.md docs/activity-tracking.md)
 git archive --format=zip --prefix=Nex-Apple/ --output="$stage/nex-apple-source.zip" \
     "$commit" apple "${shared[@]}"
 git archive --format=tar.gz --prefix=Nex-Server/ --output="$stage/nex-server-source.tar.gz" \

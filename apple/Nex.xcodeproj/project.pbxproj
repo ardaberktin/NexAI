@@ -19,6 +19,10 @@
 		FD9CD371BA464C3A98DDDD11 /* RememberedWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDDD01 /* RememberedWorkspace.swift */; };
 		FD9CD371BA464C3A98DDAA11 /* AppPrivacyInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDAA01 /* AppPrivacyInbox.swift */; };
 		FD9CD371BA464C3A98DCCC12 /* AuthenticationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */; };
+		B4DCA371BA464C3A98DCC312 /* PrivateVoiceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC302 /* PrivateVoiceSettings.swift */; };
+		B4DCA371BA464C3A98DCC212 /* PrivateVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC202 /* PrivateVoice.swift */; };
+		B4DCA371BA464C3A98DCC112 /* PrivateVoiceDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC102 /* PrivateVoiceDevice.swift */; };
+		B4DCA371BA464C3A98DCC012 /* PrivateVoicePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */; };
 		F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
 		D7805CAFAF6342731D691FDB /* VoiceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */; };
 		08C58772F05F901296AB8F37 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB17DEE0831E942DC796E9B /* Types.swift */; };
@@ -54,6 +58,10 @@
 		A7A400000000000000000082 /* AvatarCreator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000081 /* AvatarCreator.swift */; };
 		A7A400000000000000000042 /* AvatarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000041 /* AvatarStatus.swift */; };
 		7EFA00000000000000000102 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000101 /* SettingsPage.swift */; };
+		AC7E00000000000000000002 /* ActivityCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000001 /* ActivityCheckIn.swift */; };
+		AC7E00000000000000000102 /* ActivityInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000101 /* ActivityInsights.swift */; };
+		AC7E00000000000000000202 /* ProactiveSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000201 /* ProactiveSettings.swift */; };
+		AC7E00000000000000000302 /* HabitEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000301 /* HabitEditor.swift */; };
 		7EFA00000000000000000112 /* ChatPrivacySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000111 /* ChatPrivacySettings.swift */; };
 		D432F04C7200000000000112 /* ChatPrivacyRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = D432F04C7200000000000111 /* ChatPrivacyRules.swift */; };
 		7EFA00000000000000000202 /* NexServerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000201 /* NexServerSettings.swift */; };
@@ -65,6 +73,16 @@
 		7EFA00000000000000000FBD /* HostedCredentialEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FBC /* HostedCredentialEditor.swift */; };
 		7EFA00000000000000000FC0 /* HostedUserEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FBF /* HostedUserEditor.swift */; };
 		7EFA00000000000000000FA5 /* NexServerSignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FA4 /* NexServerSignInView.swift */; };
+		CADE00000000000000000002 /* CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000001 /* CameraCapture.swift */; };
+		CADE00000000000000000102 /* CameraControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000101 /* CameraControls.swift */; };
+		CADE00000000000000000202 /* CameraCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000201 /* CameraCoordinator.swift */; };
+		CADE00000000000000000302 /* CameraLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000301 /* CameraLibrary.swift */; };
+		CADE00000000000000000902 /* CameraMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000901 /* CameraMovie.swift */; };
+		CADE00000000000000000402 /* CameraProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000401 /* CameraProtocol.swift */; };
+		CADE00000000000000000502 /* CameraQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000501 /* CameraQueue.swift */; };
+		CADE00000000000000000602 /* CameraStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000601 /* CameraStream.swift */; };
+		CADE00000000000000000702 /* CameraUploads.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000701 /* CameraUploads.swift */; };
+		CADE00000000000000000802 /* CameraVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000801 /* CameraVideo.swift */; };
 		7EFA00000000000000000302 /* SpeechRecordingSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000301 /* SpeechRecordingSettings.swift */; };
 		F1B9748DA1B64E27AD3FA432 /* WorkspaceFeatureSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1B9748DA1B64E27AD3FA431; };
 		8FCCA97E6C0E657C23367244 /* NexApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E3958FC59DCFF13933D07F /* NexApp.swift */; };
@@ -83,6 +101,10 @@
 		A7A400000000000000000083 /* AvatarCreator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000081 /* AvatarCreator.swift */; };
 		A7A400000000000000000043 /* AvatarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000041 /* AvatarStatus.swift */; };
 		7EFA00000000000000000103 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000101 /* SettingsPage.swift */; };
+		AC7E00000000000000000003 /* ActivityCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000001 /* ActivityCheckIn.swift */; };
+		AC7E00000000000000000103 /* ActivityInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000101 /* ActivityInsights.swift */; };
+		AC7E00000000000000000203 /* ProactiveSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000201 /* ProactiveSettings.swift */; };
+		AC7E00000000000000000303 /* HabitEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000301 /* HabitEditor.swift */; };
 		7EFA00000000000000000113 /* ChatPrivacySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000111 /* ChatPrivacySettings.swift */; };
 		D432F04C7200000000000113 /* ChatPrivacyRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = D432F04C7200000000000111 /* ChatPrivacyRules.swift */; };
 		7EFA00000000000000000203 /* NexServerSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000201 /* NexServerSettings.swift */; };
@@ -94,6 +116,16 @@
 		7EFA00000000000000000FBE /* HostedCredentialEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FBC /* HostedCredentialEditor.swift */; };
 		7EFA00000000000000000FC1 /* HostedUserEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FBF /* HostedUserEditor.swift */; };
 		7EFA00000000000000000FA6 /* NexServerSignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000FA4 /* NexServerSignInView.swift */; };
+		CADE00000000000000000003 /* CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000001 /* CameraCapture.swift */; };
+		CADE00000000000000000103 /* CameraControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000101 /* CameraControls.swift */; };
+		CADE00000000000000000203 /* CameraCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000201 /* CameraCoordinator.swift */; };
+		CADE00000000000000000303 /* CameraLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000301 /* CameraLibrary.swift */; };
+		CADE00000000000000000903 /* CameraMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000901 /* CameraMovie.swift */; };
+		CADE00000000000000000403 /* CameraProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000401 /* CameraProtocol.swift */; };
+		CADE00000000000000000503 /* CameraQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000501 /* CameraQueue.swift */; };
+		CADE00000000000000000603 /* CameraStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000601 /* CameraStream.swift */; };
+		CADE00000000000000000703 /* CameraUploads.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000701 /* CameraUploads.swift */; };
+		CADE00000000000000000803 /* CameraVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000801 /* CameraVideo.swift */; };
 		7EFA00000000000000000303 /* SpeechRecordingSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000301 /* SpeechRecordingSettings.swift */; };
 		F1B9748DA1B64E27AD3FA433 /* WorkspaceFeatureSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1B9748DA1B64E27AD3FA431; };
 		9D3328FD4B1A467311319F34 /* AACSegmentEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BC18423FC5643A48CDD94D6 /* AACSegmentEncoder.swift */; };
@@ -106,6 +138,10 @@
 		FD9CD371BA464C3A98DDDD21 /* RememberedWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDDD01 /* RememberedWorkspace.swift */; };
 		FD9CD371BA464C3A98DDAA21 /* AppPrivacyInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DDAA01 /* AppPrivacyInbox.swift */; };
 		FD9CD371BA464C3A98DCCC22 /* AuthenticationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */; };
+		B4DCA371BA464C3A98DCC322 /* PrivateVoiceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC302 /* PrivateVoiceSettings.swift */; };
+		B4DCA371BA464C3A98DCC222 /* PrivateVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC202 /* PrivateVoice.swift */; };
+		B4DCA371BA464C3A98DCC122 /* PrivateVoiceDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC102 /* PrivateVoiceDevice.swift */; };
+		B4DCA371BA464C3A98DCC022 /* PrivateVoicePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */; };
 		E9F21134F42FBE467EE168C8 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
 		EB29694B11850C77F66D2615 /* VoiceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */; };
 		B1B5E79E41DF196244A0CA25 /* Spool.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD9889CB334F5C4EC02DDBF /* Spool.swift */; };
@@ -466,6 +502,10 @@
 		FD9CD371BA464C3A98DDDD01 /* RememberedWorkspace.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RememberedWorkspace.swift; sourceTree = "<group>"; };
 		FD9CD371BA464C3A98DDAA01 /* AppPrivacyInbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppPrivacyInbox.swift; sourceTree = "<group>"; };
 		FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AuthenticationSettings.swift; sourceTree = "<group>"; };
+		B4DCA371BA464C3A98DCC302 /* PrivateVoiceSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoiceSettings.swift; sourceTree = "<group>"; };
+		B4DCA371BA464C3A98DCC202 /* PrivateVoice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoice.swift; sourceTree = "<group>"; };
+		B4DCA371BA464C3A98DCC102 /* PrivateVoiceDevice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoiceDevice.swift; sourceTree = "<group>"; };
+		B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoicePolicy.swift; sourceTree = "<group>"; };
 		8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivacyGate.swift; sourceTree = "<group>"; };
 		4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceEnrollment.swift; sourceTree = "<group>"; };
 		194945B1FC7F61A0DEAAD833 /* Nex iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Nex iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -496,6 +536,10 @@
 		A7A400000000000000000081 /* AvatarCreator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarCreator.swift; sourceTree = "<group>"; };
 		A7A400000000000000000041 /* AvatarStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarStatus.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000101 /* SettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPage.swift; sourceTree = "<group>"; };
+		AC7E00000000000000000001 /* ActivityCheckIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityCheckIn.swift; sourceTree = "<group>"; };
+		AC7E00000000000000000101 /* ActivityInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityInsights.swift; sourceTree = "<group>"; };
+		AC7E00000000000000000201 /* ProactiveSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProactiveSettings.swift; sourceTree = "<group>"; };
+		AC7E00000000000000000301 /* HabitEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitEditor.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000111 /* ChatPrivacySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatPrivacySettings.swift; sourceTree = "<group>"; };
 		D432F04C7200000000000111 /* ChatPrivacyRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatPrivacyRules.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000201 /* NexServerSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexServerSettings.swift; sourceTree = "<group>"; };
@@ -507,6 +551,16 @@
 		7EFA00000000000000000FBC /* HostedCredentialEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostedCredentialEditor.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000FBF /* HostedUserEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostedUserEditor.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000FA4 /* NexServerSignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexServerSignInView.swift; sourceTree = "<group>"; };
+		CADE00000000000000000001 /* CameraCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCapture.swift; sourceTree = "<group>"; };
+		CADE00000000000000000101 /* CameraControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraControls.swift; sourceTree = "<group>"; };
+		CADE00000000000000000201 /* CameraCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCoordinator.swift; sourceTree = "<group>"; };
+		CADE00000000000000000301 /* CameraLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLibrary.swift; sourceTree = "<group>"; };
+		CADE00000000000000000901 /* CameraMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMovie.swift; sourceTree = "<group>"; };
+		CADE00000000000000000401 /* CameraProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraProtocol.swift; sourceTree = "<group>"; };
+		CADE00000000000000000501 /* CameraQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraQueue.swift; sourceTree = "<group>"; };
+		CADE00000000000000000601 /* CameraStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStream.swift; sourceTree = "<group>"; };
+		CADE00000000000000000701 /* CameraUploads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraUploads.swift; sourceTree = "<group>"; };
+		CADE00000000000000000801 /* CameraVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraVideo.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000301 /* SpeechRecordingSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecordingSettings.swift; sourceTree = "<group>"; };
 		F1B9748DA1B64E27AD3FA431 /* WorkspaceFeatureSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceFeatureSettings.swift; sourceTree = "<group>"; };
 		AC261451793AF0FFCC2D242F /* RecordingSegments.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingSegments.swift; sourceTree = "<group>"; };
@@ -755,6 +809,10 @@
 				FD9CD371BA464C3A98DDDD01 /* RememberedWorkspace.swift */,
 				FD9CD371BA464C3A98DDAA01 /* AppPrivacyInbox.swift */,
 				FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */,
+				B4DCA371BA464C3A98DCC302 /* PrivateVoiceSettings.swift */,
+				B4DCA371BA464C3A98DCC202 /* PrivateVoice.swift */,
+				B4DCA371BA464C3A98DCC102 /* PrivateVoiceDevice.swift */,
+				B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */,
 				8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */,
 				4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */,
 				6B1E7F81B7C88D84BB1E5D24 /* Controller.swift */,
@@ -775,6 +833,10 @@
 				A7A400000000000000000081 /* AvatarCreator.swift */,
 				A7A400000000000000000041 /* AvatarStatus.swift */,
 				7EFA00000000000000000101 /* SettingsPage.swift */,
+				AC7E00000000000000000001 /* ActivityCheckIn.swift */,
+				AC7E00000000000000000101 /* ActivityInsights.swift */,
+				AC7E00000000000000000201 /* ProactiveSettings.swift */,
+				AC7E00000000000000000301 /* HabitEditor.swift */,
 				7EFA00000000000000000111 /* ChatPrivacySettings.swift */,
 				D432F04C7200000000000111 /* ChatPrivacyRules.swift */,
 				7EFA00000000000000000201 /* NexServerSettings.swift */,
@@ -786,6 +848,16 @@
 				7EFA00000000000000000FBC /* HostedCredentialEditor.swift */,
 				7EFA00000000000000000FBF /* HostedUserEditor.swift */,
 				7EFA00000000000000000FA4 /* NexServerSignInView.swift */,
+				CADE00000000000000000001 /* CameraCapture.swift */,
+				CADE00000000000000000101 /* CameraControls.swift */,
+				CADE00000000000000000201 /* CameraCoordinator.swift */,
+				CADE00000000000000000301 /* CameraLibrary.swift */,
+				CADE00000000000000000901 /* CameraMovie.swift */,
+				CADE00000000000000000401 /* CameraProtocol.swift */,
+				CADE00000000000000000501 /* CameraQueue.swift */,
+				CADE00000000000000000601 /* CameraStream.swift */,
+				CADE00000000000000000701 /* CameraUploads.swift */,
+				CADE00000000000000000801 /* CameraVideo.swift */,
 				7EFA00000000000000000301 /* SpeechRecordingSettings.swift */,
 				F1B9748DA1B64E27AD3FA431 /* WorkspaceFeatureSettings.swift */,
 				CCD9889CB334F5C4EC02DDBF /* Spool.swift */,
@@ -1159,6 +1231,10 @@
 				FD9CD371BA464C3A98DDDD11 /* RememberedWorkspace.swift in Sources */,
 				FD9CD371BA464C3A98DDAA11 /* AppPrivacyInbox.swift in Sources */,
 				FD9CD371BA464C3A98DCCC12 /* AuthenticationSettings.swift in Sources */,
+				B4DCA371BA464C3A98DCC312 /* PrivateVoiceSettings.swift in Sources */,
+				B4DCA371BA464C3A98DCC212 /* PrivateVoice.swift in Sources */,
+				B4DCA371BA464C3A98DCC112 /* PrivateVoiceDevice.swift in Sources */,
+				B4DCA371BA464C3A98DCC012 /* PrivateVoicePolicy.swift in Sources */,
 				F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */,
 				D7805CAFAF6342731D691FDB /* VoiceEnrollment.swift in Sources */,
 				B74E058883D431C8D53ABF58 /* Controller.swift in Sources */,
@@ -1179,6 +1255,10 @@
 				A7A400000000000000000082 /* AvatarCreator.swift in Sources */,
 				A7A400000000000000000042 /* AvatarStatus.swift in Sources */,
 				7EFA00000000000000000102 /* SettingsPage.swift in Sources */,
+				AC7E00000000000000000002 /* ActivityCheckIn.swift in Sources */,
+				AC7E00000000000000000102 /* ActivityInsights.swift in Sources */,
+				AC7E00000000000000000202 /* ProactiveSettings.swift in Sources */,
+				AC7E00000000000000000302 /* HabitEditor.swift in Sources */,
 				7EFA00000000000000000112 /* ChatPrivacySettings.swift in Sources */,
 				D432F04C7200000000000112 /* ChatPrivacyRules.swift in Sources */,
 				7EFA00000000000000000202 /* NexServerSettings.swift in Sources */,
@@ -1190,6 +1270,16 @@
 				7EFA00000000000000000FBD /* HostedCredentialEditor.swift in Sources */,
 				7EFA00000000000000000FC0 /* HostedUserEditor.swift in Sources */,
 				7EFA00000000000000000FA5 /* NexServerSignInView.swift in Sources */,
+				CADE00000000000000000002 /* CameraCapture.swift in Sources */,
+				CADE00000000000000000102 /* CameraControls.swift in Sources */,
+				CADE00000000000000000202 /* CameraCoordinator.swift in Sources */,
+				CADE00000000000000000302 /* CameraLibrary.swift in Sources */,
+				CADE00000000000000000902 /* CameraMovie.swift in Sources */,
+				CADE00000000000000000402 /* CameraProtocol.swift in Sources */,
+				CADE00000000000000000502 /* CameraQueue.swift in Sources */,
+				CADE00000000000000000602 /* CameraStream.swift in Sources */,
+				CADE00000000000000000702 /* CameraUploads.swift in Sources */,
+				CADE00000000000000000802 /* CameraVideo.swift in Sources */,
 				7EFA00000000000000000302 /* SpeechRecordingSettings.swift in Sources */,
 				F1B9748DA1B64E27AD3FA432 /* WorkspaceFeatureSettings.swift in Sources */,
 				1C2D0109D75382F1BAB01E10 /* Spool.swift in Sources */,
@@ -1333,6 +1423,10 @@
 				FD9CD371BA464C3A98DDDD21 /* RememberedWorkspace.swift in Sources */,
 				FD9CD371BA464C3A98DDAA21 /* AppPrivacyInbox.swift in Sources */,
 				FD9CD371BA464C3A98DCCC22 /* AuthenticationSettings.swift in Sources */,
+				B4DCA371BA464C3A98DCC322 /* PrivateVoiceSettings.swift in Sources */,
+				B4DCA371BA464C3A98DCC222 /* PrivateVoice.swift in Sources */,
+				B4DCA371BA464C3A98DCC122 /* PrivateVoiceDevice.swift in Sources */,
+				B4DCA371BA464C3A98DCC022 /* PrivateVoicePolicy.swift in Sources */,
 				7EF200000000000000000103 /* WeatherLocation.swift in Sources */,
 				7EF200000000000000000203 /* WeatherSharing.swift in Sources */,
 				E9F21134F42FBE467EE168C8 /* PrivacyGate.swift in Sources */,
@@ -1355,6 +1449,10 @@
 				A7A400000000000000000083 /* AvatarCreator.swift in Sources */,
 				A7A400000000000000000043 /* AvatarStatus.swift in Sources */,
 				7EFA00000000000000000103 /* SettingsPage.swift in Sources */,
+				AC7E00000000000000000003 /* ActivityCheckIn.swift in Sources */,
+				AC7E00000000000000000103 /* ActivityInsights.swift in Sources */,
+				AC7E00000000000000000203 /* ProactiveSettings.swift in Sources */,
+				AC7E00000000000000000303 /* HabitEditor.swift in Sources */,
 				7EFA00000000000000000113 /* ChatPrivacySettings.swift in Sources */,
 				D432F04C7200000000000113 /* ChatPrivacyRules.swift in Sources */,
 				7EFA00000000000000000203 /* NexServerSettings.swift in Sources */,
@@ -1366,6 +1464,16 @@
 				7EFA00000000000000000FBE /* HostedCredentialEditor.swift in Sources */,
 				7EFA00000000000000000FC1 /* HostedUserEditor.swift in Sources */,
 				7EFA00000000000000000FA6 /* NexServerSignInView.swift in Sources */,
+				CADE00000000000000000003 /* CameraCapture.swift in Sources */,
+				CADE00000000000000000103 /* CameraControls.swift in Sources */,
+				CADE00000000000000000203 /* CameraCoordinator.swift in Sources */,
+				CADE00000000000000000303 /* CameraLibrary.swift in Sources */,
+				CADE00000000000000000903 /* CameraMovie.swift in Sources */,
+				CADE00000000000000000403 /* CameraProtocol.swift in Sources */,
+				CADE00000000000000000503 /* CameraQueue.swift in Sources */,
+				CADE00000000000000000603 /* CameraStream.swift in Sources */,
+				CADE00000000000000000703 /* CameraUploads.swift in Sources */,
+				CADE00000000000000000803 /* CameraVideo.swift in Sources */,
 				7EFA00000000000000000303 /* SpeechRecordingSettings.swift in Sources */,
 				F1B9748DA1B64E27AD3FA433 /* WorkspaceFeatureSettings.swift in Sources */,
 				B1B5E79E41DF196244A0CA25 /* Spool.swift in Sources */,

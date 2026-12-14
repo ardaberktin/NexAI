@@ -5,6 +5,7 @@ from datetime import date
 
 from . import chat_threads, goal_follow_ups, shared_weather, workspace_features
 from .active_memory import ActiveMemory
+from .activities import routes as activity_routes
 from .clock_alerts import ClockAlerts
 from .feed import Feed
 from .goals import IDENTIFIER, Goals
@@ -25,6 +26,8 @@ from .workspace_sync import watch_chat
 
 def workspace_request(api, method, path, query, device, problem):
     store = api.app.store
+    if path.startswith(activity_routes.ROOT):
+        return activity_routes.request(api, method, path.removeprefix(activity_routes.ROOT), query, device, problem)
     if path == pages.ROOT or path.startswith(pages.ROOT + "/"):
         return pages.request(api, method, path, query, device, problem)
     if path.startswith(studio.ROOT):

@@ -8,6 +8,7 @@ struct ActivitiesView: View {
     @State private var error: String?
     @State private var selected: RecordedActivity?
     @State private var device: String?
+    @State private var revision = 0
 
     private var context: DaybookContext {
         DaybookContext(date: date, timeZone: TimeZone(identifier: NexDate.timeZone) ?? .gmt)
@@ -25,6 +26,7 @@ struct ActivitiesView: View {
             if let day {
                 let periods = items
                 summary(periods)
+                ActivityInsights(model: model, day: context, change: "\(revision)-\(day.items.last?.ended ?? "")")
                 timeline(day, periods: periods)
             } else if error == nil {
                 ProgressView("Loading activities…").frame(maxWidth: .infinity)
@@ -41,7 +43,10 @@ struct ActivitiesView: View {
                 if scene == .active { await load(selectedDay) }
             }
         }
-        .sheet(item: $selected) { activity in
+        .sheet(item: $selected, onDismiss: {
+            revision += 1
+            Task { await load(context) }
+        }) { activity in
             ActivityDetailView(model: model, activity: activity, day: context)
         }
     }
@@ -67,6 +72,7 @@ struct ActivitiesView: View {
                 Text("Mac").tag(String?.some("mac"))
                 Text("iPhone").tag(String?.some("iphone"))
                 Text("Apple Watch").tag(String?.some("watch"))
+                Text("Server").tag(String?.some("server"))
             }
             .pickerStyle(.menu).fixedSize()
         }

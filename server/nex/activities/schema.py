@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS activity_clips (
 );
 CREATE INDEX IF NOT EXISTS activity_due ON activity_clips(started DESC) WHERE due IS NOT NULL;
 CREATE INDEX IF NOT EXISTS activity_sound_due ON activity_clips(started DESC) WHERE sound_due IS NOT NULL;
+CREATE INDEX IF NOT EXISTS activity_started ON activity_clips(started);
 CREATE INDEX IF NOT EXISTS activity_history ON activity_clips(category,started DESC);
 CREATE TABLE IF NOT EXISTS activity_screen_samples (observed TEXT PRIMARY KEY, summary TEXT);
 CREATE TABLE IF NOT EXISTS activity_device_samples (
@@ -134,3 +135,36 @@ def attach_device_context(db, row, *, media_playing=None):
                category=CASE WHEN basis!='device' THEN category END
            WHERE recording_id=? AND device_context IS NOT ?""", (encoded, row["id"], encoded),
     )
+
+
+def initialize_observations(db):
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS activity_samples (
+            id TEXT PRIMARY KEY, device TEXT NOT NULL, source TEXT NOT NULL, basis TEXT NOT NULL,
+            started TEXT NOT NULL, ended TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL,
+            detail TEXT NOT NULL, confidence TEXT NOT NULL, corrected INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS activity_samples_time ON activity_samples(ended DESC, started);
+        CREATE INDEX IF NOT EXISTS activity_samples_kind ON activity_samples(category, started DESC);
+        CREATE TABLE IF NOT EXISTS activity_received (identifier TEXT PRIMARY KEY, observed TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS activity_received_time ON activity_received(observed);
+        CREATE TABLE IF NOT EXISTS activity_habits (
+            id TEXT PRIMARY KEY, started TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL,
+            food TEXT, grams REAL, kcal REAL
+        );
+        CREATE INDEX IF NOT EXISTS activity_habits_time ON activity_habits(started DESC);
+        CREATE TABLE IF NOT EXISTS activity_policy (
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1), settings TEXT NOT NULL,
+            revision INTEGER NOT NULL DEFAULT 0, last_check TEXT, last_delivery TEXT, last_text TEXT,
+            pending TEXT, expires TEXT, prompt TEXT, suggestion TEXT, failure TEXT
+        );
+        INSERT OR IGNORE INTO activity_policy(singleton,settings) VALUES(1,'{}');
+        CREATE TABLE IF NOT EXISTS activity_speech (
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL,
+            device TEXT NOT NULL, expires TEXT NOT NULL, started TEXT
+        );
+        CREATE TABLE IF NOT EXISTS activity_history_start (
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1), installed TEXT NOT NULL
+        );
+        INSERT OR IGNORE INTO activity_history_start VALUES(1,strftime('%Y-%m-%dT%H:%M:%f+00:00','now'));
+    """)

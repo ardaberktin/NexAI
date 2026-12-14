@@ -140,7 +140,8 @@ struct VoiceEnrollment: View {
     }
 
     @MainActor private func record() async throws -> Data {
-        guard !model.capture.ambient, model.liveState == nil, !model.capture.voice, !model.playing else {
+        guard !model.privateVoice.active, !model.privateVoice.remotePause,
+              !model.capture.ambient, model.liveState == nil, !model.capture.voice, !model.playing else {
             throw NexError.capture("Pause recording and end the current conversation before enrolling.")
         }
         #if os(iOS)

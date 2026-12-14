@@ -48,7 +48,7 @@ CATALOG = {
                       "for questions on any subject. Supply count (1–8), date bounds if asked, and before='last_result' "
                       "only if the user means before the prior quoted request. For the last question use "
                       '{"name":"past_questions","count":1}. For the last two use count:2.',
-    "activities": "Read recorded activity. mode = current, range, or latest. For range choose start_date/end_date "
+    "activities": "Read private observations, durations and confirmed habits. mode = current, range, or latest. For range choose start_date/end_date "
                   "or start_at/end_at (local ISO times). For latest optionally select a category and date bounds. query = topic.",
     "daybook": "Read a day or the selected journal entry. date = YYYY-MM-DD.",
     "memory": "Read personal context. file = memory (facts), soul (preferences), or now (recent focus). "

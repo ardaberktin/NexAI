@@ -23,6 +23,7 @@ final class ScreenSharing: NSObject, ObservableObject {
     @Published private(set) var looking = false
     @Published private(set) var observedAt: Date?
     @Published private(set) var suspended = false
+    var privatePause = false { didSet { if privatePause { stop() } } }
     var contextChanged: ((String?, Date) -> Void)? {
         didSet { monitor.activity = contextChanged }
     }
@@ -68,7 +69,7 @@ final class ScreenSharing: NSObject, ObservableObject {
             stop()
             return
         }
-        guard gemmaEnabled else { return }
+        guard gemmaEnabled, !privatePause else { return }
         error = nil
         phase = .choosing
         var config = SCContentSharingPickerConfiguration()

@@ -16,10 +16,15 @@ struct SettingsPage: View {
                 if model.serverProfile != nil {
                     VoiceEnrollment(model: model, privacy: model.privacy)
                 }
+            case .proactive:
+                ProactiveSettings(model: model, privacy: model.privacy)
             case .notifications:
                 NexNotificationSettings(model: model)
             case .privacy:
                 AuthenticationSettings(autoLock: model.privacy.autoLock, changeDelay: model.privacy.changeDelay, lock: model.lockWorkspace)
+                if model.serverProfile != nil {
+                    PrivateVoiceSettings(model: model, voice: model.privateVoice)
+                }
                 ChatPrivacySettings(model: model, privacy: model.privacy)
                 #if os(macOS)
                 if model.serverProfile != nil {

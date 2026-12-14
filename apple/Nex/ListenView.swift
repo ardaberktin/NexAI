@@ -8,6 +8,7 @@ struct CaptureWorkspaceControls: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 captureCard
+                CameraControls(model: model, cameras: model.cameras)
                 #if os(macOS)
                 ScreenSharingControls(sharing: model.screenSharing)
                 #endif
@@ -55,7 +56,11 @@ struct CaptureWorkspaceControls: View {
                     }.buttonStyle(.bordered).disabled(model.playing)
                 }
             }
-            if model.serverProfile != nil { LiveThinkingPicker() }
+            if model.serverProfile != nil {
+                LiveThinkingPicker()
+                Divider()
+                PrivateVoiceControls(model: model, voice: model.privateVoice)
+            }
             if model.playing {
                 Button("Stop playback", action: model.stopPlayback).buttonStyle(.bordered)
             }

@@ -8,13 +8,18 @@ from datetime import UTC, datetime
 from functools import cached_property
 from pathlib import Path
 
-from .activities.schema import attach_device_context, attach_screen
+from .activities.schema import (
+    attach_device_context,
+    attach_screen,
+    initialize_observations,
+)
 from .activities.schema import initialize as initialize_activities
 from .audio_archive import AudioArchive
 from .chat_threads import SCHEMA as CHAT_SCHEMA
 from .daybook_schedule import schedule_recordings
 from .mcp.connections import SCHEMA as MCP_SCHEMA
 from .privacy.state import PrivacyState
+from .vision.sessions import SCHEMA as CAMERA_SCHEMA
 from .workspace_features import SCHEMA as FEATURES_SCHEMA
 from .workspace_features import snapshot as feature_snapshot
 from .workspace_schema import WORKSPACE_SCHEMA, migrate_workspace
@@ -208,7 +213,9 @@ class Store:
             self.archive.initialize(db, quota)
         with self.connect() as db:
             db.executescript(LIVE_SCHEMA + DAYBOOK_SCHEMA + PERSONAL_SCHEMA + WORKSPACE_SCHEMA + FEATURES_SCHEMA + MCP_SCHEMA)
+            db.executescript(CAMERA_SCHEMA)
             initialize_activities(db)
+            initialize_observations(db)
             migrate_workspace(db, self.root)
             if "with_activities" not in {column["name"] for column in db.execute("PRAGMA table_info(daybook_reports)")}:
                 db.execute("ALTER TABLE daybook_reports ADD COLUMN with_activities INTEGER NOT NULL DEFAULT 1")
@@ -448,5 +455,6 @@ class Store:
             counts = dict(db.execute("SELECT state,count(*) FROM recordings GROUP BY state").fetchall())
             oldest = db.execute("SELECT min(started) FROM recordings WHERE state IN "
                                 "('queued','processing','awaiting_transcription')").fetchone()[0]
-            return {"recordings": counts, "oldest_pending": oldest,
+            check_ins = db.execute("SELECT json_extract(settings,'$.enabled') FROM activity_policy").fetchone()[0]
+            return {"recordings": counts, "oldest_pending": oldest, "check_ins": bool(check_ins),
                     "workspace_features": feature_snapshot(db)} | self.archive.capacity(db)

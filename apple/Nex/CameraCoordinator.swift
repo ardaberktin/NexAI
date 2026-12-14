@@ -1,0 +1,248 @@
+import AVFoundation
+import Combine
+import Foundation
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+
+@MainActor
+final class CameraCoordinator: ObservableObject {
+    @Published private(set) var local = [CameraSource]()
+    @Published private(set) var inventory: CameraInventory?
+    @Published private(set) var starting = [String: UUID]()
+    @Published private(set) var sessions = [String: CameraSession]()
+    @Published private(set) var frames = [String: CameraFrame]()
+    @Published private(set) var latency: Double?
+    @Published private(set) var problem: String?
+    @Published var continueLocked = false
+    @Published var privatePause = false {
+        didSet { if privatePause { stopAll() } }
+    }
+
+    private let capture = CameraCapture()
+    let uploads = CameraUploads()
+    private var scope: String?
+    private weak var api: NexAPI?
+    private weak var privacy: AppPrivacy?
+    private var observers = Set<AnyCancellable>()
+    private var observations = [String: Task<Void, Never>]()
+    private var leases = [String: Task<Void, Never>]()
+    private var checks = [String: Task<Void, Never>]()
+    private var stops = [UUID: Task<Void, Never>]()
+    private var presence = false
+    private var revision = UUID()
+
+    var active: Bool { !sessions.isEmpty || !starting.isEmpty }
+    var recording: Bool { sessions.values.contains { $0.mode == .record } }
+    var latestPresenceJPEG: Data? {
+        guard privacy?.unlocked == true else { return nil }
+        return local.compactMap { frames[$0.id] }.first { Date.now.timeIntervalSince($0.observed) < 2 }?.jpeg
+    }
+
+    var remote: [CameraSource] {
+        inventory?.items.map { CameraSource(id: $0.source, name: $0.name, deviceID: nil) } ?? []
+    }
+
+    func bind(_ connection: NexAPI?, scope: String?, spool: Spool, privacy: AppPrivacy) {
+        stopAll()
+        observers.removeAll()
+        local = []
+        inventory = nil
+        latency = nil
+        presence = false
+        problem = nil
+        continueLocked = false
+        self.privacy = privacy
+        self.scope = scope
+        api = connection
+        uploads.bind(connection, spool: spool, scope: scope)
+        guard connection != nil else { return }
+        privacy.$access.sink { [weak self] access in
+            if access != .unlocked { self?.lock() }
+        }.store(in: &observers)
+        #if os(macOS)
+        let workspace = NSWorkspace.shared.notificationCenter
+        Publishers.Merge3(
+            workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification),
+            workspace.publisher(for: NSWorkspace.screensDidSleepNotification),
+            DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))
+        ).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.lock() }.store(in: &observers)
+        #else
+        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .sink { [weak self] _ in self?.stopAll() }.store(in: &observers)
+        #endif
+    }
+
+    private func lock() {
+        revision = UUID()
+        frames = [:]
+        inventory = nil
+        starting.removeAll()
+        if !continueLocked { stopAll() }
+    }
+
+    func discover() async {
+        guard let scope, privacy?.unlocked == true else { return }
+        let sources = await capture.discover(in: scope)
+        guard self.scope == scope, privacy?.unlocked == true else { return }
+        local = sources
+        await refresh()
+    }
+
+    func refresh() async {
+        guard let api, privacy?.unlocked == true else { return }
+        let opening = revision
+        do {
+            let snapshot: CameraInventory = try await api.get("/v1/vision/cameras")
+            guard opening == revision, privacy?.unlocked == true, !Task.isCancelled else { return }
+            if inventory == nil { problem = nil }
+            inventory = snapshot
+            presence = snapshot.presenceEnabled == true
+            uploads.retention = snapshot.videoHours
+            if let ms = snapshot.latencyMs { latency = ms }
+        } catch {
+            if opening == revision && !Task.isCancelled { problem = error.localizedDescription }
+        }
+    }
+
+    func start(_ source: CameraSource, mode: CameraMode) {
+        guard let api, !privatePause, mode != .off, privacy?.connected == true, privacy?.unlocked == true,
+              sessions[source.id] == nil, starting[source.id] == nil else { return }
+        guard inventory != nil else {
+            problem = "Refresh the camera list and check the server status before starting."
+            return
+        }
+        problem = nil
+        let request = UUID()
+        starting[source.id] = request
+        Task { [self, api] in
+            defer { if starting[source.id] == request { starting[source.id] = nil } }
+            do {
+                guard !privatePause, starting[source.id] == request else { return }
+                if !source.server {
+                    guard await AVCaptureDevice.requestAccess(for: .video) else {
+                        throw NexError.capture("Allow camera access for Nex in Privacy & Security settings.")
+                    }
+                    if mode == .record { try await uploads.prepare() }
+                }
+                guard !privatePause, starting[source.id] == request, privacy?.unlocked == true else { return }
+                let id = try await api.setCamera(source, mode: mode)
+                guard !privatePause, starting[source.id] == request, privacy?.unlocked == true else {
+                    _ = try? await api.setCamera(source, mode: .off, session: id)
+                    return
+                }
+                let session = CameraSession(source: source, mode: mode, id: id)
+                sessions[source.id] = session
+                renew(session, api: api)
+                if !source.server {
+                    capture.start(session, save: { [weak self, weak api] segment in
+                        guard let self, let api, self.api === api, !self.privatePause else { return }
+                        if let failure = await self.uploads.enqueue(segment) {
+                            self.fail(session, message: failure)
+                        }
+                    }) { [weak self, weak api] event in
+                        Task { @MainActor in
+                            guard let self, let api, self.api === api else { return }
+                            self.handle(event, session: session, api: api)
+                        }
+                    }
+                }
+            } catch {
+                if starting[source.id] == request { problem = error.localizedDescription }
+            }
+        }
+    }
+
+    func stop(_ source: CameraSource, remoteOverride: Bool = false) {
+        starting[source.id] = nil
+        let session = sessions.removeValue(forKey: source.id)
+        if let session {
+            observations.removeValue(forKey: session.id)?.cancel()
+            leases.removeValue(forKey: session.id)?.cancel()
+            checks.removeValue(forKey: session.id)?.cancel()
+            frames[source.id] = nil
+            if !source.server { capture.stop(session.id) }
+        }
+        guard let api, session != nil || remoteOverride else { return }
+        let request = UUID()
+        stops[request] = Task {
+            defer { stops[request] = nil }
+            do {
+                _ = try await api.setCamera(source, mode: .off, session: session?.id)
+                if source.server, self.api === api, privacy?.unlocked == true {
+                    Task { await refresh() }
+                }
+            } catch {
+                if self.api === api {
+                    problem = source.server ? "Server camera stop unconfirmed. It will time out without renewal."
+                                            : "Camera stopped locally. The server couldn’t confirm the stop."
+                }
+            }
+        }
+    }
+
+    func stopAll() {
+        revision = UUID()
+        starting.removeAll()
+        for camera in Array(sessions.values) { stop(camera.source) }
+        frames = [:]
+    }
+
+    func drainCapture() async {
+        await capture.drain()
+        for stop in Array(stops.values) { await stop.value }
+    }
+
+    private func renew(_ session: CameraSession, api: NexAPI) {
+        leases[session.id] = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(15))
+                    let response: CameraResponse = try await api.send("/v1/vision/heartbeat",
+                                                                      body: ["session": session.id], timeout: 8)
+                    try response.validate()
+                } catch {
+                    if !Task.isCancelled { self?.fail(session, message: "Camera stopped. The server connection expired.") }
+                    return
+                }
+            }
+        }
+    }
+
+    private func fail(_ session: CameraSession, message: String) {
+        guard sessions[session.source.id]?.id == session.id else { return }
+        problem = message
+        stop(session.source)
+    }
+
+    private func handle(_ event: CameraStream.Event, session: CameraSession, api: NexAPI) {
+        switch event {
+        case .failure(let message):
+            fail(session, message: message)
+        case .frame(let frame):
+            guard sessions[session.source.id]?.id == session.id else { return }
+            if privacy?.unlocked == true { frames[session.source.id] = frame }
+            if presence, checks[session.id] == nil {
+                checks[session.id] = Task {
+                    defer { checks[session.id] = nil }
+                    do { _ = try await api.observeCamera(frame, recording: session, presence: true) }
+                    catch { if !Task.isCancelled { problem = "Camera presence checks are unavailable." } }
+                }
+            }
+            guard frame.send, observations[session.id] == nil else { return }
+            observations[session.id] = Task {
+                defer { observations[session.id] = nil }
+                do {
+                    let ms = try await api.observeCamera(frame, recording: session)
+                    if !Task.isCancelled, let ms { latency = ms }
+                } catch NexError.api(let code, let message) where (400..<500).contains(code) && code != 429 {
+                    fail(session, message: message)
+                } catch {
+                    if !Task.isCancelled { problem = "Visual observations are delayed. Nex will retry with a fresh frame." }
+                }
+            }
+        }
+    }
+}

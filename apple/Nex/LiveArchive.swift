@@ -154,7 +154,7 @@ private final class LiveArchiveWriter: @unchecked Sendable {
                         liveHandled: watchConversation == nil, watchConversation: watchConversation,
                         liveThinkingMode: thinkingMode)
         try spool.save(clip)
-        try samples(data).withUnsafeBytes { try Data($0).write(to: spool.pcm(id), options: .atomic) }
+        try samples(data).withUnsafeBytes { try spool.write(Data($0), to: spool.pcm(id)) }
         return clip
     }
 

@@ -4,6 +4,8 @@ import logging
 import threading
 
 from .active_memory import ActiveMemory
+from .activities.coaching import evaluate
+from .activities.screen_recognition import recognize_screen
 from .clock_alerts import ClockAlerts
 from .feed import Feed
 from .goal_follow_up_jobs import GoalFollowUpJobs
@@ -47,6 +49,8 @@ def start_workspace_jobs(store, engines, settings, stop, *, enabled=lambda: True
         feed.run(curate)
 
     jobs = (
+        (lambda: recognize_screen(store, engines.generate_background), "screen observations", 15),
+        (lambda: evaluate(store, engines.generate_background), "activity check-ins", 30),
         (PageRefresh(store, engines.generate_page).run, "page refresh", 1),
         (build_edition, "daily feed", 5),
         (lambda: ideas.run(engines.generate_background), "workspace ideas", 2),

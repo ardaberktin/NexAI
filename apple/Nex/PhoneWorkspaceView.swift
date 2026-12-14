@@ -179,7 +179,7 @@ struct PhoneWorkspaceView<Content: View>: View {
     }
 
     private var captureButton: some View {
-        CaptureStatusButton(capture: model.capture, idleColor: selection == .chat ? .primary : .secondary) {
+        CaptureStatusButton(capture: model.capture, cameras: model.cameras, idleColor: selection == .chat ? .primary : .secondary) {
             tool = .capture
         }
     }
@@ -214,19 +214,20 @@ enum WorkspaceTool: Hashable, Identifiable {
 
 private struct CaptureStatusButton: View {
     @ObservedObject var capture: Capture
+    @ObservedObject var cameras: CameraCoordinator
     let idleColor: Color
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
-            Image(systemName: capture.recording ? "record.circle.fill" : "waveform")
+            Image(systemName: cameras.active ? "video.fill" : capture.recording ? "record.circle.fill" : "waveform")
                 .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(capture.recording ? Color.red : idleColor)
+                .foregroundStyle(capture.recording || cameras.recording ? Color.red : cameras.active ? Color.accentColor : idleColor)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(capture.recording ? "Recording controls, recording active" : "Voice and recording controls")
+        .accessibilityLabel(cameras.active ? "Camera controls, camera active" : capture.recording ? "Recording controls, recording active" : "Voice and recording controls")
     }
 }
 #endif

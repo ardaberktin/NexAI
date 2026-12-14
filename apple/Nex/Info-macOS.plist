@@ -44,6 +44,10 @@
 	<string>Nex uses your approximate location when you ask for local weather.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Nex uses the window or display you share to answer questions about what is on your screen.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Nex uses cameras you turn on to recognize activities on your private Nex server and save video only when you choose Record video.</string>
+	<key>NSCameraUseContinuityCameraDeviceType</key>
+	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nex uses the microphone when you enable ambient capture or ask a voice question.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

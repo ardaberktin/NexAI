@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from uuid import UUID
 
+from .activities.insights import confirmed_passages
 from .activities.recall import activity_question, evidence_for_periods
 from .activities.timeline import timeline
 from .passages import matching_passage
@@ -209,4 +210,6 @@ class Daybook:
         periods = timeline(self.store, context.bounds, exclude=exclude, allowed=allowed)["items"]
         activities = evidence_for_periods([p for p in periods if p["category"] != "unknown"],
                                          query, time_zone(context.zone), limit=4)
+        activities.extend(confirmed_passages(self.store, context.bounds, time_zone(context.zone),
+                                             source=context.source, limit=3))
         return activities + speech if activity_question(query) else speech + activities

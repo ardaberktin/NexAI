@@ -7,6 +7,7 @@ from ..daybook_schedule import schedule_recordings
 from ..live import VOICE_LABELS
 from ..recall_dates import time_key
 from ..workspace_features import enabled, revision
+from .history import expire
 from .recognition import TITLES, from_sounds
 from .schema import (
     DEVICE_FRESHNESS,
@@ -196,4 +197,7 @@ class ActivityJobs:
 
     def expire_screens(self):
         with self.store.connect() as db:
-            expire_samples(db, datetime.now(UTC))
+            anchor = datetime.now(UTC)
+            expire_samples(db, anchor)
+            policy = db.execute("SELECT settings FROM activity_policy").fetchone()[0]
+            expire(db, anchor, json.loads(policy).get("retention", 90))
