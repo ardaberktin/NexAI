@@ -312,7 +312,10 @@ final class NexAPI {
         url.port = 8767
         url.path = try protectedPath(path)
         if let language { url.queryItems = [URLQueryItem(name: "language", value: language)] }
-        if wakeChime { url.queryItems = (url.queryItems ?? []) + [URLQueryItem(name: "wake_chime", value: "1")] }
+        if wakeChime {
+            url.queryItems = (url.queryItems ?? []) + [URLQueryItem(name: "wake_chime", value: "1"),
+                                                      URLQueryItem(name: "early_pickup", value: "1")]
+        }
         guard let address = url.url else { throw NexError.connection("Invalid live voice address.") }
         var request = URLRequest(url: address)
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")

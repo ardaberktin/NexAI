@@ -41,6 +41,19 @@ Live Conversation has its own device preference and defaults to Off. Off sends t
 
 For a public spoken question that needs reasoning, the reviewer weighs the listener’s stated constraints and writes a playback-ready answer. Only the spoken answer is released. Tool-backed replies use the review alongside the authorized tool results and their usual verification.
 
+During continuous recording a Mac or iPhone can request early pickup with `early_pickup=1` alongside
+`wake_chime=1` on the listen socket. After the server confirms `early_pickup`, the device may send a
+`wake_hint` after the corresponding audio. The server can also ask the local model about a partial
+transcript. The first recorder to reserve the cue receives `wake_chime` and acknowledges playback or
+declines it. Only the completed, checked utterance can supply a claimable ticket. Each decision returns
+the processed sample offset so a reconnect can replay up to nine seconds of unacknowledged microphone
+audio without adding it to the archive again. Older clients and servers retain the audio-only input.
+
+An automatically opened live conversation can also request early pickup for idle follow-ups. A cue
+alone never interrupts playback, publishes a transcript, or authorizes work. An ordinary public
+answer can start playing at a completed sentence boundary. Private handoffs, tool results and
+reasoning reviews still wait for their complete checked output.
+
 During a live reply, microphone activity starts a candidate turn. Nex verifies the transcript before accepting it as an interruption. A live question routed to shared Chat is saved before tools and answer generation run. Until routing completes, the transcript appears as a device-local preview in the unlocked workspace.
 
 Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.

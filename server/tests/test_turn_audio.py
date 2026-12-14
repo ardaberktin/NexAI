@@ -6,6 +6,31 @@ from unittest.mock import AsyncMock, Mock
 
 @unittest.skipUnless(importlib.util.find_spec("pipecat"), "requires the live speech virtual environment")
 class TurnAudioTests(unittest.IsolatedAsyncioTestCase):
+    async def test_smart_turn_rechecks_hesitation_and_preserves_incomplete_speech(self):
+        from pipecat.audio.turn.base_turn_analyzer import EndOfTurnState
+        from pipecat.audio.vad.vad_analyzer import VADState
+
+        from nex.live.turn_audio import TurnAudio
+
+        complete, wait = EndOfTurnState.COMPLETE, EndOfTurnState.INCOMPLETE
+        for partial, decisions, frames in (("Where is it?", [complete], 11),
+                                            ("How far away?", [wait, complete], 19),
+                                            ("What about the", [], 63)):
+            with self.subTest(partial=partial):
+                listener = Mock()
+                listener.vad.num_frames_required.return_value = 512
+                listener.vad.analyze_audio = AsyncMock(side_effect=[VADState.SPEAKING] + [VADState.QUIET] * frames)
+                listener.feed.return_value = listener.finish.return_value = partial
+                listener.smart.analyze_end_of_turn = AsyncMock(side_effect=[(state, None) for state in decisions])
+                finished = AsyncMock()
+                turn = TurnAudio(listener, AsyncMock(), finished, None)
+                for _ in range(frames):
+                    await turn.receive(bytes(1024))
+                finished.assert_not_awaited()
+                await turn.receive(bytes(1024))
+                finished.assert_awaited_once()
+                self.assertEqual(listener.smart.analyze_end_of_turn.await_count, len(decisions))
+
     async def test_network_packet_sizes_preserve_preroll_and_final_partial_frame(self):
         for packet_size in (194, 640, 4096):
             with self.subTest(packet_size=packet_size):

@@ -138,7 +138,10 @@ class Dialogue:
         return options
 
     async def complete(self, client, messages, limit, *, temperature=None, thinking=None, reasoning_effort=None,
-                       immediate=False):
+                       immediate=False, on_delta=None):
+        if on_delta is not None:
+            return await self.stream_complete(client, messages, limit, on_delta, temperature=temperature,
+                                              thinking=thinking, reasoning_effort=reasoning_effort)
         started = monotonic()
         options = await self.completion_options(client, messages, limit, temperature=temperature, thinking=thinking,
                                                 reasoning_effort=reasoning_effort, immediate=immediate)
@@ -157,23 +160,30 @@ class Dialogue:
         options = await self.completion_options(client, messages, limit, temperature=temperature, thinking=thinking,
                                                 reasoning_effort=reasoning_effort, stream=True)
         parts = []
+        completed = False
         async with client.stream("POST", "/v1/chat/completions", json=options,
                                  headers={"Accept": "text/event-stream"}) as response:
             response.raise_for_status()
+            if response.headers.get("content-type", "").startswith("application/json"):
+                # Some model relays only return complete messages.
+                await response.aread()
+                return completion_text(messages, response.json())
             async for line in response.aiter_lines():
                 if not line.startswith("data:"):
                     continue
                 payload = line[5:].strip()
                 if payload == "[DONE]":
+                    completed = True
                     break
-                try:
-                    choices = json.loads(payload).get("choices", [])
-                except ValueError:
-                    continue
+                choices = json.loads(payload).get("choices", [])
+                if choices and choices[0].get("finish_reason"):
+                    completed = True
                 text = choices[0].get("delta", {}).get("content") if choices else None
                 if text:
                     parts.append(text)
                     await on_delta(text)
+        if not completed:
+            raise ValueError("Model stream ended before the answer was complete")
         log_completion("mac" if client is self.mac else "live", started, None)
         return "".join(parts).strip()
 

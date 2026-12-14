@@ -43,6 +43,12 @@ The brain icon in the Chat composer selects **Auto**, **On**, or **Off** for thi
 
 ## Optional local wake model
 
+During recording, **Live Conversation**, **Respond without a wake word** and **Continuous listening
+while recording** together enable early pickup. The wake detector can signal Excalibur while you are
+still speaking. Excalibur coordinates the chime between the Mac and iPhone and can also recognize
+speech without a wake word. A chime can precede the final decision to answer. If the local model is
+absent, Excalibur still checks the streamed speech.
+
 Run `./fetch-wake-model.sh` before building if you want local **Hey Nex** detection on Mac and iPhone. The script downloads the pinned upstream keyword-spotting model and verifies its checksum before copying the necessary files. The normal build works without the weights. Manual voice actions are available when the server is configured. See the [wake model provenance](NexVoiceCapture/Sources/NexVoiceCapture/Models/SOURCE.md) for upstream details.
 
 Keep Apple signing profiles, server credentials, and downloaded model weights in local storage. The source release contains the buildable project and its setup materials.

@@ -46,14 +46,14 @@ final class RecordingAttention {
         }
     }
 
-    private func sendStandby(_ frame: Data, version: Int, chime: QuestionChime,
+    private func sendStandby(_ frame: StandbyFrame, version: Int, chime: QuestionChime,
                              context: @escaping Context, open: @escaping Open) {
         guard generation == version, let current = context() else { return }
         let isCurrent = { [weak self] in self?.generation == version && context()?.api === current.api }
         standby.send(frame, connect: {
             try current.api.liveSocket(path: "/v1/listen", language: current.language, wakeChime: chime.available)
-        }, onWake: {
-            isCurrent() && chime.play()
+        }, onWake: { named in
+            isCurrent() && (named || !OtherAudio.isPlaying) && chime.play()
         }) { ticket, named, chimed in
             let media = OtherAudio.isPlaying
             guard isCurrent(), named || !media else {

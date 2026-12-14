@@ -11,7 +11,13 @@ final class CaptureAudio {
     var ambientSpeech: AmbientSpeechHandler? {
         didSet { speech.reset() }
     }
-    var standbyAudio: StandbyAudioHandler?
+    var standbyAudio: StandbyAudioHandler? {
+        didSet {
+            if standbyAudio == nil { standbyWake = nil }
+            else if options.mode == .ambient && standbyWake == nil { standbyWake = StandbyWake() }
+        }
+    }
+    private var standbyWake: StandbyWake?
     private var speech = AmbientSpeech()
     private var lastLiveWake = Date.distantPast
     private var pendingLiveWake: LiveWake?
@@ -65,10 +71,11 @@ final class CaptureAudio {
         }
         pendingLiveWake = nil
         if let standbyAudio {
+            // Keep journaling and streaming. A detector hit only asks the server to arbitrate a cue.
+            let hint = standbyWake?.accept(samples, rate: Int32(sampleRate)) == true
             let pcm = LiveSeed(samples: Array(samples), rate: sampleRate).pcm()
-            if !pcm.isEmpty { standbyAudio(pcm) }
-        }
-        if let wakeWord {
+            if !pcm.isEmpty { standbyAudio(StandbyFrame(pcm: pcm, wakeHint: hint)) }
+        } else if let wakeWord {
             remember(samples)
             if wakeWord.accept(samples, rate: Int32(sampleRate)) {
                 speech.reset()
@@ -149,6 +156,42 @@ final class CaptureAudio {
 }
 
 typealias LiveWakeHandler = @Sendable (LiveWake) -> Void
+
+/// Loading the optional model must not delay microphone startup. Only the serial writer
+/// touches the rolling audio and uses the detector once the loader has published it.
+private final class StandbyWake: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ready = false
+    private var detector: WakeWord?
+    private var leading: [Float] = []
+
+    init() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let model = WakeWord()
+            guard let self else { return }
+            lock.withLock {
+                self.detector = model
+                self.ready = true
+            }
+        }
+    }
+
+    func accept(_ samples: UnsafeBufferPointer<Float>, rate: Int32) -> Bool {
+        let (loaded, model) = lock.withLock { (ready, detector) }
+        guard loaded else {
+            leading.append(contentsOf: samples)
+            let excess = leading.count - Int(rate) * 2
+            if excess > 0 { leading.removeFirst(excess) }
+            return false
+        }
+        var caughtUp = false
+        if !leading.isEmpty {
+            caughtUp = leading.withUnsafeBufferPointer { model?.accept($0, rate: rate) == true }
+            leading = []
+        }
+        return model?.accept(samples, rate: rate) == true || caughtUp
+    }
+}
 
 /// Keeps the wake phrase and the audio recorded while the live socket connects.
 final class LiveWake: @unchecked Sendable {

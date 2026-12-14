@@ -24,6 +24,7 @@ class OpeningTickets:
         self.resolved = None
         self.expiry = None
         self.deadline = 0
+        self.last_cue = 0
 
     def _reserve(self, device):
         self.pending = AttentionTicket(device, str(uuid4()))
