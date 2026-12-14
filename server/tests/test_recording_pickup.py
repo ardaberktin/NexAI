@@ -149,9 +149,10 @@ class RecordingPickupTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await addressed(self.dialogue, "Why?", ["Come over here."], ["An earlier question."]))
         preview, final, followup = self.dialogue.classify.await_args_list
         for call in (preview, final, followup):
-            self.assertEqual(call.kwargs, {"limit": 1})
+            self.assertEqual(call.kwargs["limit"], 1)
             self.assertEqual(call.args[0].response_format["json_schema"]["schema"]["enum"], [0, 1])
         self.assertNotEqual(preview.args[0][0], final.args[0][0])
+        self.assertLess(preview.kwargs["timeout"], final.kwargs["timeout"])
         context = json.loads(followup.args[0][-1]["content"])
         self.assertEqual(context["recent_ambient_speech"], ["Come over here."])
         self.assertEqual(context["recent_nex_conversation"], ["An earlier question."])
@@ -159,7 +160,7 @@ class RecordingPickupTests(unittest.IsolatedAsyncioTestCase):
     async def test_cancel_slow_preview_on_endpoint_without_delaying_or_losing_audio(self):
         entered = asyncio.Event()
 
-        async def slow(_messages, *, limit):
+        async def slow(_messages, *, limit, timeout):
             entered.set()
             await asyncio.Event().wait()
 

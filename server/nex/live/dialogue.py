@@ -22,6 +22,7 @@ from ..model_context import (
     thinking_options,
 )
 from .public_reply import public_reply
+from .voice_priority import VoicePriority
 from .weather_location import Coordinates
 
 
@@ -49,7 +50,7 @@ QWEN_THINKING_TOKENS = 256
 
 
 class Dialogue:
-    def __init__(self, memory, local_socket, mac_socket, *, local_model_id=None):
+    def __init__(self, memory, local_socket, mac_socket, *, local_model_id=None, priority=None):
         self.memory = memory
         self.local = self.client(local_socket)
         self.mac = self.client(mac_socket) if mac_socket else None
@@ -59,9 +60,10 @@ class Dialogue:
         self.priority_waiters = 0
         self.priority_done = asyncio.Event()
         self.priority_done.set()
-        self.idle = asyncio.Event()
-        self.idle.set()
-        self.become_busy = asyncio.Event()
+        self.priority = priority or VoicePriority()
+        self.priority_token = object()
+        self.idle = self.priority.idle
+        self.become_busy = self.priority.busy
         self.voice_busy = False
         self.classifiers = 0
 
@@ -71,6 +73,7 @@ class Dialogue:
                                  transport=httpx.AsyncHTTPTransport(uds=str(path)))
 
     async def close(self):
+        self.priority.update(self.priority_token, False)
         await self.local.aclose()
         if self.mac:
             await self.mac.aclose()
@@ -105,12 +108,7 @@ class Dialogue:
         self.update_priority()
 
     def update_priority(self):
-        if self.voice_busy or self.classifiers:
-            self.idle.clear()
-            self.become_busy.set()
-        else:
-            self.become_busy.clear()
-            self.idle.set()
+        self.priority.update(self.priority_token, self.voice_busy or self.classifiers > 0)
 
     @staticmethod
     def request(messages, limit, *, stream=False, thinking=False, reasoning_effort=None):
@@ -223,12 +221,12 @@ class Dialogue:
                 return fitted
         return budget.remaining()
 
-    async def classify(self, messages, *, limit=4):
+    async def classify(self, messages, *, limit=4, timeout=3.5):
         # A standby decision has a short deadline even while a Daybook job is generating.
         self.classifiers += 1
         self.update_priority()
         try:
-            async with asyncio.timeout(3.5):
+            async with asyncio.timeout(timeout):
                 return await self.complete(self.local, messages, limit, temperature=0, thinking=False, immediate=True)
         except (TimeoutError, httpx.HTTPError, KeyError, ValueError, IndexError, TypeError):
             return ""

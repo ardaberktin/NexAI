@@ -39,6 +39,7 @@ class HostedLiveWorkspacesTests(unittest.IsolatedAsyncioTestCase):
             self.assertIs(guest_voice, await service.workspace(guest))
             self.assertIs(guest_voice.speech, owner_voice.speech)
             self.assertIs(guest_voice.active, owner_voice.active)
+            self.assertIs(guest_voice.dialogue.priority, owner_voice.dialogue.priority)
             self.assertIsNot(guest_voice.attention.tickets, owner_voice.attention.tickets)
             self.assertIsNotNone(owner_voice.dialogue.mac)
             self.assertIsNone(guest_voice.dialogue.mac)

@@ -25,10 +25,7 @@ class PickupPreview:
 
     async def evaluate(self, identifier, text, recent, conversation):
         try:
-            # Allow a cold first inference. Turn completion still cancels this immediately.
-            async with asyncio.timeout(1.8):
-                likely = await addressed(self.dialogue, text, recent, conversation, partial=True)
-            if likely:
+            if await addressed(self.dialogue, text, recent, conversation, partial=True):
                 await self.notify(identifier)
         except TimeoutError:
             pass

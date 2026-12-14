@@ -17,6 +17,7 @@ from ..privacy.recorded import speaker_socket
 from .attention import Attention
 from .daybook_socket import daybook_socket
 from .dialogue import Dialogue
+from .voice_priority import VoicePriority
 from .voice_profiles import VoiceProfiles
 
 LOG = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ class LiveWorkspaces:
         self.speech, self.room, self.verifier = speech, room, verifier
         self.model_socket, self.mac_socket = model_socket, mac_socket
         self.active, self.build_lock = asyncio.Lock(), asyncio.Lock()
+        self.voice_priority = VoicePriority()
         self.services = AsyncExitStack()
         self.workspaces = {}
         self.owner = None
@@ -41,7 +43,8 @@ class LiveWorkspaces:
         async with self.services:
             self.owner = await self.services.enter_async_context(self.open_workspace(self.root))
             # Archive requests from extra accounts can only reach the server's own model.
-            hosted_model = Dialogue(None, self.model_socket, None, local_model_id=self.local_model_id)
+            hosted_model = Dialogue(None, self.model_socket, None, local_model_id=self.local_model_id,
+                                    priority=self.voice_priority)
             self.services.push_async_callback(hosted_model.close)
             await self.services.enter_async_context(daybook_socket(self.runtime / "hosted-model.sock", hosted_model))
             monitor = asyncio.create_task(self.monitor())
@@ -86,7 +89,7 @@ class LiveWorkspaces:
         with memory.connect() as db:
             db.execute("SELECT 1 FROM live_turn_results LIMIT 1")
         dialogue = Dialogue(memory, self.model_socket, None if account else self.mac_socket,
-                            local_model_id=self.local_model_id)
+                            local_model_id=self.local_model_id, priority=self.voice_priority)
         async with AsyncExitStack() as stack:
             stack.push_async_callback(dialogue.close)
             if not account:

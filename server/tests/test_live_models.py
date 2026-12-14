@@ -117,6 +117,44 @@ class ForegroundPriorityTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(options["chat_template_kwargs"]["enable_thinking"], enabled)
                     self.assertEqual(options.get("reasoning_budget_tokens"), 50 if enabled else None)
 
+    async def test_pickup_preempts_other_workspace_background_until_all_voice_activity_finishes(self):
+        from nex.live.dialogue import Dialogue
+        from nex.live.voice_priority import VoicePriority
+
+        priority = VoicePriority()
+        owner, guest, bridge = [Dialogue(None, "/unused", None, priority=priority) for _ in range(3)]
+        for dialogue in (owner, guest, bridge):
+            self.addAsyncCleanup(dialogue.close)
+        started, paused, resume = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+        async def background(*args, **kwargs):
+            if started.is_set():
+                return "resumed"
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                paused.set()
+
+        async def decision(*args, **kwargs):
+            await resume.wait()
+            return "1"
+
+        bridge.complete, guest.complete = background, decision
+        background_task = asyncio.create_task(bridge.background_text([], 10))
+        await asyncio.wait_for(started.wait(), 1)
+        pickup = asyncio.create_task(guest.classify([], limit=1))
+        await asyncio.wait_for(paused.wait(), 1)
+        owner.enter()
+        owner.enter()
+        resume.set()
+        self.assertEqual(await pickup, "1")
+        guest.leave()
+        self.assertFalse(bridge.idle.is_set())
+        self.assertFalse(background_task.done())
+        owner.leave()
+        self.assertEqual(await asyncio.wait_for(background_task, 1), "resumed")
+
     async def test_standby_classifier_preempts_background_and_preserves_an_overlapping_voice_turn(self):
         from nex.live.dialogue import Dialogue
         with tempfile.TemporaryDirectory() as path:
