@@ -1,10 +1,11 @@
 """Select relevant page text, including product questions answered directly by a support page."""
 
+import json
 import re
 from urllib.parse import urlsplit
 
 from .passages import matching_passage
-from .store import normalized
+from .store import normalized, search_prefixes
 
 # These suffixes are the public search terms produced for product availability and release questions.
 PRODUCT_QUERY = re.compile(r"^(.+?) (platforms|release date|where to watch|streaming availability|where to buy)"
@@ -65,6 +66,38 @@ def page_evidence(number, page, topic):
     else:
         result["excerpt"] = matching_passage(page.text, topic, limit=1250)
     return result
+
+
+def prompt_pages(pages, budget, question):
+    """Give the writer useful, verbatim passages while keeping the original citation IDs."""
+    if len(json.dumps(pages, ensure_ascii=False)) <= budget:
+        return pages
+    terms = search_prefixes(question)
+
+    def relevance(page):
+        text = normalized(page["excerpt"])
+        return (bool(page.get("source_answer")), sum(word in text for word in terms))
+
+    # A follow-up search may supply the best evidence. Rank across all batches.
+    ranked = sorted(pages, key=relevance, reverse=True)
+    selected = ranked[:max(1, budget // 580)]
+    rows = []
+    room = budget - 2
+    for index, page in enumerate(selected):
+        row = {key: value for key, value in page.items() if key != "excerpt"}
+        share = room // (len(selected) - index)
+        size = len(json.dumps(row, ensure_ascii=False)) + 18
+        if size > share - 150:
+            row.pop("url", None)
+            size = len(json.dumps(row, ensure_ascii=False)) + 18
+        if size > share - 90 and rows:
+            continue
+        passage = matching_passage(page["excerpt"], question, limit=max(120, share - size))
+        # matching_passage adds ellipses. They are not part of an exact supporting quotation.
+        row["excerpt"] = passage.strip("…")
+        rows.append(row)
+        room -= len(json.dumps(row, ensure_ascii=False)) + 2
+    return rows
 
 
 def direct_answer(evidence, language):

@@ -5,6 +5,7 @@ import logging
 from ..goal_writing import json_object, model_messages
 from ..mcp.tool import is_alias
 from ..store import excerpt
+from ..web_evidence import prompt_pages
 from .catalog import CATALOG, PUBLIC
 from .planning_schema import plan_schema
 
@@ -71,14 +72,14 @@ def has_recoverable_gap(evidence, plan_tools=()):
     return False
 
 
-def _compact_evidence(evidence):
+def _compact_evidence(evidence, question):
     summary = {}
     for name, item in evidence.items():
         data = item.data if hasattr(item, "data") else item
         if isinstance(data, str):
             summary[name] = excerpt(data, 600)
         elif isinstance(data, list):
-            summary[name] = data[:4]
+            summary[name] = prompt_pages(data, 2500, question) if name == "web" else data[:4]
         elif isinstance(data, dict):
             summary[name] = {k: excerpt(v, 500) if isinstance(v, str) else v for k, v in list(data.items())[:8]}
         else:
@@ -99,7 +100,7 @@ async def decide_next_step(request_text, evidence, executed_signatures, availabl
     payload = {
         "latest_request": excerpt(request_text, 900),
         "local_time": local_time,
-        "collected": _compact_evidence(evidence),
+        "collected": _compact_evidence(evidence, request_text),
         "available_tools": {name: CATALOG.get(name, "Connected read tool") for name in allowed},
     }
     if goal_state:

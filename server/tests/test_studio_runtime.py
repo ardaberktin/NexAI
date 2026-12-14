@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 import httpx
 
 from nex.live.dialogue import Dialogue
+from nex.web_evidence import prompt_pages
 from nex.web_html import Page
 from nex.web_intent import WebRequest
 from nex.web_search import PageReaders, diverse_pages, lookup
@@ -13,6 +14,19 @@ from nex.web_transport import WebReadError
 
 
 class StudioRuntimeTests(unittest.TestCase):
+    def test_long_search_batches_keep_verbatim_support_and_original_citation_ids(self):
+        pages = [{"number": i, "title": f"Article {i}", "url": f"https://example.org/{i}",
+                  "excerpt": "Background detail. " * 60} for i in range(1, 25)]
+        fact = "The moon travels between the sun and the earth during a solar eclipse."
+        pages[-1]["excerpt"] += fact
+        data = prompt_pages(pages, 4300, "What causes a solar eclipse?")
+        self.assertEqual(data[0]["number"], 24)
+        self.assertIn(fact, data[0]["excerpt"])
+        self.assertGreater(len(data[0]["excerpt"]), 300)
+        for page in data:
+            self.assertIn(page["excerpt"], pages[page["number"] - 1]["excerpt"])
+        self.assertTrue(pages[-1]["excerpt"].endswith(fact))
+
     def test_parallel_search_releases_workers_for_browser_only_after_last_batch(self):
         readers = PageReaders()
         with readers.batch() as first:

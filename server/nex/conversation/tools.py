@@ -30,6 +30,7 @@ from ..tool_dates import date_selection, local_bounds
 from ..weather import Weather
 from ..weather_intent import WeatherRequest, weather_city
 from ..web_answers import news_pages, prepare_lookup, save_pages
+from ..web_evidence import prompt_pages
 from ..web_intent import PRIVATE, web_request
 from ..web_search import PROGRESS
 from ..web_transport import WebReadError
@@ -60,6 +61,14 @@ def bounded(value, limit):
         share = max(20, limit // max(len(rows), 1) - 4)
         return [bounded(item, share) for item in rows]
     return value
+
+
+def tool_context(evidence, budget, question):
+    return {
+        name: prompt_pages(item.data, budget, question) if name == "web" and item.sources
+        else bounded(item.data, budget)
+        for name, item in evidence.items()
+    }
 
 
 def weather_result(store, turn, tool, coordinates):
@@ -113,8 +122,8 @@ def web_result(store, turn, tool):
     if turn.private_chat:
         sources = [item["url"] for item in items]
         items = [dict(item, number=i) for i, item in enumerate(items, 1)]
-    budget = min(700, 4200 // len(items))
-    return Evidence([{**item, "excerpt": excerpt(item["excerpt"], budget)} for item in items], sources, "web_lookup")
+    # Keep the original evidence for verification. Only compact the model's prompt.
+    return Evidence(items, sources, "web_lookup")
 
 
 def account_result(store, turn, tool):
