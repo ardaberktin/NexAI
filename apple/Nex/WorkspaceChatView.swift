@@ -8,6 +8,7 @@ struct WorkspaceChatView: View {
     let openGoal: (String) -> Void
     let openActivities: (Date) -> Void
     let pair: () -> Void
+    let openMainChat: () -> Void
     @State private var source: MemoryItem?
     @State private var sourceError: String?
     @State private var pdf: NexArtifact?
@@ -46,7 +47,7 @@ struct WorkspaceChatView: View {
                     WorkspaceIssue(message: error)
                         .padding(.horizontal, WorkspaceStyle.inset)
                 }
-                ChatComposer(model: model, chat: chat) { web, thinking in
+                ChatComposer(model: model, chat: chat, openMainChat: openMainChat) { web, thinking in
                     sourceError = nil
                     Task { await chat.send(model, web: web, thinking: thinking, afterGoalUpdate: messages.last?.goalUpdateID) }
                 }

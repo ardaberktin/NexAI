@@ -15,7 +15,7 @@ RECENT_LIMIT = 8
 
 PAIRS = f"""
     JOIN memory m ON m.id='a-'||{TURN_ID} AND m.kind='answer'
-    WHERE {SHARED_QUESTION} AND {CURRENT_EVIDENCE}
+    WHERE q.chat_id=:chat_id AND {SHARED_QUESTION} AND {CURRENT_EVIDENCE}
       AND q.started<:before AND m.started<:before
       AND q.id NOT IN (SELECT value FROM json_each(:exclude))
 """
@@ -40,7 +40,7 @@ def recall_chat(store, turn, session, query):
         validate_session(db, turn.device, session)
     excluded = {"q-" + turn.id}
     excluded.update("q-" + item["exchange_id"] for item in turn.history if "exchange_id" in item)
-    params = {"before": time_key(turn.started), "exclude": json.dumps(sorted(excluded))}
+    params = {"chat_id": turn.chat_id, "before": time_key(turn.started), "exclude": json.dumps(sorted(excluded))}
     terms = search_prefixes(query)
     try:
         with store.connect() as db:

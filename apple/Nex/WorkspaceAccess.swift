@@ -41,15 +41,21 @@ extension Controller {
         try await connection().send("/v1/workspace/ideas", body: [String: String]())
     }
 
-    func workspaceHistory(cursor: String?, wait: Bool) async throws -> WorkspaceHistory {
-        var query = [URLQueryItem(name: "paged", value: "1")]
+    func changeChats(_ request: [String: String]) async throws -> ChatChange {
+        try await connection().send("/v1/workspace/chats", body: request)
+    }
+
+    func workspaceHistory(chatID: String, cursor: String?, wait: Bool) async throws -> WorkspaceHistory {
+        var query = [URLQueryItem(name: "paged", value: "1"), URLQueryItem(name: "chat_id", value: chatID)]
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
         if wait { query.append(URLQueryItem(name: "wait", value: "1")) }
         return try await connection().get("/v1/workspace/chat", query: query, timeout: wait ? 20 : 12)
     }
 
-    func olderWorkspaceHistory(before: String) async throws -> WorkspaceHistoryPage {
-        try await connection().get("/v1/workspace/chat", query: [.init(name: "before", value: before)])
+    func olderWorkspaceHistory(chatID: String, before: String) async throws -> WorkspaceHistoryPage {
+        try await connection().get("/v1/workspace/chat", query: [
+            .init(name: "before", value: before), .init(name: "chat_id", value: chatID)
+        ])
     }
 
     func goals() async throws -> [NexGoal] {

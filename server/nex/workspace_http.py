@@ -3,7 +3,7 @@
 import re
 from datetime import date
 
-from . import goal_follow_ups, shared_weather, workspace_features
+from . import chat_threads, goal_follow_ups, shared_weather, workspace_features
 from .active_memory import ActiveMemory
 from .clock_alerts import ClockAlerts
 from .feed import Feed
@@ -104,15 +104,17 @@ def workspace_request(api, method, path, query, device, problem):
         raise problem(403, "The iPhone reports recording status to the Mac on this account.")
     if path == "/v1/workspace/recording-status":
         return recording_status_request(api, method, query, device, problem)
+    if method == "POST" and path == "/v1/workspace/chats":
+        return chat_threads.change(api, device, problem)
     if method == "GET" and path == "/v1/workspace/chat":
         if "before" in query:
-            return chat_page(store, query["before"])
+            return chat_page(store, query["before"], chat_id=query.get("chat_id", "main"))
         cursor = query.get("cursor")
-        paged = query.get("paged") == "1"
+        chat_id = query.get("chat_id")
+        paged = query.get("paged") == "1" or chat_id is not None
         if query.get("wait") == "1":
-            return watch_chat(store, cursor, paged=paged)
-        snapshot = paged_chat_snapshot if paged else chat_snapshot
-        return snapshot(store, cursor)
+            return watch_chat(store, cursor, paged=paged, chat_id=chat_id)
+        return paged_chat_snapshot(store, cursor, chat_id=chat_id) if paged else chat_snapshot(store, cursor)
     if method == "GET" and path == "/v1/workspace/goal-alerts":
         if device != "mac":
             raise problem(403, "Use your signed-in Mac to read local goal alerts.")

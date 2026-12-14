@@ -58,7 +58,7 @@ extension AppPrivacy {
         inboxFetch += 1
         let fetch = inboxFetch
         let result: Inbox
-        do { result = try await api.get("/v1/privacy/inbox") }
+        do { result = try await api.get("/v1/privacy/inbox", query: [.init(name: "threads", value: "1")]) }
         catch {
             guard !Task.isCancelled, opening == generation, fetch == inboxFetch else { return }
             throw error

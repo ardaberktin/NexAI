@@ -50,6 +50,12 @@ Built-in Gmail, Google Calendar, and TickTick writes use the same planner, priva
 receipts. Their credentials store the provider scopes and workspace write settings together. Adding a write scope
 requires OAuth consent. The execution path rechecks the account's write setting immediately before calling its API.
 
+## Main chat and side chats
+
+The iPhone tray and Mac sidebar use the same account directory. Each typed turn, history page and follow-up belongs to one chat. Existing history, older clients, voice turns and scheduled goal updates use Main chat. The optional `chat_id` in a paged workspace snapshot also requests the directory. Its revision lets devices detect a removed chat or discard stale pages after a clear. Only clients that request `threads=1` receive side chats in the unlocked private inbox.
+
+The workspace chat controls remove conversation text from history, search, replay results and the private inbox. The server keeps retired exchange IDs to reject retries. Main chat remains available after a clear. Previously displayed goal updates and recorded voice cards leave the timeline while their original goals, files, alarms, recordings and transcripts remain in the workspace. New updates still appear.
+
 ## Source boundaries
 
 The server ships its Python package, tests and deployment examples. The Apple source ships a single Xcode project for three apps with shared Swift sources, plus a local Swift package with upstream dependencies. They interoperate over documented-in-code HTTP and live protocols. Keep wire compatibility and coordinate releases when those interfaces change. Build each component in isolation to verify a new dependency has landed in the right archive.

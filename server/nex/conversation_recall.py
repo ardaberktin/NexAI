@@ -16,26 +16,26 @@ from .voice_stream import SpeechChunks
 from .wake import ENGLISH_START, LEADING_WAKE, TURKISH_QUESTION, addressed_question
 
 
-def archive_questions(store, start, end, cursor):
+def archive_questions(store, start, end, cursor, chat_id="main"):
     # Recorded turns with a reply were handled as questions. Older push-to-talk
     # clips are also explicit requests even if they have no saved reply.
     with store.connect() as db:
         return db.execute(
             """WITH turns AS (
                    SELECT id,started,kind,body,engine,CASE WHEN id LIKE 'q-%' THEN substr(id,3) ELSE id END AS turn_id
-                   FROM memory WHERE kind IN ('question','recording') AND started>=? AND started<?
+                   FROM memory WHERE chat_id=? AND kind IN ('question','recording') AND started>=? AND started<?
                ) SELECT m.id,m.started,CASE WHEN r.origin='manual' THEN r.transcript ELSE m.body END AS body,
                         CASE WHEN m.kind='recording' OR r.origin='manual' THEN r.mode END AS mode,
                         CASE WHEN r.state='ready' THEN r.id ELSE m.id END AS source
                FROM turns m LEFT JOIN recordings r ON r.id=m.turn_id
-               WHERE (m.started,m.turn_id)<(?,?) AND (
+               WHERE (m.started,m.turn_id)<(?,?) AND m.turn_id NOT IN (SELECT id FROM retired_exchanges) AND (
                    (m.kind='question' AND m.engine IS NULL) OR (m.kind='recording' AND
                    NOT EXISTS (SELECT 1 FROM memory q WHERE q.id='q-'||m.id) AND (
                        (r.mode='voice' AND (r.live_handled=0 OR r.reply IS NOT NULL)) OR
                        (r.mode='ambient' AND r.wake=1 AND r.reply IS NOT NULL)
                    ))
                ) ORDER BY m.started DESC,m.turn_id DESC LIMIT 64""",
-            (start, end, cursor["before"] if cursor else end, cursor["turn"] if cursor else ""),
+            (chat_id, start, end, cursor["before"] if cursor else end, cursor["turn"] if cursor else ""),
         ).fetchall()
 
 
@@ -86,8 +86,8 @@ def previous_cursor(store, previous, zone):
     return None
 
 
-def candidates_before(store, start, end, cursor, history, exclude):
-    rows = archive_questions(store, start, end, cursor)
+def candidates_before(store, start, end, cursor, history, exclude, chat_id="main"):
+    rows = archive_questions(store, start, end, cursor, chat_id)
     candidates = {(r["started"], r["id"].removeprefix("q-")):
                   (r["source"], question_text(r["body"], r["mode"])) for r in rows}
     saved = {key[1] for key in candidates}
@@ -123,7 +123,7 @@ def has_question_page(answer):
                 or (not selected and answer.get("engine") == "archive_search" and answer.get("sources")))
 
 
-def selected_questions(store, count, bounds, history, anchor, exclude, *, before=False, zone="UTC"):
+def selected_questions(store, count, bounds, history, anchor, exclude, *, before=False, zone="UTC", chat_id="main"):
     cursor = None
     if before:
         for index in range(len(history) - 1, 0, -1):
@@ -139,7 +139,7 @@ def selected_questions(store, count, bounds, history, anchor, exclude, *, before
         start, end = max(start, bounds[0]), min(end, bounds[1])
     found = []
     excluded_quote = cursor.get("quoted") if cursor else None
-    for position, identifier, text in candidates_before(store, start, end, cursor, history, exclude):
+    for position, identifier, text in candidates_before(store, start, end, cursor, history, exclude, chat_id):
         key = words(text)[:260]
         if not key or key == excluded_quote:
             continue

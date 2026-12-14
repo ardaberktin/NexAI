@@ -232,10 +232,30 @@ struct NexArtifact: Decodable, Equatable, Identifiable {
     var pageCount: Int? = nil
 }
 
+struct ChatThread: Decodable, Hashable, Identifiable {
+    let id: String
+    let title: String
+
+    static let main = ChatThread(id: "main", title: "Main chat")
+    var isMain: Bool { id == Self.main.id }
+}
+
+struct ChatDirectory: Decodable, Equatable {
+    let revision: Int
+    let cleared: Int
+    let sides: [ChatThread]
+}
+
+struct ChatChange: Decodable {
+    let directory: ChatDirectory
+    let created: String?
+}
+
 struct WorkspaceHistory: Decodable {
     let items: [WorkspaceMessage]?
     let cursor: String?
     let watch: Bool?
+    var directory: ChatDirectory? = nil
     var nextBefore: String? = nil
 }
 

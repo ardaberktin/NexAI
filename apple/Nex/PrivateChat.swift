@@ -29,6 +29,8 @@ struct PrivateAnswer: Decodable, Identifiable, Equatable {
     let sources: [String]
     let askedAt: String?
     let updatedAt: String?
+    var chatId: String? = nil
+    var threadID: String { chatId ?? ChatThread.main.id }
     var goalId: String? = nil
     var clockAlert: ClockAlert? = nil
     var pdfAttachment: NexArtifact? = nil

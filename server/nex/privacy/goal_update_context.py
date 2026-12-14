@@ -31,7 +31,7 @@ def resolve_update(assistant, turn, identifier):
         if not enabled(db, "goals"):
             return True
         row = db.execute("SELECT g.title,a.detail,a.created FROM goal_activity a JOIN goals g ON g.id=a.goal_id "
-                         "WHERE a.id=? AND a.artifact=1", (identifier,)).fetchone()
+                         "WHERE a.id=? AND a.artifact=1 AND a.id NOT IN (SELECT id FROM hidden_chat_updates)", (identifier,)).fetchone()
     if not row:
         return True
     body = row["detail"]

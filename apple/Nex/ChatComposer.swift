@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct ChatComposer: View {
     @ObservedObject var model: Controller
     @ObservedObject var chat: WorkspaceChat
+    let openMainChat: () -> Void
     let send: (Bool, ThinkingMode) -> Void
     @AppStorage(ThinkingMode.chatPreferenceKey) private var thinking: ThinkingMode = .auto
     @FocusState private var focused: Bool
@@ -145,7 +146,10 @@ struct ChatComposer: View {
                 #endif
                 .keyboardShortcut(.return, modifiers: .command)
         } else if !chat.sending {
-            WorkspaceVoiceButton(model: model, capture: model.capture) { focused = false }
+            WorkspaceVoiceButton(model: model, capture: model.capture, inSideChat: chat.chatID != ChatThread.main.id) {
+                focused = false
+                openMainChat()
+            }
         }
     }
 
@@ -171,10 +175,12 @@ struct ChatComposer: View {
 private struct WorkspaceVoiceButton: View {
     @ObservedObject var model: Controller
     @ObservedObject var capture: Capture
+    let inSideChat: Bool
     let willStart: () -> Void
 
     private var title: LocalizedStringKey {
         if model.liveState != nil { return "End voice conversation" }
+        if inSideChat { return "Ask by voice in Main chat" }
         return capture.voice ? "Send voice question" : "Ask by voice"
     }
 
