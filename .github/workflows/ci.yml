@@ -130,6 +130,9 @@ jobs:
             apple/tests/HostedAccountCheck.swift apple/Nex/{HostedAccount,NexServerSetup,Connection,Types,Spool}.swift \
             apple/WatchSupport/WatchLink.swift
           .build/hosted-account-check
+      - name: Check pinned setup requests over loopback HTTPS
+        if: matrix.scheme == 'Nex macOS'
+        run: python3 apple/tests/setup_tls_check.py
       - name: Check connected account operations
         if: matrix.scheme == 'Nex macOS'
         run: |

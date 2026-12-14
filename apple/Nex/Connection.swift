@@ -192,6 +192,15 @@ final class NexAPI {
                           delegate: CertificatePin(digest: fingerprint, host: host), delegateQueue: nil)
     }
 
+    /// Async byte streams need the task delegate explicitly for TLS challenges and redirects.
+    static func stream(_ request: URLRequest, using session: URLSession) async throws
+        -> (URLSession.AsyncBytes, URLResponse) {
+        guard let delegate = session.delegate as? URLSessionTaskDelegate else {
+            throw URLError(.secureConnectionFailed)
+        }
+        return try await session.bytes(for: request, delegate: delegate)
+    }
+
     deinit { session.invalidateAndCancel() }
 
     func cancelPending() { session.invalidateAndCancel() }
@@ -254,7 +263,7 @@ final class NexAPI {
                     receiveAudio: (Data, Bool) throws -> Void) async throws -> VoiceStreamEvent {
         try await checkPrivacyVersion()
         let request = try makeRequest("/v1/recordings/\(id)/voice-stream", method: "GET", timeout: 130)
-        let (stream, response) = try await session.bytes(for: request)
+        let (stream, response) = try await Self.stream(request, using: session)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }

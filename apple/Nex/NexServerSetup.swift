@@ -67,7 +67,7 @@ struct NexServerSetup {
         return parts.url
     }
 
-    private static func request(_ url: URL, pin: String?) async throws -> Data {
+    static func request(_ url: URL, pin: String?) async throws -> Data {
         let session: URLSession
         if let pin {
             session = try NexAPI.pinnedSession(base: url, pin: pin)
@@ -81,7 +81,7 @@ struct NexServerSetup {
         }
         defer { session.invalidateAndCancel() }
         let lookup = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
-        let (bytes, response) = try await session.bytes(for: lookup)
+        let (bytes, response) = try await NexAPI.stream(lookup, using: session)
         var data = Data()
         for try await byte in bytes {
             guard data.count < 4096 else { throw URLError(.dataLengthExceedsMaximum) }
