@@ -3,6 +3,10 @@
 from ..web_grounding import CITATION, supported_numbers
 
 MAX_ITEMS = 20
+LIST_ENTRY = {
+    "type": "object", "additionalProperties": False, "required": ["name", "detail"],
+    "properties": {"name": {"type": "string"}, "detail": {"type": "string"}},
+}
 
 
 def claim_schema(pages, *, quotation, limit=6, include_items=True):
@@ -10,15 +14,32 @@ def claim_schema(pages, *, quotation, limit=6, include_items=True):
     if quotation:
         properties["quotation"] = {"type": "string"}
     if include_items:
-        properties["items"] = {"type": "array", "maxItems": MAX_ITEMS, "items": {"type": "string"}}
+        properties["items"] = {"type": "array", "maxItems": MAX_ITEMS, "items": LIST_ENTRY}
     properties["sentence"] = {"type": "string"}
     claim = {"type": "object", "additionalProperties": False, "required": list(properties), "properties": properties}
     return {"type": "object", "additionalProperties": False, "required": ["claims"],
             "properties": {"claims": {"type": "array", "maxItems": limit, "items": claim}}}
 
 
-def valid_item(entry):
-    return isinstance(entry, str) and bool(entry.strip()) and len(entry.splitlines()) == 1 and not CITATION.search(entry)
+def render_items(items, passage):
+    # A single finding belongs in the summary. Reserve bullets for distinct alternatives.
+    if not isinstance(items, list) or len(items) == 1 or len(items) > MAX_ITEMS:
+        return None
+    names = set()
+    lines = []
+    for entry in items:
+        if not isinstance(entry, dict):
+            return None
+        name, detail = entry.get("name"), entry.get("detail")
+        if any(not isinstance(s, str) or len(s.splitlines()) > 1 or CITATION.search(s) for s in (name, detail)):
+            return None
+        name, detail = name.strip(), detail.strip()
+        if not name or name.casefold() in names:
+            return None
+        names.add(name.casefold())
+        lines.append(f"\n- {name} — {detail}" if detail else f"\n- {name}")
+    text = "".join(lines)
+    return text if not text or supported_numbers(text, passage) else None
 
 
 def render_claims(result, pages, *, quotation, approvals=()):
@@ -35,14 +56,8 @@ def render_claims(result, pages, *, quotation, approvals=()):
         if not isinstance(text, str) or not text.strip() or CITATION.search(text):
             return None
         items = item.get("items", [])
-        if not isinstance(items, list) or len(items) > MAX_ITEMS or (items and approvals) or any(
-            not valid_item(entry) for entry in items
-        ):
-            return None
-        if len(items) == 1 and text.strip().casefold().endswith(items[0].strip().casefold()):
-            return None
-        details = "".join(f"\n- {entry.strip()}" for entry in items)
-        if items and not supported_numbers(details, pages[number]["excerpt"]):
+        details = render_items(items, pages[number]["excerpt"])
+        if details is None or (items and approvals):
             return None
         sentences.append(f"{text.strip()} [{number}]{details}")
     answer = "\n\n".join(sentences)

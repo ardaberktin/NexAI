@@ -14,7 +14,8 @@ def article_passage(text, query, limit=5400):
     lines = text.splitlines()
     sections = []
     for index, line in enumerate(lines):
-        if not 3 <= len(line) <= 85 or line in main or line == "…":
+        # Do not promote a short sentence from the preceding section to a new heading.
+        if not 3 <= len(line) <= 85 or line in main or line.endswith((".", "!", "?", "…", "。", "！", "？")):
             continue
         # A short label followed by a paragraph often introduces a distinct option.
         following = lines[index + 1] if index + 1 < len(lines) else ""

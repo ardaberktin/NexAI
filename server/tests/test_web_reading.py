@@ -19,11 +19,15 @@ from nex.store import Store
 from nex.web_html import Page
 
 
+def entry(name, detail=""):
+    return {"name": name, "detail": detail}
+
+
 class WebReadingTests(unittest.IsolatedAsyncioTestCase):
     def test_article_keeps_late_sections_when_the_opening_repeats_the_query(self):
         intro = "The Orchard map shows three paths. " * 240
         sections = ["Ridge", "Mill", "Birch"]
-        body = intro + "".join(f"\n{name}\nThe {name} trail runs along the river. " + "More scenery. " * 15
+        body = intro + "".join(f"\n{name}\nThe {name} trail runs along the river. " + "More scenery. " * 15 + "\nIt ends here."
                               for name in sections)
         passage = article_passage(body, "Orchard map paths")
         for limit in (2900, 5400):
@@ -31,13 +35,14 @@ class WebReadingTests(unittest.IsolatedAsyncioTestCase):
                 selected = article_passage(passage, "Orchard map paths", limit)
                 self.assertLessEqual(len(selected), limit)
                 self.assertIn("three paths", selected)
+                self.assertNotIn("It ends here.", selected)
                 for name in sections:
                     self.assertIn(f"{name}\nThe {name} trail runs along the river.", selected)
 
     async def test_single_bullet_repeating_the_summary_triggers_a_retry(self):
         text = "The park has three paths."
         page = {"number": 5, "title": "Guide", "excerpt": text}
-        claim = {"page": 5, "sentence": "According to the guide, " + text.lower(), "items": [text]}
+        claim = {"page": 5, "sentence": "According to the guide, " + text.lower(), "items": [entry(text)]}
         generate = AsyncMock(return_value=json.dumps({"claims": [claim]}))
         self.assertIsNone(await web_draft("", {"tools": {"web": [page]}}, generate, 90))
 
@@ -67,7 +72,7 @@ class WebReadingTests(unittest.IsolatedAsyncioTestCase):
             body = "Orchard has three routes. " + "Park regulations. " * 95 + detail
             pages.append(Page("Trail guide", "https://example.org/guide", body))
             summary = "There are three routes."
-            items = ["Ridge overlooks the lake.", "Mill follows the river.", "Birch is shaded."]
+            items = [entry("Ridge", "lake views"), entry("Mill", "follows the river"), entry("Birch", "shaded")]
             generate = AsyncMock(side_effect=[
                 json.dumps({"action": "read", "read_pages": [12]}),
                 json.dumps({"claims": [{"page": 12, "sentence": summary, "items": items}]}),
@@ -83,13 +88,16 @@ class WebReadingTests(unittest.IsolatedAsyncioTestCase):
             selected, = draft["tools"]["web"]
             self.assertIn(detail, selected["excerpt"])
             self.assertEqual(verification["cited_pages"], [selected])
-            self.assertEqual(answer["text"], summary + " [12]\n- " + "\n- ".join(items))
+            self.assertEqual(answer["text"], summary + " [12]\n- Ridge — lake views\n- Mill — follows the river\n- Birch — shaded")
             self.assertEqual(verification["reply"], answer["text"])
             self.assertEqual(store.source(answer["sources"][11])["web_url"], pages[11].url)
 
     async def test_items_cannot_change_citations_or_inject_structure(self):
         data = {"tools": {"web": [{"number": 5, "title": "Guide", "excerpt": "Three paths"}]}}
-        for items in (["Ridge [1]"], ["Ridge\n- Another"], ["15 miles"], [""], [True], ["Ridge"] * 21, "Birch"):
+        invalid = [entry("Ridge [1]"), entry("Ridge", "Fast\n- Another"), entry("Hill", "15 miles"),
+                   entry(""), True, entry("birch"), entry("Hill", "[1]"), entry("Ridge", None)]
+        cases = [[entry("Birch"), item] for item in invalid]
+        for items in (*cases, [entry(chr(65 + i)) for i in range(21)], "Birch"):
             with self.subTest(items=items):
                 claim = {"page": 5, "sentence": "Three paths", "items": items}
                 generate = AsyncMock(return_value=json.dumps({"claims": [claim]}))
@@ -99,7 +107,7 @@ class WebReadingTests(unittest.IsolatedAsyncioTestCase):
         short = {"number": 1, "title": "Headline", "excerpt": "There are several paths."}
         full = {"number": 7, "title": "Trail map", "excerpt": "Routes through the park. " * 20 + "Ridge and Mill."}
         data = {"tools": {"web": [short, full]}}
-        claim = {"page": 7, "sentence": "The map shows two paths.", "items": ["Ridge", "Mill"]}
+        claim = {"page": 7, "sentence": "The map shows two paths.", "items": [entry("Ridge"), entry("Mill")]}
         generate = AsyncMock(return_value=json.dumps({"claims": [claim]}))
         answer = await web_draft("", data, generate, 90, retry=True)
         self.assertEqual(answer, "The map shows two paths. [7]\n- Ridge\n- Mill")
@@ -112,9 +120,9 @@ class WebReadingTests(unittest.IsolatedAsyncioTestCase):
         pages = [{"number": 1, "title": "Walks", "excerpt": "Three walks include shortcuts."},
                  {"number": 2, "title": "Map", "excerpt": "Two main paths. Ridge climbs. Mill follows the river."}]
         evidence = {"web": Evidence(pages, ["walks", "map"], "web_lookup")}
-        claim = {"page": 2, "items": ["Ridge climbs.", "Mill follows the river."],
+        claim = {"page": 2, "items": [entry("Ridge", "climbs"), entry("Mill", "follows the river")],
                  "sentence": "The map lists two main paths."}
-        expected = claim["sentence"] + " [2]\n- Ridge climbs.\n- Mill follows the river."
+        expected = claim["sentence"] + " [2]\n- Ridge — climbs\n- Mill — follows the river"
         for repair in (False, True):
             with self.subTest(quote_recovery=repair):
                 draft = claim | {"quotation": "Two main paths."} if repair else claim
