@@ -1,0 +1,3 @@
+# The same libraries as Studio and local voice, pinned for a standalone camera install.
+Pillow==13.0.0
+cryptography==50.0.2

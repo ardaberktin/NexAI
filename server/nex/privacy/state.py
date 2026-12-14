@@ -60,9 +60,11 @@ def approval_subject(row):
 
 class PrivacyState:
     def __init__(self, root):
+        from .private_voice import SCHEMA as VOICE_SCHEMA
+
         self.root = Path(root)
         with self.transaction() as db:
-            db.executescript(SCHEMA)
+            db.executescript(SCHEMA + VOICE_SCHEMA)
 
     @contextmanager
     def transaction(self, *, write=False):

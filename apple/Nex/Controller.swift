@@ -68,7 +68,9 @@ final class Controller: ObservableObject {
     let voiceChatMessages = PassthroughSubject<WorkspaceMessage, Never>()
 
     let capture: Capture
+    let cameras = CameraCoordinator()
     let privacy: AppPrivacy
+    let privateVoice = PrivateVoice()
     let weatherSharing = WeatherSharing()
     let accountSignIn = AccountSignIn()
     @Published var recognizedSpeaker = false
@@ -190,6 +192,9 @@ final class Controller: ObservableObject {
 
     private func finishSignOut(_ profile: ServerProfile, revoke: Bool, eraseLocalData: Bool = false) async {
         signOutError = nil
+        stopAccountActivity()
+        privacy.lock()
+        await cameras.drainCapture()
         do { try ServerProfileKeychain.clear() }
         catch {
             signOutError = error.localizedDescription
@@ -201,8 +206,6 @@ final class Controller: ObservableObject {
         IPhonePush.shared.signedOut()
         PhoneWatchRelay.shared.setEnabled(false)
         #endif
-        stopAccountActivity()
-        privacy.lock()
         setConnection(nil)
         serverProfile = nil
         privacy.autoLock.bind(to: nil)
@@ -216,7 +219,11 @@ final class Controller: ObservableObject {
             saved.removeObject(forKey: "nex.workspaceFeatures." + profile.workspaceScope)
             saved.removeObject(forKey: AvatarStyle.key(for: profile.workspaceScope))
             GoalNotifications.eraseCursor(accountScope: profile.workspaceScope)
-            do { try spoolRoot.eraseAccount(profile.workspaceScope) }
+            do {
+                try spoolRoot.eraseAccount(profile.workspaceScope)
+                try CameraKey.remove(profile.workspaceScope)
+                saved.removeObject(forKey: "nex.camera.retention." + profile.workspaceScope)
+            }
             catch { message = error.localizedDescription }
         }
         await GoalNotifications.removeAll()
@@ -232,6 +239,8 @@ final class Controller: ObservableObject {
     private func stopAccountActivity() {
         saved.set(false, forKey: "resumeRecording")
         recordingAttention.cancel()
+        privateVoice.stop()
+        cameras.stopAll()
         capture.stopForAccountChange()
         stopLive()
         if playing { stopPlayback() }
@@ -274,7 +283,9 @@ final class Controller: ObservableObject {
         let cached = workspaceFeatureCacheKey.flatMap(saved.data(forKey:))
         applyWorkspaceFeatures(cached.flatMap { try? JSONDecoder().decode(WorkspaceFeatures.self, from: $0) })
         savingWorkspaceFeature = false
+        cameras.bind(connection, scope: featureCacheScope, spool: spool, privacy: privacy)
         recordingReporter.start(capture, connection: connection)
+        privateVoice.bind(connection, model: self)
         #if os(macOS)
         updateMacActivityContext()
         screenSharing.contextChanged = { [weak self, weak connection] summary, date in
@@ -286,10 +297,37 @@ final class Controller: ObservableObject {
         #endif
     }
 
+    func pauseForPrivateVoice() {
+        recordingAttention.cancel()
+        saved.set(false, forKey: "resumeRecording")
+        if playing { stopPlayback() }
+        stopLive()
+        capture.stopForAccountChange()
+        pauseCaptureForPrivacy(true)
+    }
+
+    var capturingPrivateContext: Bool { capture.recording || cameras.active || sharesScreen }
+
+    func pauseCaptureForPrivacy(_ value: Bool) {
+        cameras.privatePause = value
+        #if os(macOS)
+        screenSharing.privatePause = value
+        #endif
+    }
+
+    private func canBeginAmbientCapture() async -> Bool {
+        guard !signingOut, !privateVoice.active, !privateVoice.remotePause else { return false }
+        guard let api else { return true }
+        await privateVoice.refreshPause(api)
+        return self.api === api && !signingOut && !privateVoice.active && !privateVoice.remotePause && !Task.isCancelled
+    }
+
     func toggleRecording() async {
+        guard !privateVoice.active, !privateVoice.remotePause else { return }
         if capture.ambient && !capture.interrupted {
             pauseRecording()
         } else {
+            guard await canBeginAmbientCapture() else { return }
             if liveConversation != nil { stopLive() }
             await capture.resumeRecording()
             if capture.ambient { saved.set(true, forKey: "resumeRecording") }
@@ -305,7 +343,11 @@ final class Controller: ObservableObject {
     }
 
     func toggleVoice(context: DaybookContext? = nil) async {
+        guard !privateVoice.active, !privateVoice.remotePause else { return }
         guard context == nil || workspaceFeatureEnabled(.daybook) else { return }
+        if liveConversation == nil, !capture.voice {
+            guard await canBeginAmbientCapture() else { return }
+        }
         recordingAttention.cancel()
         voiceUnrecognized = false
         liveError = nil
@@ -352,7 +394,8 @@ final class Controller: ObservableObject {
     }
 
     private var readyForAutomaticVoice: Bool {
-        !watchLiveActive && liveVoice && automaticVoice && capture.ambient && capture.recording && !capture.interrupted
+        !privateVoice.active && !privateVoice.remotePause && !watchLiveActive && liveVoice && automaticVoice
+            && capture.ambient && capture.recording && !capture.interrupted
             && !capture.voice && !capture.listeningForQuestion && !playing && liveConversation == nil
     }
 
@@ -390,7 +433,7 @@ final class Controller: ObservableObject {
     }
 
     private func startLive(wake: LiveWake? = nil, context: DaybookContext? = nil, opening: AutomaticOpening? = nil) async {
-        guard liveConversation == nil, !playing, !capture.voice else {
+        guard !privateVoice.active, !privateVoice.remotePause, liveConversation == nil, !playing, !capture.voice else {
             _ = wake?.finish()
             if let opening { await api?.declineAttention(opening.ticket) }
             return
@@ -495,7 +538,9 @@ final class Controller: ObservableObject {
     }
 
     func loop() async {
-        if serverProfile != nil && !capture.ambient && saved.bool(forKey: "resumeRecording") {
+        if !privateVoice.active, !privateVoice.remotePause, serverProfile != nil,
+           !capture.ambient, saved.bool(forKey: "resumeRecording"), await canBeginAmbientCapture(),
+           saved.bool(forKey: "resumeRecording") {
             await capture.resumeRecording()
         }
         while !Task.isCancelled {
@@ -599,6 +644,7 @@ final class Controller: ObservableObject {
             let encoded = features.flatMap { try? JSONEncoder().encode($0) }
             saved.set(encoded, forKey: key)
         }
+        if !workspaceFeatureEnabled(.activities) { cameras.stopAll() }
         if !workspaceFeatureEnabled(.daybook) && liveContext != nil { stopLive() }
         if !workspaceFeatureEnabled(.goals) {
             Task { await GoalNotifications.removeAll() }
@@ -691,7 +737,8 @@ final class Controller: ObservableObject {
     }
 
     private func checkReplies(_ connection: NexAPI) async throws {
-        guard liveConversation == nil, !playing, !capture.voice, !capture.listeningForQuestion else { return }
+        guard !privateVoice.active, !privateVoice.remotePause, liveConversation == nil,
+              !playing, !capture.voice, !capture.listeningForQuestion else { return }
         let fresh = max(connectSince, Date.now.addingTimeInterval(-110))
         let response: ListResponse<Recording> = try await connection.get(
             "/v1/replies", query: [URLQueryItem(name: "since", value: NexDate.wire(fresh))]
@@ -805,8 +852,8 @@ final class Controller: ObservableObject {
     }
 
     private func canPlayStream(_ clip: Recording) -> Bool {
-        liveConversation == nil && !playing && !capture.voice && !capture.listeningForQuestion
-            && !seenReplies.contains(clip.id) && isRecent(clip, since: oldestVoiceReply) && allowsSpeech(for: clip)
+        !privateVoice.active && !privateVoice.remotePause && liveConversation == nil
+            && !playing && !capture.voice && !capture.listeningForQuestion && !seenReplies.contains(clip.id) && isRecent(clip, since: oldestVoiceReply) && allowsSpeech(for: clip)
     }
 
     private func allowsSpeech(for clip: Recording) -> Bool {
@@ -814,7 +861,7 @@ final class Controller: ObservableObject {
     }
 
     private func present(_ clip: Recording, since: Date, answer: Reply? = nil) async -> Bool {
-        guard seenReplies.insert(clip.id).inserted, isRecent(clip, since: since),
+        guard !privateVoice.active, !privateVoice.remotePause, seenReplies.insert(clip.id).inserted, isRecent(clip, since: since),
               allowsSpeech(for: clip), let answer = answer ?? clip.reply else { return false }
         publishVoiceReply(answer, chatID: clip.id)
         await speak(answer)
@@ -829,7 +876,7 @@ final class Controller: ObservableObject {
     func play(_ id: String) async throws {
         guard let api else { throw NexError.connection("Sign in to Nex first.") }
         let data = try await api.bytes("/v1/recordings/" + id + "/audio")
-        if self.api !== api || playing || capture.voice { return }
+        if self.api !== api || playing || capture.voice || privateVoice.active || privateVoice.remotePause { return }
         stopLive()
         beginPlayback()
         do { try speech.play(data, isReply: false) { [weak self] in self?.endPlayback() } }
@@ -838,13 +885,14 @@ final class Controller: ObservableObject {
 
     func speak(_ answer: Reply) async {
         let text = String(answer.voiceText.prefix(1800))
-        guard liveConversation == nil, !text.isEmpty else { return }
+        guard !privateVoice.active, !privateVoice.remotePause, liveConversation == nil, !text.isEmpty else { return }
         let source = api
         var audio: Data?
         if let source {
             audio = try? await serverSpeech(text, language: answer.language, using: source)
         }
-        guard api === source, liveConversation == nil, !playing, !capture.voice, !capture.listeningForQuestion else { return }
+        guard api === source, !privateVoice.active, !privateVoice.remotePause,
+              liveConversation == nil, !playing, !capture.voice, !capture.listeningForQuestion else { return }
         beginPlayback()
         if let audio {
             do {
@@ -859,7 +907,8 @@ final class Controller: ObservableObject {
     }
 
     var canStartChatSpeech: Bool {
-        serverProfile != nil && liveConversation == nil && !playing && !capture.voice && !capture.listeningForQuestion
+        serverProfile != nil && !privateVoice.active && !privateVoice.remotePause
+            && liveConversation == nil && !playing && !capture.voice && !capture.listeningForQuestion
     }
 
     func readChatMessage(_ message: WorkspaceMessage, language: String) {
@@ -909,7 +958,7 @@ final class Controller: ObservableObject {
         if privateChatSpeechGeneration != nil { stopPlayback() }
     }
 
-    private func serverSpeech(_ text: String, language: String, using api: NexAPI) async throws -> Data {
+    func serverSpeech(_ text: String, language: String, using api: NexAPI) async throws -> Data {
         let body = try JSONEncoder().encode(["text": text, "language": language])
         if status?.models.speech.contains(language) != false {
             do { return try await api.bytes("/v1/speech", method: "POST", body: body, timeout: 50) }

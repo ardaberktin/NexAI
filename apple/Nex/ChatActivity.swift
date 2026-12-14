@@ -7,6 +7,7 @@ struct ChatActivity: Decodable {
     let device: String
     let started: String
     let ended: String
+    var sensor: String?
 }
 
 struct ChatDetection: Identifiable {
@@ -30,9 +31,10 @@ struct ChatActivitySnapshot: Decodable {
         var latest: [String: ChatDetection] = [:]
         for item in items {
             guard let end = WorkspaceDate.instant(item.ended), end > cutoff, end <= anchor else { continue }
-            if let previous = latest[item.device], previous.activity.started > item.started { continue }
+            let stream = item.sensor ?? item.device
+            if let previous = latest[stream], previous.activity.started > item.started { continue }
             let expiresAt = receivedAt.addingTimeInterval(freshness + end.timeIntervalSince(anchor))
-            latest[item.device] = ChatDetection(activity: item, observedAt: end, expiresAt: expiresAt)
+            latest[stream] = ChatDetection(activity: item, observedAt: end, expiresAt: expiresAt)
         }
 
         // An unclear clip supersedes an older detection on its own microphone.

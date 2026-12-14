@@ -40,6 +40,18 @@ enum ChatActivityCheck {
         precondition(detection.first?.observedAt == anchor.addingTimeInterval(-36))
         precondition(detection.first?.expiresAt == received.addingTimeInterval(54))
 
+        let simultaneous = """
+            {"as_of":"\(date)","fresh_for":90,"items":[
+            {"category":"study","title":"Studying","confidence":"Likely","device":"mac","sensor":"a",
+            "started":"\(game.started)","ended":"\(music.ended)"},
+            {"category":"eating","title":"Eating","confidence":"Observed","device":"mac","sensor":"b",
+            "started":"\(music.started)","ended":"\(music.ended)"},
+            {"category":"unknown","title":"Unknown","confidence":"Unclear","device":"mac",
+            "started":"\(quiet.started)","ended":"\(quiet.ended)"}]}
+            """
+        let combined = try decoder.decode(ChatActivitySnapshot.self, from: Data(simultaneous.utf8))
+        precondition(Set(combined.detections(receivedAt: received).map(\.id)) == Set(["study", "eating"]))
+
         let soundPacket = """
             {"as_of":"\(date)","fresh_for":90,"items":[{"category":"sound","title":"Typing detected",
             "confidence":"Unclear","device":"iphone","started":"\(quiet.started)","ended":"\(quiet.ended)"}]}

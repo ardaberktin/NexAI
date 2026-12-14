@@ -1,0 +1,8 @@
+# Optional native bindings for the private presence checks. Install after the
+# main requirements (which provide NumPy), in a fresh environment, with
+# pip install --no-deps --require-hashes -r requirements-face.txt
+opencv-python-headless==4.11.0.86 \
+    --hash=sha256:6efabcaa9df731f29e5ea9051776715b1bdd1845d7c9530065c7951d2a2899eb \
+    --hash=sha256:0e0a27c19dd1f40ddff94976cfe43066fbbe9dfbb2ec1907d66c19caef42a57b \
+    --hash=sha256:48128188ade4a7e517237c8e1e11a9cdf5c282761473383e77beb875bb1e61ca \
+    --hash=sha256:a66c1b286a9de872c343ee7c3553b084244299714ebb50fbdcd76f07ebbe6c81

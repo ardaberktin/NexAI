@@ -36,6 +36,9 @@ struct SpeechRecordingSettings: View {
                 }
             }
         }
+        if model.serverProfile != nil {
+            CameraStorageSettings(model: model, cameras: model.cameras)
+        }
         AppleRecoverySettings()
     }
 }

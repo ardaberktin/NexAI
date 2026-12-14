@@ -14,7 +14,7 @@ from uuid import uuid4
 from ..audio_files import sync_directory
 from .auth import Accounts
 
-OWNER_DATA = ("accounts", "audio", "context", "recovery", "memory.sqlite", "privacy.sqlite")
+OWNER_DATA = ("accounts", "audio", "context", "recovery", "vision", "memory.sqlite", "privacy.sqlite")
 SQLITE_SIDECARS = ("-wal", "-shm", "-journal")
 ACCOUNT_ID = re.compile(r"[0-9a-f]{32}")
 RECORDING_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -80,6 +80,8 @@ def finish_resets(root, accounts, ssd_audio):
 def workspace_lock(root, *, archive=False, ssd_audio=None):
     # Both services hold a shared lock until process exit or exec. Only the archive service
     # can take the exclusive lock and erase data because it knows the configured SSD path.
+    from ..vision.storage import verify_startup
+    verify_startup(root, ssd_audio)
     with (Path(root) / ".workspace.lock").open("ab") as lock:
         while True:
             fcntl.flock(lock, fcntl.LOCK_SH)

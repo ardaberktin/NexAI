@@ -8,6 +8,7 @@ from ..recall_dates import recall_dates, time_key, time_zone
 from ..store import normalized, query_terms
 from ..tool_dates import clock_bounds, date_selection, local_bounds
 from ..workspace_features import is_enabled
+from .insights import confirmed_passages, durations
 from .timeline import activity_passage, timeline
 
 ACTION = (r"(?:doing|do|done|watch(?:ing|ed)?|play(?:ing|ed)?|scroll(?:ing|ed)?|us(?:e|ing|ed)|"
@@ -42,8 +43,16 @@ def activity_question(query):
 def recent_periods(store, anchor, exclude):
     bounds = time_key(anchor - FRESH), time_key(anchor)
     periods = timeline(store, bounds, exclude=exclude, as_of=anchor)["items"]
-    # A fresh period on each microphone supersedes previous guesses, including after silence.
-    return list({p["device"]: p for p in periods}.values())
+    # Each microphone is one stream. Cameras can see multiple simultaneous activities.
+    latest = {}
+    for item in periods:
+        key = item["device"], item.get("track")
+        group = latest.setdefault(key, [])
+        if not group or item["ended"] > group[0]["ended"]:
+            latest[key] = [item]
+        elif item["ended"] == group[0]["ended"]:
+            group.append(item)
+    return [item for group in latest.values() for item in group]
 
 
 def evidence_for_periods(periods, query, zone, limit=5):
@@ -85,9 +94,11 @@ def selected_activity(store, tool, zone, anchor, exclude):
         bounds = clock_bounds(tool, zone) or (local_bounds(selection, zone) if selection else None)
         if bounds is None and mode == "latest" and category:
             with store.connect() as db:
-                row = db.execute("SELECT started FROM activity_clips WHERE category=? AND started<? "
-                                 "AND recording_id<>? ORDER BY started DESC LIMIT 1",
-                                 (category, time_key(anchor), exclude or "")).fetchone()
+                row = db.execute(
+                    "SELECT started FROM activity_clips WHERE category=? AND started<? AND recording_id<>? "
+                    "UNION ALL SELECT started FROM activity_samples WHERE category=? AND ended<=? AND id<>? "
+                    "ORDER BY started DESC LIMIT 1", (category, time_key(anchor), exclude or "") * 2,
+                ).fetchone()
             if row is None:
                 return []
             last = datetime.fromisoformat(row["started"])
@@ -95,13 +106,25 @@ def selected_activity(store, tool, zone, anchor, exclude):
         start, end = bounds or (anchor - timedelta(days=1), anchor)
         if start >= anchor:
             return []
-        periods = timeline(store, (time_key(start), time_key(min(end, anchor))), exclude=exclude, as_of=anchor)["items"]
+        window = time_key(start), time_key(min(end, anchor))
+        periods = timeline(store, window, exclude=exclude, as_of=anchor)["items"]
     if category:
         periods = [period for period in periods if period["category"] == category]
+    if mode == "current":
+        return evidence_for_periods(periods, query, tz)
+    entries = confirmed_passages(store, window, tz, limit=3) if not category else []
     if mode == "latest":
         latest = max(periods, key=lambda period: period["ended"], default=None)
+        if entries and (not latest or entries[0]["started"] > latest["ended"]):
+            return entries[:1]
         return [activity_passage(latest, tz)] if latest else []
-    return evidence_for_periods(periods, query, tz)
+    _, totals = durations((p["title"], datetime.fromisoformat(p["started"]), datetime.fromisoformat(p["ended"]))
+                          for p in periods)
+    selected = evidence_for_periods(periods, query, tz, limit=5)
+    titles = {p["id"]: p["title"] for p in periods}
+    for item in selected:
+        item["text"] += f" Estimated total in requested window: {totals[titles[item['id']]]} seconds across devices."
+    return selected + entries
 
 
 def activity_evidence(store, query, zone, asked_at=None, *, exclude=None, scope=None):

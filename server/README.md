@@ -223,3 +223,8 @@ Uploaded pictures are resized and re-encoded. Images created in Chat follow thei
 The account's privacy database stores approved images and animation designs independently of Chat. A replacement or reset moves the previous custom avatar into history. History remains available until the user deletes it or resets the workspace. The private inbox can include changed avatar data on its existing refresh. No additional services, model downloads or library installations are required on a host with Studio installed.
 
 The Chat browser renders public reading pages in a fresh, network-isolated Chromium process. The parent mediates public HTTPS document reads and limited same-host resources through the existing address checks. Form submissions, authentication and downloads are outside this browser's scope. One interactive browser runs at a time per archive process. Concurrent visits or hosts without Chromium use structured page reads. A search consults public indexes, deduplicates and ranks results locally, and checks up to 12 pages concurrently. Index snippets may remain when a site cannot be opened.
+
+### Optional private cameras and check-ins
+
+Read the [LUKS2 migration and rollback procedure](deploy/encrypted-storage.md) before enabling capture.
+See the [camera operations guide](../docs/vision.md) for installation, model checks and device controls.

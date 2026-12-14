@@ -113,6 +113,9 @@ class Standby:
         message = await asyncio.wait_for(self.ws.receive(), 20)
         if message["type"] == "websocket.disconnect":
             raise WebSocketDisconnect(message.get("code", 1000))
+        if getattr(self.state, "private_voice_active", False) is True:
+            await self.ws.close(code=1000)
+            raise WebSocketDisconnect(1000)
         if (packet := message.get("bytes")) is not None:
             await self.input.receive(packet)
         elif self.preview and message.get("text") == "wake_hint":

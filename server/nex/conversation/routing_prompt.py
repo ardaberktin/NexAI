@@ -127,7 +127,7 @@ calendar = the named Google Calendar service. ticktick = the named TickTick serv
 gmail = read or summarize existing emails, including an individual message named by its topic.
 archive = search the user's recordings or prior conversations by topic.
 age = calculate the user's age. past_questions = quote what the user previously asked.
-activities = read what Nex's sensors detected, what the person is doing now or what happened during a stated
+activities = read sensor observations, time spent, confirmed habit logs and foods, or what happened during a stated
 time interval. Only private observations can establish those facts. daybook = read a journal entry.
 memory = read saved facts, preferences, or current focus. save_memory = store a stated fact or preference.
 weather_city = change or forget the saved weather city. screen = inspect the shared Mac screen.

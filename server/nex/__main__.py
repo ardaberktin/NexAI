@@ -40,6 +40,8 @@ def report_ready():
 
 
 def serve(root, runtime, ssd_audio=None):
+    from .vision.storage import verify_startup
+    verify_startup(root, ssd_audio)
     if ssd_audio is not None:
         ssd_audio = ssd_audio.resolve()
         ssd_audio.mkdir(mode=0o700, parents=True, exist_ok=True)

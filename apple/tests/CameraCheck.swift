@@ -1,0 +1,109 @@
+import AVFoundation
+import CryptoKit
+import Foundation
+
+@main
+enum CameraCheck {
+    static func main() async throws {
+        var sampling = CameraSampling()
+        let still = [UInt8](repeating: 80, count: 192)
+        let motion = [UInt8](repeating: 120, count: 192)
+        precondition(sampling.sample(still, seconds: 0))
+        precondition(!sampling.sample(still, seconds: 30))
+        precondition(sampling.sample(still, seconds: 45))
+        precondition(!sampling.sample(motion, seconds: 46))
+        precondition(sampling.sample(motion, seconds: 53))
+        precondition(!sampling.sample(motion, seconds: 54))
+
+        let source = CameraSource(id: String(repeating: "a", count: 64), name: "Synthetic camera", deviceID: "local")
+        let session = CameraSession(source: source, mode: .record, id: nexID())
+        let segment = try await movie(session)
+        precondition(segment.duration > 0 && segment.duration <= 2)
+        precondition(segment.video.dropFirst(4).prefix(4) == Data("ftyp".utf8))
+        precondition(segment.video.range(of: Data("mdat".utf8)) != nil)
+        let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(segment)) as? [String: Any]
+        precondition(body?["source"] as? String == source.id && body?["session"] as? String == session.id)
+        precondition(body?["video"] as? String == segment.video.base64EncodedString())
+        try verifyStore(segment)
+        let movie = try CameraMovie(data: segment.video)
+        guard let asset = movie.player.currentItem?.asset else { throw URLError(.cannotDecodeContentData) }
+        let tracks = try await asset.loadTracks(withMediaType: .video)
+        let audio = try await asset.loadTracks(withMediaType: .audio)
+        let duration = try await asset.load(.duration).seconds
+        movie.stop()
+        precondition(tracks.count == 1 && audio.isEmpty)
+        precondition(duration > 0.5 && duration <= 2)
+        print("Camera motion, silent MP4, wire format, private spool, retry, tamper detection and quota passed.")
+    }
+
+    static func verifyStore(_ segment: CameraSegment) throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: nexID())
+        let spool = try Spool(directory: directory)
+        defer { try? spool.fm.removeItem(at: directory) }
+        let directoryAttributes = try spool.fm.attributesOfItem(atPath: directory.path)
+        precondition(directoryAttributes[.posixPermissions] as? Int == 0o700)
+        let audio = spool.pcm(nexID())
+        try spool.write(Data([0, 1, 2]), to: audio)
+        let attributes = try spool.fm.attributesOfItem(atPath: audio.path)
+        precondition(attributes[.posixPermissions] as? Int == 0o600)
+
+        let key = SymmetricKey(size: .bits256)
+        var store = CameraStore(directory: directory, key: key)
+        try store.save(segment)
+        let files = try store.files
+        precondition(files.count == 1)
+        let restored = try CameraStore(directory: directory, key: key).open(files[0])
+        precondition(restored.id == segment.id && restored.video == segment.video)
+        var data = try Data(contentsOf: files[0])
+        precondition(data.range(of: segment.video) == nil && data.range(of: Data(segment.name.utf8)) == nil)
+        let captured = Date.now.addingTimeInterval(-1800)
+        try store.reject(files[0], captured: captured)
+        let waiting = try store.files
+        let retained = try store.pruneRejected(retention: 1)
+        precondition(waiting.isEmpty && retained == 1)
+        let held = files[0].deletingPathExtension().appendingPathExtension("rejected")
+        let heldClip = try store.open(held)
+        precondition(heldClip.id == segment.id)
+        try store.save(segment)
+        data[0] ^= 1
+        try data.write(to: files[0])
+        precondition((try? store.open(files[0])) == nil)
+        let expired = try store.pruneRejected(retention: 1, now: captured.addingTimeInterval(3601))
+        precondition(expired == 0 && !spool.fm.fileExists(atPath: held.path))
+        store.limit = 1
+        do { try store.save(segment); preconditionFailure("Quota was ignored") } catch NexError.capture { }
+    }
+
+    static func movie(_ session: CameraSession) async throws -> CameraSegment {
+        let writer = try CameraVideo(first: sample(0), at: .now)
+        for index in 0..<15 {
+            try writer.append(sample(Int64(index)))
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        return try await withCheckedThrowingContinuation { continuation in
+            writer.finish { data, duration in
+                guard let data else {
+                    continuation.resume(throwing: NexError.capture("Synthetic movie failed."))
+                    return
+                }
+                continuation.resume(returning: CameraSegment(session, started: writer.started, duration: duration, video: data))
+            }
+        }
+    }
+
+    static func sample(_ index: Int64) throws -> CMSampleBuffer {
+        var buffer: CVPixelBuffer?
+        let attributes = [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary
+        let status = CVPixelBufferCreate(nil, 320, 240, kCVPixelFormatType_32BGRA, attributes, &buffer)
+        guard status == kCVReturnSuccess, let buffer else { throw NexError.capture("Synthetic buffer failed.") }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        if let address = CVPixelBufferGetBaseAddress(buffer) {
+            memset(address, Int32(index * 10), CVPixelBufferGetBytesPerRow(buffer) * 240)
+        }
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        let format = try CMVideoFormatDescription(imageBuffer: buffer)
+        let timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 15),
+            presentationTimeStamp: CMTime(value: 30_000 + index, timescale: 15), decodeTimeStamp: .invalid)
+        return try CMSampleBuffer(imageBuffer: buffer, formatDescription: format, sampleTiming: timing)
+    }
+}

@@ -29,7 +29,7 @@ Run with **Nex iOS** and `generic/platform=iOS`, or **Nex Watch** and `generic/p
 4. Install or open the companion on the paired Apple Watch. Enable Apple Watch access in Nex settings on iPhone. The Watch syncs with the account signed in on that iPhone.
 5. Test a short Chat turn and recording from each device with a server-side language model configured.
 
-**Settings → Nex Account** shows your profile, server link and signed-in devices. Use it to change your username or password and sign out another device. Owners and admins can open **Manage Users** here. Signing out pauses recording on that device. When you sign back in to the same account on the same server identity, Nex resumes syncing that account’s queued recordings. Before changing server certificates, finish syncing local queues.
+**Settings → Nex Account** shows your profile, server link and signed-in devices. Use it to change your username or password and sign out another device. Owners and admins can open **Manage Users** here. Signing out pauses recording on that device. When you sign back in to the same account on the same server identity, Nex resumes syncing that account’s queued audio. Finish video uploads before signing out. Before changing server certificates, finish syncing local queues.
 
 Use **Reset My Data** in **Settings → Nex Account** to erase your workspace data from the server. Enter your current password and confirm **Erase My Data**. Nex signs this account out on every device and erases its pending recording queue on the Mac or iPhone where you confirm. Sign back in with the same account to start fresh.
 
@@ -115,3 +115,26 @@ Nex draws the animation on the device from Chat and playback state. It uses no e
 - Ask Nex to draw an image in Chat. Open the result to inspect it, save a PNG, or choose **Use as Nex’s picture**. **Files → Images** also shows recent images while their private messages are available. Select the Nex portrait in the Chat header on Mac or iPhone to choose a picture from Photos or Files, or to reset it.
 - In **Memory → About you → Import from another AI**, copy the export prompt, run it in your previous assistant, and paste the response into Nex. Remove sensitive details first. Choose **Review** to compare the export with About you. New facts start selected. Proposed replacements show both versions and start off. Turn on the changes you want and choose **Save**. If the file changes on another device, review again. Reopen About you to edit the notes, or ask a specific question in private Chat to check recall.
 - For public searches, the activity panel distinguishes pages checked from pages opened. When Nex uses the interactive browser in Chat, tap a link or swipe the live page to take control. Use **Resume** to return control immediately. After 12 seconds without input Nex automatically continues from the page you left open. The browser is for public reading and closes at the end of the tool call.
+
+### Optional cameras
+
+Read the [camera and activity guide](../docs/vision.md) before enabling capture on a paired server.
+Camera access, video retention, proactive speech and private conversation authorization have separate controls.
+
+Open **Voice & recording → Choose cameras**. Select **Observe only** beside a camera and grant camera access when prompted. To save silent video, switch on **Record video** before selecting **Record**. Microphone recording and Mac screen sharing start separately. The preview shows the selected source. Use **Stop** beside it, **Stop all**, or **Stop cameras** in the Mac menu bar.
+
+- Multiple sources depend on [the device’s supported camera combinations](https://developer.apple.com/documentation/avfoundation/avcapturemulticamsession). If the combination fails, stop a camera and select another. Reconnect missing devices and select **Refresh**.
+- [iPhone camera access ends in the background](https://developer.apple.com/documentation/avfoundation/avcapturesession/interruptionreason/videodevicenotavailableinbackground). On Mac, **Keep cameras on while locked** applies to that sign-in. After interruption, select the camera again. A server camera loses its authorization after 45 seconds without a heartbeat.
+- Check **Settings → Voice & Recording → Camera and private video** for server status, the most recent analysis latency and storage limits. Only an unlocked workspace can open **Video history**. Lowering either storage limit can expire older clips immediately.
+
+Completed clips wait in an account-specific encrypted queue of up to 512 MB. Temporary failures retry automatically. Uploads require the device credential that started the camera session. Allow uploads to finish before signing out, changing server identity, deleting Keychain items or resetting the account. A crash can lose the current unfinished segment of up to 15 seconds.
+
+The camera queue uses a Keychain key and AES-GCM. If the server permanently rejects a clip, the queue sets it aside and continues with the next one. Set-aside clips stay encrypted and count toward the queue limit. Nex removes expired clips while signed in or on the next sign-in to that account. Audio recovery files use owner-only permissions and are excluded from device backups together with the camera queue. Keep FileVault enabled on the Mac to protect the audio queue at rest.
+
+### Private voice
+
+1. Open **Settings → Privacy → Private Conversations**. Choose a preset or edit the individual checks and save. The default uses a 30-minute biometric grant with face-count and single-speaker checks. Enroll a voice under **Voice & Recording** if you want speaker matching. Face matching requires the optional presence models and a single, clear face in a local **Observe only** preview. Stop video recording first.
+2. Select **Start private voice** on the recording page or the locked workspace. Wait for the active indicator. End the conversation with **End** or revoke the authorization with **Lock Private Conversations Now**. The microphone, camera recording and Mac screen sharing must be started again separately.
+3. Turning authentication off lets anyone with access to this signed-in device start another private voice session without unlocking the workspace, subject to the remaining checks. This can disclose private information. The separate workspace lock, connected accounts and change approvals retain their existing requirements.
+
+The private conversation checks the default Mac camera or iPhone front camera only when visual checks are enabled. Leave the iPhone app in the foreground for camera checks. The headphone option requires a positively identified wired headphone port. Room models can miss other people, and a photo or recording can mislead a recognition model. Use a private room. A lost connection clears the private exchange. Reopen private voice to speak again. Nex never falls back to a recorded question for this mode.

@@ -8,8 +8,10 @@ from ..accounts.app_signin import AppSignIn
 from ..assistant import Assistant
 from ..models import Engines
 from ..privacy.chat_history import ChatFollowups
+from ..privacy.faces import key as face_key
 from ..settings import Settings
 from ..store import Store
+from ..vision.service import Cameras
 from ..worker import Worker
 from ..workspace_jobs import start_workspace_jobs
 from ..workspace_sync import RecordingPresence
@@ -37,19 +39,24 @@ class HostedWorkspaces:
                       ssd_audio=ssd_audio)
         store.hosted_accounts = self.accounts
         store.model_assets = self.settings.assets
+        store.face_key = face_key(self.credentials["keys"]["admin"], account.id if account else "owner")
         if account:
             store.speaker_socket = account.speaker_socket(self.runtime.parent / "nex-live")
         assistant = Assistant(store, engines, self.settings)
         enabled = threading.Event()
         worker = Worker(store, engines, assistant, self.settings, enabled=enabled.is_set)
-        return SimpleNamespace(
+        app = SimpleNamespace(
             store=store, worker=worker, assistant=assistant, engines=engines, settings=self.settings,
             chat_slot=threading.Lock(), speech_slot=self.speech_slot, admin_key=self.credentials["keys"]["admin"],
             sign_in=AppSignIn(root), privacy=store.privacy, chat_followups=ChatFollowups(),
             recording_status=RecordingPresence(store), enabled=enabled,
         )
 
+        app.cameras = Cameras(app)
+        return app
+
     def start_jobs(self, app):
+        threading.Thread(target=app.cameras.maintain, args=(self.ending,), name="video-retention", daemon=True).start()
         app.worker.start()
         start_workspace_jobs(app.store, app.engines, self.settings, self.ending, enabled=app.enabled.is_set)
         threading.Thread(target=app.store.archive.maintain, args=(self.ending,),

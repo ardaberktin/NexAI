@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from ..recall_dates import time_key
 from ..workspace_features import enabled
+from .observations import samples
 from .recognition import TITLES
 from .schema import interval
 
@@ -47,7 +48,7 @@ def clipped_rows(store, bounds, exclude=None, as_of=None):
                 yield row, max(start, lower), min(end, upper)
 
 
-def timeline(store, bounds, *, source=None, exclude=None, allowed=None, as_of=None):
+def recorded_periods(store, bounds, *, source=None, exclude=None, allowed=None, as_of=None):
     periods, last, selected = [], {}, []
     pending = 0
     for row, start, end in clipped_rows(store, bounds, exclude, as_of):
@@ -63,7 +64,7 @@ def timeline(store, bounds, *, source=None, exclude=None, allowed=None, as_of=No
         if (previous and previous["category"] == clip["category"] and previous["basis"] == clip["basis"]
                 and previous["title"] == clip["title"]
                 and (previous["detail"] == clip["detail"] or (row["basis"] == "sound" and clip["category"] != "unknown"))
-                and start <= datetime.fromisoformat(previous["ended"]) + timedelta(seconds=1)):
+                and start <= datetime.fromisoformat(previous["ended"])):
             period = previous
             period["ended"] = max(period["ended"], clip["ended"])
             period["count"] += 1
@@ -78,6 +79,37 @@ def timeline(store, bounds, *, source=None, exclude=None, allowed=None, as_of=No
     if source is not None:
         return {"items": selected}
     return {"items": periods, "pending": pending}
+
+
+def timeline(store, bounds, *, source=None, exclude=None, allowed=None, as_of=None):
+    result = recorded_periods(store, bounds, source=source, exclude=exclude, allowed=allowed, as_of=as_of)
+    if source and result["items"]:
+        return result
+    last = {}
+    selected = []
+    for item in samples(store, bounds, exclude=exclude, as_of=as_of):
+        if allowed is not None and item["id"] not in allowed:
+            continue
+        # A camera can report concurrent activities. A different camera never ends another track.
+        key = tuple(item[name] for name in ("device", "track", "basis", "category", "title", "confidence"))
+        previous = last.get(key)
+        if previous and item["started"] <= previous["ended"]:
+            period = previous
+            period["ended"] = max(period["ended"], item["ended"])
+            period["count"] += 1
+            period["detail"] = item["detail"]
+        else:
+            period = item | {"count": 1}
+            result["items"].append(period)
+            last[key] = period
+        if source:
+            period.setdefault("observations", []).append(item)
+            if item["id"] == source:
+                selected = period["observations"]
+    if source:
+        return {"items": selected}
+    result["items"].sort(key=lambda p: (p["started"], p["id"]))
+    return result
 
 
 def activity_passage(period, zone):

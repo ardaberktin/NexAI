@@ -40,3 +40,13 @@ The [studio installer](server/deploy/stage-studio.sh) downloads these assets sep
 - Account pictures and avatar previews reuse [Pillow (MIT-CMU)](https://github.com/python-pillow/Pillow/blob/main/LICENSE) and [stable-diffusion.cpp (MIT)](https://github.com/leejet/stable-diffusion.cpp/blob/master/LICENSE). Keep their copyright and permission notices with redistributions. The animated character artwork and motion code are original Nex source.
 - [Playwright for Python](https://github.com/microsoft/playwright-python) controls its [Chromium](https://www.chromium.org/) headless shell. Retain the notices supplied with downloaded packages.
 - The memory export prompt adapts [Claude’s memory transfer instructions](https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude). The app makes no request to Claude.
+
+## Optional local camera and activity components
+
+No extra models, Python wheels, FFmpeg binaries or food records are bundled in the source archives.
+
+- [Qwen3.5 4B](https://huggingface.co/Qwen/Qwen3.5-4B) and its [GGUF conversion and vision projector](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) use Apache-2.0. The pinned download script verifies the model and projector independently. The paired Mac can use [Gemma 4 12B](https://huggingface.co/google/gemma-4-12B-it) under Apache-2.0. Both reuse [llama.cpp](https://github.com/ggml-org/llama.cpp) under MIT.
+- [OpenCV Python headless](https://pypi.org/project/opencv-python-headless/4.11.0.86/) includes the MIT wrapper and Apache-2.0 OpenCV library. Keep the wheel's third-party license file, including FFmpeg notices, with any redistribution. The presence staging script verifies and installs [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) and [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) together with their MIT and Apache-2.0 licenses.
+- The server calls the operator's [FFmpeg](https://ffmpeg.org/legal.html) executable for V4L2 capture and silent MPEG-4 encoding. Use an LGPL-compatible build without GPL or nonfree options for distribution. Supply corresponding source, build configuration and notices for any distributed binaries. The Apple applications use the native camera frameworks.
+- [FoodData Central](https://fdc.nal.usda.gov/) data from the US Department of Agriculture, Agricultural Research Service, are available under CC0 1.0. The importer reads an operator-selected CSV archive offline.
+- [restic](https://github.com/restic/restic) is a separately installed local backup utility under BSD-2-Clause. LUKS2 and device mapping are provided by the host OS. No backup credentials are distributed.

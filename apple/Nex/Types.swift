@@ -246,6 +246,7 @@ struct ServerStatus: Decodable {
     let accountWriteAccess: [String: Bool]?
     let workspaceFeatures: WorkspaceFeatures?
     let chatPrivacy: ChatPrivacy?
+    let checkIns: Bool?
 }
 
 struct DeviceClockReading: Codable, Sendable {

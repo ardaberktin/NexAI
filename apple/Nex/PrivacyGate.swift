@@ -38,6 +38,9 @@ struct PrivacyGate<Content: View>: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .unlocked:
                     content()
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            PrivateVoiceBanner(model: model, voice: model.privateVoice)
+                        }
                         .privacySensitive()
                         .accessibilityHidden(!isActive)
                         .allowsHitTesting(isActive)
@@ -49,7 +52,7 @@ struct PrivacyGate<Content: View>: View {
         }
         .task(id: isActive) {
             let needsOpening = !privacy.unlocked || (autoLock.delay == .dontLock && !privacy.connected)
-            guard model.serverProfile != nil, isActive, !Task.isCancelled, needsOpening, !privacy.authenticating,
+            guard model.serverProfile != nil, !model.privateVoice.active, isActive, !Task.isCancelled, needsOpening, !privacy.authenticating,
                   autoLock.takeAutomaticUnlockAttempt() else { return }
             Task { await privacy.unlock(model) }
         }
@@ -67,6 +70,7 @@ struct PrivacyGate<Content: View>: View {
             if let error = model.signOutError ?? privacy.error { Text(error).multilineTextAlignment(.center) }
             Button("Unlock Nex") { Task { await privacy.unlock(model) } }
                 .buttonStyle(.borderedProminent)
+            PrivateVoiceControls(model: model, voice: model.privateVoice)
             Button("Sign Out") { Task { await model.signOut() } }
         }
         .disabled(privacy.authenticating || model.signingOut)

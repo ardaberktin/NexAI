@@ -99,6 +99,9 @@ async def decide_next_step(request_text, evidence, executed_signatures, availabl
                            goal_state=None, local_time="", followup_failures=(), final=False, auto_history=None):
     """Ask the model which pages to read in depth or which follow-up tools to run."""
     allowed = sorted(set(available_tools) & (FOLLOWUP_SAFE_TOOLS | {t for t in available_tools if is_alias(t)}))
+    if {"activities", "daybook"} & evidence.keys():
+        # Once private observations enter the model, additional reads must stay local.
+        allowed = sorted(set(allowed) & {"activities", "daybook", "archive", "memory"})
     if not allowed:
         return []
     payload = {

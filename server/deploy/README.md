@@ -67,3 +67,18 @@ For remote iPhone goal and clock alerts, use a push-enabled iOS build signed wit
 ```
 
 Use real Apple IDs and the iOS bundle identifier you built. Use `production` for a production APNs entitlement and build setting. Give both files mode `600` and the directory mode `700`. Restart the archive service and enable notifications on your signed-in iPhone.
+
+## Private conversations and presence checks
+
+The archive and live service share the account's private SQLite database. Install the optional presence models in the host assets directory. Each service needs NumPy, cryptography and the pinned OpenCV bindings. Use a fresh environment or a separately prepared immutable dependency pool. Never run pip in an existing shared pool. After installing the service dependencies, run the following from the server source directory in each new environment.
+
+```bash
+python3.12 -m pip install --no-deps --require-hashes -r requirements-face.txt
+```
+
+Run `deploy/stage-private-faces.sh "$NEX_DATA/assets"` once with the service stopped. The script verifies the SHA-256 digests of the YuNet and SFace models and both licenses before installation. The service verifies the models on first load. This operator step accesses GitHub. Capture, matching and conversation inference do not download assets. Face enrollment needs encrypted archive and audio storage. Keep the server's protected application key with your encrypted backups. Replacing that key invalidates the face and voice templates.
+
+- The pinned archive listener handles `/v2/privacy/private-voice/` operations. Only the unlocked workspace can change settings or enroll a face. Enrollment also requires a fresh biometric signature bound to the image hash. The encrypted account template is the only persisted face representation. Deleting it revokes active private voice grants.
+- A signed-in client can request an opening ticket. When the policy requires biometrics, the client signs a separate challenge. The live listener consumes the single-use, device-bound ticket at `/v2/private-live`. A voice grant has no workspace permissions. Changing policy or manually locking invalidates outstanding grants. Device revocation also disconnects live sockets.
+- The private transport keeps its own short conversation in memory. It uses read-only archive, memory, goal, habit and activity evidence. It has no connected-account, writing or external search tools. The live model receives that evidence and chooses whether to speak. A disconnect drops the conversation, while any unexpired timed or manual authorization remains subject to its device and launch policy.
+- The account keeps timing boundaries to reject overlapping and delayed recorder uploads, including Watch clips. Recording resumes only after a new user action. Pause messages and bystander detection are best effort. Offline, older or unpaired recorders may still create local files, and inaccurate device clocks can defeat time-based suppression. Stop other microphones and cameras before discussing sensitive information.

@@ -146,7 +146,7 @@ final class RecordingSegments {
                         mediaPlaying: options.mode == .ambient && DeviceAudioPlayback.isPlaying ? true : nil)
         try spool.save(clip)
         let raw = spool.pcm(clip.id)
-        let created = spool.fm.createFile(atPath: raw.path, contents: nil, attributes: [.posixPermissions: 0o600])
+        let created = spool.fm.createFile(atPath: raw.path, contents: nil, attributes: Spool.permissions())
         guard created else { throw NexError.capture("The local queue could not write a recording segment.") }
         current = Segment(clip: clip, handle: try FileHandle(forWritingTo: raw),
                           targetFrames: max(1, Int(sampleRate * options.seconds)))
@@ -166,6 +166,7 @@ enum SegmentAudio {
             let staging = spool.encoding(clip.id)
             if spool.fm.fileExists(atPath: staging.path) { try spool.fm.removeItem(at: staging) }
             try AACSegmentEncoder.encode(raw: raw, target: staging, rate: rate, frames: frames)
+            try spool.protect(staging)
             let audio = spool.audio(clip.id)
             if spool.fm.fileExists(atPath: audio.path) { try spool.fm.removeItem(at: audio) }
             try spool.fm.moveItem(at: staging, to: audio)

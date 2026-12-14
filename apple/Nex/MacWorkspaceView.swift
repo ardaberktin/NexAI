@@ -35,7 +35,7 @@ struct MacWorkspaceView<Content: View>: View {
                             if model.serverProfile != nil {
                                 RecordingStatusPeers(local: .mac)
                             }
-                            MacCaptureButton(capture: model.capture, showsTitle: selection == .chat) {
+                            MacCaptureButton(capture: model.capture, cameras: model.cameras, showsTitle: selection == .chat) {
                                 showingCapture = true
                             }
                         }
@@ -174,23 +174,26 @@ private struct WorkspaceWindowTitle: ViewModifier {
 
 private struct MacCaptureButton: View {
     @ObservedObject var capture: Capture
+    @ObservedObject var cameras: CameraCoordinator
     let showsTitle: Bool
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
-            if showsTitle || capture.recording { label.labelStyle(.titleAndIcon) } else { label.labelStyle(.iconOnly) }
+            if showsTitle || capture.recording || cameras.active { label.labelStyle(.titleAndIcon) } else { label.labelStyle(.iconOnly) }
         }
         .help("Voice and recording controls")
         .accessibilityLabel(
-            capture.recording ? "Voice and recording controls, recording active" : "Voice and recording controls")
+            cameras.active ? "Camera controls, camera active" : capture.recording ? "Recording controls, recording active" : "Voice and recording controls")
     }
 
     private var label: some View {
         Label {
-            Text(capture.recording ? "Mac recording" : "Voice & recording")
+            Text(cameras.active ? (cameras.recording ? "Video recording" : "Camera on") : capture.recording ? "Mac recording" : "Voice & recording")
         } icon: {
-            if capture.recording {
+            if cameras.active {
+                Image(systemName: "video.fill").foregroundStyle(cameras.recording || capture.recording ? Color.red : Color.accentColor)
+            } else if capture.recording {
                 Image(systemName: "record.circle.fill").foregroundStyle(.red)
             } else {
                 Image(systemName: "waveform")
