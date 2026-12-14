@@ -143,9 +143,8 @@ final class Controller: ObservableObject {
         }
     }
 
-    func signIn(link: String, username: String, password: String) async throws {
+    func signIn(server: NexServerLink, username: String, password: String) async throws {
         guard !signingOut, serverProfile == nil else { throw CancellationError() }
-        let server = try NexServerLink(link)
         try await privacy.signIn(server, username: username, password: password) { profile, connection in
             try install(profile, connection: connection)
         }

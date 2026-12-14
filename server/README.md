@@ -10,7 +10,27 @@ Nex Server is the Linux component for model-backed Chat, the shared audio archiv
 
 For example, on Ubuntu 24.04 install `python3 python3-venv bubblewrap openssl ca-certificates curl` with apt, then install and connect [Tailscale](https://tailscale.com/kb/1031/install-linux). Verify that `tailscale ip -4` returns the server’s tailnet address.
 
-## Start the archive API
+## Quick start
+
+On a fresh Ubuntu 24.04 server connected to Tailscale, run this once from the extracted `server` directory as the Linux service user.
+
+```bash
+bash deploy/install.sh
+```
+
+The [installer](deploy/README.md#fresh-ubuntu-2404-host) sets up the archive, local key, encrypted filesystem and startup services. Host package installation and enabling startup may need administrator permission. No extra disk, partitions or swap configuration are needed. The account password is independent of storage encryption. See [key backups, service recovery and upgrades](deploy/managed-storage.md). Existing servers keep their archives and use the upgrade procedure instead.
+
+## Create the first owner account
+
+1. On your Mac or iPhone, connect to the same Tailscale account that owns the host. Paste the printed `nex://` link in Nex. You can also open the setup URL in a browser if the host has a [trusted HTTPS name](deploy/README.md#fresh-ubuntu-2404-host).
+2. Choose a username and one strong account password. On Apple devices finish Touch ID or Face ID enrollment. Existing owners sign in as usual. An authorized, untagged Tailscale device can claim an unowned server once. Tagged hosts require an explicitly configured owner ID.
+3. Add other accounts in **Settings → Nex Account → Manage Users**. Give each member the server link. Use `bash deploy/install.sh --links` to display your links again on the host.
+
+The pinned Apple link works without a public certificate. Browser setup needs a trusted certificate for the configured name. Never bypass certificate warnings. The setup site does not expose the admin console. Live speech and local model assets are [optional server components](deploy/README.md).
+
+## Manual archive service for existing operators
+
+This low-level path expects operator-provided storage and does not install managed encryption. For new installations use Quick start above.
 
 Run these commands from the directory containing this README, whether you cloned the monorepo or unpacked the server asset.
 
@@ -31,20 +51,9 @@ Initialization generates the loopback console key. Running it again preserves th
 
 For locale-aware alphabetical comparisons in conversation, install your distribution's PyICU binding in the same Python environment. Ubuntu 24.04 provides `python3-icu` for the system Python used above. On compatible Python 3.12 hosts, `python -m pip install icukit-pyicu==78.3.1` is a self-contained alternative. Install one binding. The optional wheel includes about 65 MB of ICU libraries and data and can be installed from an offline wheelhouse. Nex uses ICU locally for English and Turkish ordering. A server without the binding can still verify English A–Z labels and uses its local model for other alphabets. [ICU collation](https://unicode-org.github.io/icu/userguide/collation/) · [Wheel platforms and licenses](https://pypi.org/project/icukit-pyicu/78.3.1/)
 
-## Create the first owner account
+### Legacy host-only setup
 
-The Nex service logs the path to its private `setup.sock` when it starts. On your Mac, use SSH to open the setup page. Replace the socket path with the one from the service output and connect as the user running Nex. The example uses a systemd user service with UID 1000.
-
-```bash
-ssh -N -o ExitOnForwardFailure=yes \
-  -L 127.0.0.1:8768:/run/user/1000/nex/setup.sock user@your-linux-host
-```
-
-1. Open <http://127.0.0.1:8768> and click **Getting Started**.
-2. Choose a username and password, then click **Create Owner Account**.
-3. Click **Copy Server Link**. On a Mac or iPhone connected to the server’s tailnet, open Nex, paste the link, and sign in with the account you just created. Confirm with Touch ID or Face ID. You can reuse this link on other devices and close the SSH tunnel when setup is complete.
-
-The same setup page shows the reusable server link after the owner has been created. The first owner uses the archive already on the server. If you already have an account, use your existing credentials.
+The operator-only `setup.sock` remains available to existing Unix-socket deployments. Older clients may also use an expiring setup link issued by the host. Neither is required by the managed app setup.
 
 ## Open the admin console
 
@@ -226,5 +235,5 @@ The Chat browser renders public reading pages in a fresh, network-isolated Chrom
 
 ### Optional private cameras and check-ins
 
-Read the [LUKS2 migration and rollback procedure](deploy/encrypted-storage.md) before enabling capture.
+Use [managed storage](deploy/managed-storage.md) or your own verified LUKS2 filesystems for capture.
 See the [camera operations guide](../docs/vision.md) for installation, model checks and device controls.

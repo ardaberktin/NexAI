@@ -17,7 +17,11 @@ Nex is a self-hosted AI assistant and audio journal for Mac, iPhone, and Apple W
 | Nex Server | Linux with Python 3.12 and Tailscale | `nex-server-source.tar.gz` | [Server setup](server/README.md) |
 | Nex for Apple devices | macOS, iOS, and watchOS | `nex-apple-source.zip` | [Apple build and sign-in](apple/README.md) |
 
-Download either asset from the repository’s **Releases** page when a release is available, or clone this repository for both. The assets contain source. If you’re setting up both components, install the server first and [create the first owner account in your browser](server/README.md#create-the-first-owner-account). Build the Apple apps with Xcode and sign in with your Nex account. Live conversation and archive transcription have separate model and runtime requirements.
+Download either source asset from **Releases** or clone this repository. On a fresh Ubuntu 24.04 host already connected to Tailscale, run `bash deploy/install.sh` from the `server` directory. Paste the printed server link into Nex on a Mac or iPhone and choose a username and password. Hosts with a trusted HTTPS certificate can also offer [browser setup](server/README.md#create-the-first-owner-account). The server provisions encrypted storage automatically and reopens it after a restart. Account creation needs no SSH connection or separate storage password.
+
+The host retains a private unlock key. Back it up separately from the encrypted files. Someone controlling the server can access its data. [Storage, upgrades and recovery](server/deploy/managed-storage.md)
+
+Build the Apple apps with Xcode. Live conversation and archive transcription have separate model and runtime requirements.
 
 ## Repository guide
 

@@ -1,4 +1,6 @@
-# Migrate Nex to locally unlocked storage
+# Optional operator-managed LUKS2 storage
+
+New hosts use [managed storage](managed-storage.md). This guide is for administrators choosing manual local unlocking.
 
 Nex checks the filesystem device number against the active Linux device mapper UUID.
 The supported layout is an ext4 filesystem directly on each unlocked LUKS2 mapping.

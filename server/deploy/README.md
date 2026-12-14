@@ -1,4 +1,39 @@
-# Optional services and integrations
+# Install Nex Server and add optional services
+
+## Fresh Ubuntu 24.04 host
+
+Use an ordinary Linux account with a local home directory, a running systemd user manager and Python 3.12. Join [Tailscale](https://tailscale.com/kb/1031/install-linux) in kernel networking mode. Allow your trusted devices to reach TCP 8765 within the tailnet. Leave this port closed to the public internet.
+
+From the extracted `Nex-Server/server` directory or the repository's `server` directory, run the following once on the host.
+
+```bash
+bash deploy/install.sh
+```
+
+The installer uses sudo only for missing Ubuntu packages and [enabling user services at boot](https://www.freedesktop.org/software/systemd/man/255/loginctl.html). It installs the archive and camera dependencies in a private Python environment. It requires FUSE 3 and gocryptfs 2 or later. If apt reports missing packages, refresh the Ubuntu package index and check that the Universe repository is enabled. Files in an existing installation are preserved. Use `bash deploy/install.sh --check` for a read-only readiness check.
+
+1. Paste the printed `nex://` link into Nex on a Mac or iPhone connected through the same Tailscale user account. Choose your Nex username and password. If your host has a trusted browser certificate, you can also use the printed HTTPS URL.
+2. Open **Settings → Nex Account → Manage Users** in Nex to add other accounts. Users sign in with the server link and their own credentials. No person needs a storage passphrase or an SSH connection for account setup.
+3. Retrieve the connection link later with `bash deploy/install.sh --links`. Rerunning the installer starts the installed version and preserves existing configuration. It does not install an upgrade.
+
+For browser setup, supply a DNS name resolving to the host's Tailscale IP and a matching certificate trusted by the browser before running the installer. The unencrypted PEM private key file must belong to the service user and have mode 0600. Keep it outside the source tree.
+
+```bash
+NEX_SETUP_HOSTNAME=nex.example.org \
+NEX_SETUP_CERT="$HOME/.config/nex/tls/fullchain.pem" \
+NEX_SETUP_KEY="$HOME/.config/nex/tls/key.pem" \
+bash deploy/install.sh
+```
+
+Open `https://nex.example.org:8765/setup/` with your configured hostname. Resolve any certificate error before continuing. On a tagged server, explicitly set `NEX_SETUP_USER_ID` to the designated owner's positive numeric Tailscale user ID at install time. The owner must connect from their own untagged device. To change the setup options later, update `~/.local/share/nex-server/setup.env` and restart the archive service. Refresh browser certificates before expiry.
+
+### Operation and recovery
+
+The installed code lives in `~/.local/share/nex-server/server`. The storage service opens `~/.local/share/nex-data.encrypted` at `~/.local/share/nex-data`. Each fresh installation generates its own host key in `~/.config/nex/storage`. The server can unlock data after reboot without user input. Protect the entire host and keep a separate, encrypted backup of the keys and matching encrypted archive. Anyone with both can read the archive. A Nex account password cannot recover a missing host key.
+
+Use `systemctl --user status nex-storage.service nex.service` for startup status. Both the archive and the optional voice service [depend on the storage service](https://www.freedesktop.org/software/systemd/man/255/systemd.unit.html). To make a consistent backup, stop `nex-storage.service` and verify that the mount has closed before copying the encrypted directory and keys. Restart it with `systemctl --user start nex-storage.service`. If startup fails, preserve the existing data, key and configuration directories and check the journal for the affected unit.
+
+The installer leaves model selection and large asset downloads to the operator. Use `export NEX_DATA="$HOME/.local/share/nex-data"` while the storage service is active before following the [model setup](../README.md#configure-chat-and-transcription) or voice instructions below.
 
 ## Live voice
 

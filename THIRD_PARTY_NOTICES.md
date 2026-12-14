@@ -41,6 +41,10 @@ The [studio installer](server/deploy/stage-studio.sh) downloads these assets sep
 - [Playwright for Python](https://github.com/microsoft/playwright-python) controls its [Chromium](https://www.chromium.org/) headless shell. Retain the notices supplied with downloaded packages.
 - The memory export prompt adapts [Claude’s memory transfer instructions](https://support.claude.com/en/articles/12123587-import-and-export-your-memory-from-claude). The app makes no request to Claude.
 
+## Managed server storage
+
+The host uses its distribution’s [gocryptfs](https://github.com/rfjakob/gocryptfs) (MIT) and [FUSE 3](https://github.com/libfuse/libfuse) utilities. Install supported distribution packages and their security updates. Nex source archives include neither executable nor a kernel module.
+
 ## Optional local camera and activity components
 
 No extra models, Python wheels, FFmpeg binaries or food records are bundled in the source archives.
