@@ -12,6 +12,7 @@ final class LiveAudio {
     private let log = Logger(subsystem: "com.ardaberktin.nex", category: "LiveAudio")
     private var installed = false
     private var stopped = false
+    private var paused = false
     private var encoder: LivePCMEncoder?
     private(set) var usesEchoCancellation = false
     var isAudible: Bool { playback.isAudible }
@@ -57,11 +58,11 @@ final class LiveAudio {
 
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: self.output)
-        let encoder = try LivePCMEncoder(rate: format.sampleRate, output: output)
+        let encoder = try LivePCMEncoder(rate: format.sampleRate, filterEcho: !voiceProcessing, output: output)
         self.encoder = encoder
         try MicrophoneTap.install(on: input, sampleRate: format.sampleRate,
-                                  legacyBufferSeconds: 0.032) { [playback] list, frames, _ in
-            encoder.copy(list, frames: frames, silence: !voiceProcessing && playback.isAudible)
+                                  legacyBufferSeconds: 0.032) { list, frames, _ in
+            encoder.copy(list, frames: frames)
         }
         installed = true
         engine.prepare()
@@ -81,10 +82,22 @@ final class LiveAudio {
             }
         }
         let generation = playback.enqueue()
+        encoder?.referencePlayback(data)
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [playback] _ in
             playback.complete(generation)
         }
-        if !player.isPlaying { player.play() }
+        if !paused && !player.isPlaying { player.play() }
+    }
+
+    func setPaused(_ value: Bool) {
+        guard value != paused else { return }
+        paused = value
+        encoder?.pauseReference(value)
+        if value {
+            if player.isPlaying { player.pause() }
+        } else if playback.isAudible {
+            player.play()
+        }
     }
 
     var routeNotification: Notification.Name { .AVAudioEngineConfigurationChange }
@@ -94,6 +107,8 @@ final class LiveAudio {
 
     func interrupt() {
         player.stop()
+        paused = false
+        encoder?.clearReference()
         playback.clear()
     }
 
@@ -114,7 +129,7 @@ final class LiveAudio {
     }
 }
 
-/// Keep the live stream clock moving with silence while speakers play without echo cancellation.
+/// Ignore completion callbacks from a discarded reply when tracking the new queue.
 private final class PlaybackGate: @unchecked Sendable {
     private let lock = NSLock()
     private var generation = 0

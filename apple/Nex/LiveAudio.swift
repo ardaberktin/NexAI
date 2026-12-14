@@ -34,8 +34,10 @@ final class LivePCMEncoder: @unchecked Sendable {
     private let available = DispatchSemaphore(value: 8)
     private let gate = NSLock()
     private var stopped = false
+    private let filterEcho: Bool
+    private var echo = LiveEchoFilter()
 
-    init(rate: Double, format: AVAudioCommonFormat = .pcmFormatFloat32,
+    init(rate: Double, format: AVAudioCommonFormat = .pcmFormatFloat32, filterEcho: Bool = false,
          output: AsyncThrowingStream<Data, Error>.Continuation) throws {
         guard let source = AVAudioFormat(commonFormat: format, sampleRate: rate, channels: 1,
                                          interleaved: format == .pcmFormatInt16),
@@ -48,29 +50,45 @@ final class LivePCMEncoder: @unchecked Sendable {
         self.target = target
         self.converter = converter
         self.output = output
+        self.filterEcho = filterEcho
     }
 
-    func copy(_ list: UnsafePointer<AudioBufferList>, frames: Int, silence: Bool = false) {
+    func referencePlayback(_ data: Data) {
+        guard filterEcho else { return }
+        queue.async { self.echo.append(data) }
+    }
+
+    func pauseReference(_ paused: Bool) {
+        guard filterEcho else { return }
+        queue.async { self.echo.paused = paused }
+    }
+
+    func clearReference() {
+        guard filterEcho else { return }
+        queue.async { self.echo.clear() }
+    }
+
+    func copy(_ list: UnsafePointer<AudioBufferList>, frames: Int) {
         let count = frames * Int(source.streamDescription.pointee.mBytesPerFrame)
         guard frames > 0, let data = list.pointee.mBuffers.mData,
               list.pointee.mBuffers.mDataByteSize >= count else { return }
-        enqueue(data, count: count, frames: frames, silence: silence)
+        enqueue(data, count: count, frames: frames)
     }
 
     func copy(_ samples: UnsafeBufferPointer<Float>) {
         guard source.commonFormat == .pcmFormatFloat32, let address = samples.baseAddress,
               !samples.isEmpty else { return }
         enqueue(UnsafeRawPointer(address), count: samples.count * MemoryLayout<Float>.size,
-                frames: samples.count, silence: false)
+                frames: samples.count)
     }
 
-    private func enqueue(_ data: UnsafeRawPointer, count: Int, frames: Int, silence: Bool) {
+    private func enqueue(_ data: UnsafeRawPointer, count: Int, frames: Int) {
         guard isActive else { return }
         guard available.wait(timeout: .now()) == .success else {
             finish(NexError.capture("The microphone could not keep up with Live Conversation."))
             return
         }
-        let samples = silence ? Data(count: count) : Data(bytes: data, count: count)
+        let samples = Data(bytes: data, count: count)
         queue.async {
             defer { self.available.signal() }
             guard self.isActive else { return }
@@ -123,10 +141,13 @@ final class LivePCMEncoder: @unchecked Sendable {
         let rendered = converted.audioBufferList.pointee.mBuffers
         let count = Int(converted.frameLength) * MemoryLayout<Int16>.size
         guard let renderedData = rendered.mData, count > 0, rendered.mDataByteSize >= count else { return }
+        let pcm = Data(bytes: renderedData, count: count)
+        let frame = filterEcho ? echo.process(pcm) : pcm
+        guard !frame.isEmpty else { return }
         gate.lock()
         defer { gate.unlock() }
         guard !stopped else { return }
-        if case .dropped = output.yield(Data(bytes: renderedData, count: count)) {
+        if case .dropped = output.yield(frame) {
             stopped = true
             output.finish(throwing: NexError.capture("The live connection could not keep up with the microphone."))
         }

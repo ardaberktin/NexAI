@@ -15,12 +15,14 @@ from . import INPUT_RATE
 from .verify import unfinished
 
 END_CHECKS = (round(INPUT_RATE * 0.35), round(INPUT_RATE * 0.60))
+# Require continued speech beyond the detector's initial 96 ms before pausing playback.
+SUSTAINED_SAMPLES = round(INPUT_RATE * 0.096)
 LOG = logging.getLogger(__name__)
 
 
 class TurnAudio:
     def __init__(self, listener, started, finished, progress, *, room_context=False,
-                 on_words=None, matches_words=has_spoken_text, on_partial=None):
+                 on_words=None, matches_words=has_spoken_text, on_partial=None, on_sustained=None):
         self.listener = listener
         self.started = started
         self.finished = finished
@@ -28,6 +30,8 @@ class TurnAudio:
         self.on_words = on_words
         self.matches_words = matches_words
         self.on_partial = on_partial
+        self.on_sustained = on_sustained
+        self.voiced_samples = 0
         self.heard_words = False
         self.frame_bytes = listener.vad.num_frames_required() * 2
         self.pending = bytearray()
@@ -70,6 +74,7 @@ class TurnAudio:
                 self.turn_id = str(uuid4())
                 self.start_time = datetime.now(UTC) - timedelta(seconds=len(self.raw) / (2 * INPUT_RATE))
                 await self.started(self.turn_id, self.position - len(self.raw) // 2)
+                self.voiced_samples = 0
                 self.heard_words = False
                 self.listener.begin()
                 await self.feed(self.raw)
@@ -79,6 +84,10 @@ class TurnAudio:
             return
 
         self.raw.extend(frame)
+        if self.on_sustained and self.voiced_samples < SUSTAINED_SAMPLES:
+            self.voiced_samples = self.voiced_samples + count if state is VADState.SPEAKING else 0
+            if self.voiced_samples >= SUSTAINED_SAMPLES:
+                await self.on_sustained()
         partial = await self.feed(frame)
         previous = self.silence
         self.silence = 0 if voiced else previous + count

@@ -98,7 +98,9 @@
 		3CA3FD10A31A42EE901BCD04 /* NexVoiceCapture in Frameworks */ = {isa = PBXBuildFile; productRef = 3CA3FD10A31A42EE901BCD06 /* NexVoiceCapture */; };
 		3CA3FD10A31A42EE901BCD05 /* NexVoiceCapture in Frameworks */ = {isa = PBXBuildFile; productRef = 3CA3FD10A31A42EE901BCD07 /* NexVoiceCapture */; };
 		7EF000000000000000001202 /* LiveAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001201; };
+		BBB10CE00000000000000122 /* LiveEchoFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBB10CE00000000000000121; };
 		7EF000000000000000001203 /* LiveAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001201; };
+		BBB10CE00000000000000123 /* LiveEchoFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBB10CE00000000000000121; };
 		7EF000000000000000001302 /* LiveArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001301; };
 		7EF000000000000000001303 /* LiveArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001301; };
 		7EF000000000000000001402 /* LiveConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001401; };
@@ -110,6 +112,7 @@
 		7EF000000000000000001403 /* LiveConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001401; };
 		5E68A9C667D2463E85AD30B3 /* LiveConversationProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E68A9C667D2463E85AD30B1; };
 		7EF000000000000000001502 /* LiveAudioPhone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001501; };
+		BBB10CE00000000000000152 /* PhonePlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBB10CE00000000000000151; };
 		7EF000000000000000001503 /* LiveAudioPhone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001501; };
 		7EF000000000000000001602 /* ArchiveAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001601; };
 		7EF000000000000000001603 /* ArchiveAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001601; };
@@ -341,6 +344,7 @@
 		7EFC0030000000000000000C /* WatchSpokenReply.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC0010000000000000000C; };
 		7EFC0030000000000000000D /* WatchLiveControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFC0010000000000000000D; };
 		7EFC00300000000000000006 /* LiveAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001201; };
+		BBB10CE00000000000000124 /* LiveEchoFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBB10CE00000000000000121; };
 		7EFC00300000000000000007 /* LiveArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF000000000000000001301; };
 		7EF900000000000000004102 /* ClockAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF900000000000000004101; };
 		7EF900000000000000004103 /* ClockAlert.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF900000000000000004101; };
@@ -427,12 +431,14 @@
 		FE51C5927CC5C22F59BC7EE3 /* MicrophoneStream.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MicrophoneStream.swift; sourceTree = "<group>"; };
 		3CA3FD10A31A42EE901BCD03 /* CaptureAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureAudio.swift; sourceTree = "<group>"; };
 		7EF000000000000000001201 /* LiveAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudio.swift; sourceTree = "<group>"; };
+		BBB10CE00000000000000121 /* LiveEchoFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveEchoFilter.swift; sourceTree = "<group>"; };
 		7EF000000000000000001301 /* LiveArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveArchive.swift; sourceTree = "<group>"; };
 		7EF000000000000000001401 /* LiveConversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveConversation.swift; sourceTree = "<group>"; };
 		5E68A9C667D2463E85AD30B1 /* LiveConversationProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveConversationProtocol.swift; sourceTree = "<group>"; };
 		7EF200000000000000000101 /* WeatherLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherLocation.swift; sourceTree = "<group>"; };
 		7EF200000000000000000201 /* WeatherSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherSharing.swift; sourceTree = "<group>"; };
 		7EF000000000000000001501 /* LiveAudioPhone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAudioPhone.swift; sourceTree = "<group>"; };
+		BBB10CE00000000000000151 /* PhonePlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlayback.swift; sourceTree = "<group>"; };
 		7EF000000000000000001601 /* ArchiveAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveAccess.swift; sourceTree = "<group>"; };
 		7EF000000000000000001701 /* DaybookTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaybookTypes.swift; sourceTree = "<group>"; };
 		7EF000000000000000001801 /* DaybookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DaybookView.swift; sourceTree = "<group>"; };
@@ -661,6 +667,7 @@
 				F1B9748DA1B64E27AD3FA431 /* WorkspaceFeatureSettings.swift */,
 				CCD9889CB334F5C4EC02DDBF /* Spool.swift */,
 				7EF000000000000000001201 /* LiveAudio.swift */,
+				BBB10CE00000000000000121 /* LiveEchoFilter.swift */,
 				7EFD00000000000000004101 /* QuestionChime.swift */,
 				7EFD00000000000000004201 /* question-chime.wav */,
 				7EF000000000000000002501 /* LiveAudioMac.swift */,
@@ -670,6 +677,7 @@
 				7EF200000000000000000101 /* WeatherLocation.swift */,
 				7EF200000000000000000201 /* WeatherSharing.swift */,
 				7EF000000000000000001501 /* LiveAudioPhone.swift */,
+				BBB10CE00000000000000151 /* PhonePlayback.swift */,
 				7EF100000000000000000101 /* WorkspaceRoot.swift */,
 				7EF100000000000000001101 /* WorkspaceTabBar.swift */,
 				7EF100000000000000001401 /* ChatComposer.swift */,
@@ -1046,6 +1054,7 @@
 				7EF000000000000000003202 /* PersonalContext.swift in Sources */,
 				7EF000000000000000003002 /* AmbientSpeech.swift in Sources */,
 				7EF000000000000000001202 /* LiveAudio.swift in Sources */,
+				BBB10CE00000000000000122 /* LiveEchoFilter.swift in Sources */,
 				7EFD00000000000000004102 /* QuestionChime.swift in Sources */,
 				7EF000000000000000001302 /* LiveArchive.swift in Sources */,
 				7EF000000000000000001402 /* LiveConversation.swift in Sources */,
@@ -1053,6 +1062,7 @@
 				7EF200000000000000000102 /* WeatherLocation.swift in Sources */,
 				7EF200000000000000000202 /* WeatherSharing.swift in Sources */,
 				7EF000000000000000001502 /* LiveAudioPhone.swift in Sources */,
+				BBB10CE00000000000000152 /* PhonePlayback.swift in Sources */,
 				7EF100000000000000000102 /* WorkspaceRoot.swift */,
 				7EF100000000000000001102 /* WorkspaceTabBar.swift in Sources */,
 				7EF100000000000000001402 /* ChatComposer.swift in Sources */,
@@ -1182,6 +1192,7 @@
 				7EF000000000000000003203 /* PersonalContext.swift in Sources */,
 				7EF000000000000000003003 /* AmbientSpeech.swift in Sources */,
 				7EF000000000000000001203 /* LiveAudio.swift in Sources */,
+				BBB10CE00000000000000123 /* LiveEchoFilter.swift in Sources */,
 				7EFD00000000000000004103 /* QuestionChime.swift in Sources */,
 				7EF000000000000000002502 /* LiveAudioMac.swift in Sources */,
 				7EF000000000000000001303 /* LiveArchive.swift in Sources */,
@@ -1278,6 +1289,7 @@
 				F5B990CE828BC0EBBCE05E2D /* WatchCapture.swift in Sources */,
 				7EFC00300000000000000007 /* LiveArchive.swift in Sources */,
 				7EFC00300000000000000006 /* LiveAudio.swift in Sources */,
+				BBB10CE00000000000000124 /* LiveEchoFilter.swift in Sources */,
 				7EFC00300000000000000005 /* WatchLiveConversation.swift in Sources */,
 				7EFC0030000000000000000E /* WatchConversationInput.swift in Sources */,
 				7EFC0030000000000000000F /* WatchQuestionTicket.swift in Sources */,

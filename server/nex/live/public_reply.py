@@ -37,6 +37,7 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
         return await dialogue.complete(relay, prompt, tokens, temperature=0, **options)
 
     async def stream_answer(messages, tokens, history):
+        voice.streaming_public = True
         return await generate(messages, tokens, on_delta=playback.writer(history, turn.language))
 
     if read_clock and not turn.journal:

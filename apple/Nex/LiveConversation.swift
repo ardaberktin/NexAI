@@ -230,6 +230,12 @@ final class LiveConversation {
             stop()
         case "audio_timeout":
             fail(NexError.capture("Excalibur stopped receiving microphone audio."))
+        case "pause_audio":
+            audio?.setPaused(true)
+            onState?(.listening)
+        case "resume_audio":
+            audio?.setPaused(false)
+            if audio?.isAudible == true { onState?(.speaking) }
         case "stop_audio":
             weatherLocation.cancel()
             playbackFinished?.cancel()

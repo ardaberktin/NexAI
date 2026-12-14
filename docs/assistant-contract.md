@@ -79,7 +79,18 @@ alone never interrupts playback, publishes a transcript, or authorizes work. An 
 answer can start playing at a completed sentence boundary. Private handoffs, tool results and
 reasoning reviews still wait for their complete checked output.
 
-During a live reply, microphone activity starts a candidate turn. Nex verifies the transcript before accepting it as an interruption. A live question routed to shared Chat is saved before tools and answer generation run. Until routing completes, the transcript appears as a device-local preview in the unlocked workspace.
+During a live reply, microphone activity starts a candidate turn. Mac and iPhone send
+`playback_pause: true` at startup. Sustained speech can then pause queued playback with
+`pause_audio` while Nex verifies the transcript and applies the usual follow-up checks.
+Rejected speech resumes the same queue with `resume_audio`. An accepted interruption clears
+it with `stop_audio` before the new turn opens. Older clients still receive only the final
+stop. On audio routes without system voice processing the client filters speaker echo against
+the outgoing reply before forwarding microphone samples to the live session and archive.
+
+A live question routed to shared Chat is saved before tools and answer generation run.
+Until routing completes, the transcript appears as a device-local preview in the unlocked
+workspace. When the user interrupts a public answer during generation, the sent phrases
+remain available to follow-ups in that conversation. Only completed answers enter shared Chat.
 
 Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.
 

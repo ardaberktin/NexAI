@@ -127,6 +127,7 @@ class SentencePlaybackTests(unittest.IsolatedAsyncioTestCase):
         pending = asyncio.create_task(dialogue.live_reply(turn, [], speak))
         try:
             await asyncio.wait_for(first.wait(), 2)
+            self.assertTrue(turn.streaming_public)
             self.assertFalse(pending.done())
             self.assertEqual(spoken, [("The first sentence.", "en")])
         finally:

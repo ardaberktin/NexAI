@@ -1,8 +1,6 @@
 """A bounded duplex conversation and its relationship to archived turns."""
 
 import asyncio
-import logging
-import re
 from datetime import UTC, datetime
 from time import monotonic
 from uuid import uuid4
@@ -22,17 +20,15 @@ from .control import control_payload
 from .device_clock import DeviceClockTurn
 from .dialogue import Turn, reply
 from .pickup_preview import PickupPreview
+from .reply_audio import ReplyAudio
 from .turn_audio import TurnAudio
 from .weather_location import WeatherLocationTurn
-
-NEXT = object()
-LOG = logging.getLogger(__name__)
 
 
 class Session:
     def __init__(self, ws, device, language, zone, wake, speech, dialogue, verifier,
                  *, journal=None, archive_progress=False, gate=None, local_chime=False, opening_chimed=False,
-                 thinking_mode="off", early_pickup=False):
+                 thinking_mode="off", early_pickup=False, playback_pause=False):
         self.ws, self.device, self.language, self.zone = ws, device, language, zone
         self.thinking_mode = validated_thinking_mode(thinking_mode)
         self.turn_thinking_mode = self.thinking_mode
@@ -57,6 +53,7 @@ class Session:
         self.input = TurnAudio(self.listening, self.start_turn, self.finish_turn,
                                self.progress if archive_progress else None, room_context=gate is not None,
                                on_partial=self.preview.consider if self.preview else None,
+                               on_sustained=self.pause_reply if playback_pause else None,
                                on_words=self.chime_for_words if local_chime and gate is None else None)
         self.playback = None
         self.history = []
@@ -64,6 +61,9 @@ class Session:
         self.closed = False
         self.last_turn = monotonic()
         self.audible_until = self.last_turn
+        self.paused_at = None
+        self.output_ready = asyncio.Event()
+        self.output_ready.set()
 
     def responding(self):
         return self.playback is not None and not self.playback.done()
@@ -106,6 +106,24 @@ class Session:
         self.dialogue.enter()
         await self.event("turn", id=identifier, start=start)
 
+    async def pause_reply(self):
+        # This is reversible. Do not publish a turn or cancel inference on acoustic evidence.
+        if self.candidate_start is None or not self.playback or self.paused_at is not None:
+            return
+        if not self.responding() and monotonic() >= self.audible_until:
+            return
+        self.paused_at = monotonic()
+        self.output_ready.clear()
+        await self.event("pause_audio")
+
+    async def resume_reply(self):
+        if self.paused_at is None:
+            return
+        await self.event("resume_audio")
+        self.audible_until = monotonic() + max(0, self.audible_until - self.paused_at)
+        self.paused_at = None
+        self.output_ready.set()
+
     async def finish_turn(self, identifier, started, end, audio, tentative):
         if self.preview:
             self.preview_id = None
@@ -124,6 +142,7 @@ class Session:
             text = alternate
         if candidate_start is not None:
             if not has_spoken_text(text):
+                await self.resume_reply()
                 await self.progress(end)
                 return
             await self.accept_turn(identifier, candidate_start)
@@ -213,27 +232,32 @@ class Session:
                 self.weather_location = None
 
     async def interrupt(self):
-        self.audible_until = monotonic()
         if not self.playback:
+            self.audible_until = monotonic()
             return
         task, self.playback = self.playback, None
         if not task.done():
             task.cancel()
-        # Flush audio already queued on the client even if generation finished.
-        await self.event("stop_audio")
+        # Join the speech sender before flushing so a late chunk cannot restart playback.
         await asyncio.gather(task, return_exceptions=True)
+        self.paused_at = None
+        self.output_ready.set()
+        self.audible_until = monotonic()
+        await self.event("stop_audio")
+
+    def remember(self, turn, result):
+        self.history.append({"kind": "question", "id": "q-" + turn.id, "text": turn.text,
+                             "started": time_key(turn.started)})
+        self.history.append({"kind": "answer", "id": "a-" + turn.id, **result})
+        self.history = self.history[-2 * MAX_EXCHANGES:]
 
     async def respond(self, turn, audio):
-        started = monotonic()
-        phrases = asyncio.Queue()
-        speaking = asyncio.create_task(self.speak(phrases, started))
+        output = ReplyAudio(self.speech, self.send_audio)
+        speaking = asyncio.create_task(output.play())
         clock = asyncio.create_task(self.read_clock(turn.id)) if self.clock_supported else None
 
         async def clock_reading(identifier):
             return await clock if identifier == turn.id else None
-
-        def enqueue(text, language):
-            phrases.put_nowait((text, language))
 
         try:
             if self.voices and audio:
@@ -241,23 +265,28 @@ class Session:
             await self.event("speaker", id=turn.id, speaker=turn.speaker)
             history = self.history.copy()
             locate = self.locate_weather if self.weather_location_supported else None
-            result, _ = await self.dialogue.live_reply(turn, history, enqueue, locate=locate,
-                                                       read_clock=clock_reading if clock else None)
+            try:
+                result, _ = await self.dialogue.live_reply(
+                    turn, history, output.enqueue, locate=locate, read_clock=clock_reading if clock else None,
+                )
+            except asyncio.CancelledError:
+                # A follow-up can refer to a sentence that played before the writer finished.
+                # Keep only public speech in this call, never commit a partial answer to Chat.
+                if turn.streaming_public and output.sent:
+                    self.remember(turn, reply(" ".join(output.sent), turn.language))
+                raise
             if result["engine"] == "private_request":
                 self.history.clear()
             elif result["text"]:
                 await asyncio.to_thread(self.dialogue.memory.save_turn_reply, turn, result)
-                self.history.append({"kind": "question", "id": "q-" + turn.id, "text": turn.text,
-                                     "started": time_key(turn.started)})
-                self.history.append({"kind": "answer", "id": "a-" + turn.id, **result})
-                self.history = self.history[-2 * MAX_EXCHANGES:]
-            phrases.put_nowait(NEXT)
+                self.remember(turn, result)
+            output.finish()
             await speaking
             await self.event("reply", id=turn.id, reply=result)
         except (httpx.HTTPError, KeyError, ValueError):
             result = reply("", turn.language, engine="model_unavailable")
             if not speaking.done():
-                phrases.put_nowait(NEXT)
+                output.finish()
                 await speaking
             await self.event("reply", id=turn.id, reply=result)
         finally:
@@ -269,21 +298,8 @@ class Session:
             self.last_turn = monotonic()
             self.dialogue.leave()
 
-    async def speak(self, phrases, started):
-        while (phrase := await phrases.get()) is not NEXT:
-            text, language = phrase
-            # Speak plain text while retaining the formatted reply in the archive.
-            text = re.sub(r"[*#`]", "", text).strip()
-            if not text:
-                continue
-            iterator = self.speech.speak(text, language)
-            while chunk := await asyncio.to_thread(next, iterator, None):
-                await self.send_audio(chunk)
-                if started is not None:
-                    LOG.debug("Voice reply accepted_to_first_audio_ms=%.0f", (monotonic() - started) * 1000)
-                    started = None
-
     async def send_audio(self, chunk):
+        await self.output_ready.wait()
         async with self.sending:
             await self.ws.send_bytes(chunk)
             self.audible_until = max(monotonic(), self.audible_until) + len(chunk) / (2 * OUTPUT_RATE)

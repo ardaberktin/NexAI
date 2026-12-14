@@ -42,6 +42,7 @@ class Turn:
     coordinates: Coordinates | None = None
     location_requested: bool = False
     thinking_mode: str = "off"
+    streaming_public: bool = False
 
 
 def reply(text, language, sources=(), engine="local_model"):

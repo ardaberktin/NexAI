@@ -20,6 +20,7 @@ extension LiveConversation {
         let wake: Bool
         let local_chime: Bool
         let early_pickup = true
+        let playback_pause = true
         let opening_chimed: Bool
         let archive_progress = true
         var weather_location_supported = true

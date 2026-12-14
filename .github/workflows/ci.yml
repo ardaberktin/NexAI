@@ -65,6 +65,9 @@ jobs:
           xcrun swiftc -warnings-as-errors -o .build/live-thinking-check \
             apple/tests/LiveThinkingCheck.swift apple/Nex/{Types,ChatThinking,LiveConversationProtocol}.swift
           .build/live-thinking-check
+          xcrun swiftc -warnings-as-errors -O -o .build/live-interruption-check \
+            apple/tests/LiveInterruptionCheck.swift apple/Nex/{LiveEchoFilter,PhonePlayback}.swift
+          .build/live-interruption-check
           xcrun swiftc -warnings-as-errors -o .build/standby-recovery-check \
             apple/tests/StandbyRecoveryCheck.swift apple/Nex/ContinuousVoice.swift
           .build/standby-recovery-check

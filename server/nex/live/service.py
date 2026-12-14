@@ -204,6 +204,7 @@ async def serve_live(ws: WebSocket, device):
                               thinking_mode=start.get("thinking_mode", "off"),
                               local_chime=start.get("local_chime") is True,
                               early_pickup=start.get("early_pickup") is True,
+                              playback_pause=start.get("playback_pause") is True,
                               opening_chimed=(initial_question is not None or start.get("wake") is True)
                                              and start.get("opening_chimed") is True,
                               archive_progress=start.get("archive_progress") is True,
