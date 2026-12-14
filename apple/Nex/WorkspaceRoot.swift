@@ -41,7 +41,9 @@ private struct WorkspaceRoot: View {
             }
             .modifier(WorkspaceRecordingMonitor(model: model))
             #if os(iOS)
-            .safeAreaInset(edge: .top, spacing: 0) { privateInbox }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                privateInbox.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            }
             #endif
             .sheet(item: $goalDraft) { draft in
                 GoalEditor(model: model, draft: draft) { goal in openGoal(goal.id) }

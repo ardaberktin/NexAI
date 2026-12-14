@@ -23,13 +23,6 @@ struct WorkspaceChatView: View {
         let inbox = privacy.unlocked && privacy.connected ? privacy.items : nil
         let messages = chat.timeline(unlockedInbox: inbox)
         VStack(spacing: 0) {
-            ChatStudio(model: model, privacy: privacy, sending: chat.sending, showingActivity: $showingActivity)
-            if model.workspaceFeatureEnabled(.activities) {
-                RecordingChatActivity(model: model, capture: model.capture, open: openActivities)
-            }
-            if privacy.unlocked && privacy.connected && !pendingActions.isEmpty {
-                pendingApprovalsBar
-            }
             #if os(macOS)
             if messages.isEmpty && !chat.sending && model.liveState == nil {
                 VStack(spacing: 12) {
@@ -55,6 +48,7 @@ struct WorkspaceChatView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { chatStatus }
         #if os(iOS)
         .frame(maxWidth: WorkspaceStyle.readable)
         .frame(maxWidth: .infinity)
@@ -85,6 +79,18 @@ struct WorkspaceChatView: View {
             #if os(iOS)
             if selection?.isPrivate == true { selection = nil }
             #endif
+        }
+    }
+
+    private var chatStatus: some View {
+        VStack(spacing: 0) {
+            ChatStudio(model: model, privacy: privacy, sending: chat.sending, showingActivity: $showingActivity)
+            if model.workspaceFeatureEnabled(.activities) {
+                RecordingChatActivity(model: model, capture: model.capture, open: openActivities)
+            }
+            if privacy.unlocked && privacy.connected && !pendingActions.isEmpty {
+                pendingApprovalsBar
+            }
         }
     }
 
@@ -235,7 +241,7 @@ struct WorkspaceChatView: View {
                     .disabled(decidingActionID == action.id)
                 }
                 .padding(10)
-                .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
             }
         }
         .padding(.horizontal, WorkspaceStyle.inset)

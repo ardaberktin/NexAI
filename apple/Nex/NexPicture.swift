@@ -85,6 +85,7 @@ struct PictureButton: View {
     @EnvironmentObject private var picture: NexPicture
     @ObservedObject var model: Controller
     let size: CGFloat
+    var stacked = false
     @State private var picker: PhotosPickerItem?
     @State private var files = false
     @State private var photos = false
@@ -101,11 +102,23 @@ struct PictureButton: View {
                 }
             }
         } label: {
-            HStack(spacing: 8) {
-                NexPortrait(size: size).overlay { if busy { ProgressView().controlSize(.small) } }
-                Text("Nex").font(.system(.headline, design: .rounded, weight: .bold))
-                Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
+            #if os(iOS)
+            if stacked {
+                VStack(spacing: -5) {
+                    portrait.zIndex(1)
+                    Text("Nex")
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .padding(.horizontal, 15)
+                        .padding(.top, 9)
+                        .padding(.bottom, 6)
+                        .chatGlass()
+                }
+            } else {
+                inlineLabel
             }
+            #else
+            inlineLabel
+            #endif
         }
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
@@ -134,6 +147,18 @@ struct PictureButton: View {
         .alert("Picture couldn’t be saved", isPresented: .constant(error != nil)) {
             Button("OK") { error = nil }
         } message: { Text(error ?? "") }
+    }
+
+    private var portrait: some View {
+        NexPortrait(size: size).overlay { if busy { ProgressView().controlSize(.small) } }
+    }
+
+    private var inlineLabel: some View {
+        HStack(spacing: 8) {
+            portrait
+            Text("Nex").font(.system(.headline, design: .rounded, weight: .bold))
+            Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
+        }
     }
 
     private func update(_ load: @escaping @MainActor () async throws -> Data?) {

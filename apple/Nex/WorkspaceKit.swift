@@ -19,6 +19,17 @@ enum WorkspaceStyle {
     }
 }
 
+struct ChatHeaderFade: View {
+    var body: some View {
+        Rectangle()
+            .fill(.regularMaterial)
+            .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 struct NexMark: View {
     let size: CGFloat
 

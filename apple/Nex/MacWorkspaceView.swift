@@ -17,17 +17,27 @@ struct MacWorkspaceView<Content: View>: View {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .textBackgroundColor))
-                .navigationTitle(selection == .chat ? "Nex" : selection.title)
+                .overlay(alignment: .top) {
+                    if selection == .chat { ChatHeaderFade().frame(height: 10).opacity(0.65) }
+                }
+                .toolbarBackground(selection == .chat ? .hidden : .automatic, for: .windowToolbar)
+                .modifier(WorkspaceWindowTitle(selection: selection))
                 .toolbar {
-                    if model.serverProfile != nil {
-                        ToolbarItem(placement: .automatic) {
-                            RecordingStatusPeers(local: .mac)
+                    if selection == .chat {
+                        ToolbarItem(placement: .principal) {
+                            PictureButton(model: model, size: 26)
                         }
                     }
                     ToolbarItem(placement: .automatic) {
-                        MacCaptureButton(capture: model.capture, showsTitle: selection == .chat) {
-                            showingCapture = true
+                        HStack(spacing: 0) {
+                            if model.serverProfile != nil {
+                                RecordingStatusPeers(local: .mac)
+                            }
+                            MacCaptureButton(capture: model.capture, showsTitle: selection == .chat) {
+                                showingCapture = true
+                            }
                         }
+                        .fixedSize()
                     }
                 }
         }
@@ -92,6 +102,20 @@ struct MacWorkspaceView<Content: View>: View {
         if model.serverProfile == nil { return "Signed out" }
         if model.statusUnavailable { return "Unavailable" }
         return model.status == nil ? "Connecting…" : "Connected"
+    }
+}
+
+private struct WorkspaceWindowTitle: ViewModifier {
+    let selection: WorkspaceTab
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            content
+                .navigationTitle(selection == .chat ? "Nex" : selection.title)
+                .toolbar(removing: selection == .chat ? .title : nil)
+        } else {
+            content.navigationTitle(selection == .chat ? "" : selection.title)
+        }
     }
 }
 
