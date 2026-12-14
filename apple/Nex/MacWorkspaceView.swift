@@ -15,26 +15,19 @@ struct MacWorkspaceView<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @State private var visibility: NavigationSplitViewVisibility = .all
     @State private var showingCapture = false
+    @State private var recordingWidth: CGFloat = 0
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
             sidebar
                 .navigationSplitViewColumnWidth(min: 174, ideal: 216, max: 300)
         } detail: {
-            content()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .textBackgroundColor))
-                .overlay(alignment: .top) {
-                    if selection == .chat { ChatHeaderFade().frame(height: 10).opacity(0.65) }
-                }
+            GeometryReader { bounds in detail(width: bounds.size.width) }
                 .toolbarBackground(selection == .chat ? .hidden : .automatic, for: .windowToolbar)
                 .modifier(WorkspaceWindowTitle(selection: selection))
                 .toolbar {
-                    if selection == .chat {
-                        ToolbarItem(placement: .principal) {
-                            PictureButton(model: model, size: 26, title: chats.headerTitle, creatingImage: creatingImage)
-                                .frame(maxWidth: 260)
-                        }
+                    if #available(macOS 26, *), selection == .chat {
+                        ToolbarSpacer(.flexible, placement: .automatic)
                     }
                     ToolbarItem(placement: .automatic) {
                         HStack(spacing: 0) {
@@ -46,6 +39,7 @@ struct MacWorkspaceView<Content: View>: View {
                             }
                         }
                         .fixedSize()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { recordingWidth = $0 }
                     }
                 }
         }
@@ -56,6 +50,25 @@ struct MacWorkspaceView<Content: View>: View {
                 CaptureWorkspaceControls(model: model, capture: model.capture)
             }
         }
+    }
+
+    private func detail(width: CGFloat) -> some View {
+        // Reserve matching space on both sides so peer recording labels never push the portrait off center.
+        let centeredWidth = width - 2 * (recordingWidth + 24)
+        let sharesToolbar = selection == .chat && centeredWidth >= 120
+        return content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .textBackgroundColor))
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if selection == .chat {
+                    PictureButton.chatHeader(model: model, title: chats.headerTitle, creatingImage: creatingImage)
+                        .frame(maxWidth: sharesToolbar ? min(260, centeredWidth) : 260)
+                        .padding(.top, sharesToolbar ? 8 : 0)
+                        .frame(maxWidth: .infinity)
+                        .background { ChatHeaderFade() }
+                }
+            }
+            .ignoresSafeArea(.container, edges: sharesToolbar ? .top : [])
     }
 
     private var destination: Binding<Destination?> {
@@ -83,11 +96,6 @@ struct MacWorkspaceView<Content: View>: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PictureButton(model: model, size: 38)
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 14)
-
             List(selection: destination) {
                 Section("Workspace") {
                     chatRow(.main)

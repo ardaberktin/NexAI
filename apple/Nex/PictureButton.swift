@@ -19,6 +19,10 @@ struct PictureButton: View {
 
     private var caption: String { creatingImage ? "Creating an image" : title }
 
+    static func chatHeader(model: Controller, title: String, creatingImage: Bool) -> Self {
+        Self(model: model, size: 64, stacked: true, title: title, creatingImage: creatingImage)
+    }
+
     var body: some View {
         Menu {
             Button("Create avatar", systemImage: "wand.and.stars") { creatingAvatar = true }
@@ -35,7 +39,6 @@ struct PictureButton: View {
                 }
             }
         } label: {
-            #if os(iOS)
             if stacked {
                 VStack(spacing: 4) {
                     portrait
@@ -49,9 +52,6 @@ struct PictureButton: View {
             } else {
                 inlineLabel
             }
-            #else
-            inlineLabel
-            #endif
         }
         .menuIndicator(.hidden)
         .buttonStyle(.plain)

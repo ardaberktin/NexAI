@@ -19,6 +19,18 @@ enum WorkspaceStyle {
     }
 }
 
+extension View {
+    @ViewBuilder func chatGlass(radius: CGFloat = 100, interactive: Bool = true) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
+        if #available(iOS 26, macOS 26, *) {
+            glassEffect(.regular.interactive(interactive), in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+                .overlay { shape.strokeBorder(.primary.opacity(0.1)).allowsHitTesting(false) }
+        }
+    }
+}
+
 struct ChatHeaderFade: View {
     var body: some View {
         Rectangle()

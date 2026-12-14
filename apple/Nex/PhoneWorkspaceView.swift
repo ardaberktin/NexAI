@@ -115,7 +115,7 @@ struct PhoneWorkspaceView<Content: View>: View {
                         .chatGlass()
                         .padding(.horizontal, 104)
                 } else {
-                    PictureButton(model: model, size: 64, stacked: true, title: chats.headerTitle, creatingImage: creatingImage)
+                    PictureButton.chatHeader(model: model, title: chats.headerTitle, creatingImage: creatingImage)
                         .padding(.horizontal, 100)
                 }
             }
@@ -227,18 +227,6 @@ private struct CaptureStatusButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(capture.recording ? "Recording controls, recording active" : "Voice and recording controls")
-    }
-}
-
-extension View {
-    @ViewBuilder func chatGlass(radius: CGFloat = 100, interactive: Bool = true) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
-        if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(interactive), in: shape)
-        } else {
-            background(.regularMaterial, in: shape)
-                .overlay { shape.strokeBorder(.primary.opacity(0.1)).allowsHitTesting(false) }
-        }
     }
 }
 #endif
