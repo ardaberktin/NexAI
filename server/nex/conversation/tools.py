@@ -21,6 +21,7 @@ from ..news_sources import news_date
 from ..passages import matching_passage
 from ..personal_age import age_reply
 from ..personal_files import PersonalFiles, context_excerpt, preference_notes, safe_line
+from ..privacy.chat_topics import TOPICS
 from ..recall_dates import recall_dates, time_key, time_zone
 from ..store import excerpt, search_prefixes
 from ..studio import images
@@ -289,6 +290,16 @@ def fetch(store, turn, tool, *, private, coordinates):
                                             "tools": ["Web search", "Image generation"],
                                             "Auto": "Nex decides", "On": "Run for the next message",
                                             "Off": "Disable in this chat until changed"},
+                             "private_chat": {
+                                 "control": "Settings → Privacy & Security → Private Chat",
+                                 "scope": "New typed messages across the account",
+                                 "automatic": "Any selected chat, attached photo, history lookup, planned tool or text topic",
+                                 "topics": list(TOPICS), "topic_detection": "Model assessment, may miss a match",
+                                 "overrides": "Message options → Private or Chat history for one message",
+                                 "protected": "Protected tools and private quotes always use the inbox",
+                                 "storage": "Outside Chat history and search for up to seven days",
+                                 "providers": "Permitted external tools still receive the data needed to run",
+                             },
                              "app_lock": {"iPhone_and_Mac": "Settings → Privacy & Security → Require Biometrics → Don’t Lock",
                                           "Watch": "Settings → Don’t Lock", "scope": "this device"}})
         if name == "web":

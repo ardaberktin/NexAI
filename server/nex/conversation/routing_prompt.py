@@ -111,7 +111,7 @@ async def needs_more_evidence(history, question, generate):
 ROUTE_CAPABILITIES = """
 answer = stable general knowledge, conceptual explanations, writing, conversation, or the device's clock or date.
 web = verify public details and current information.
-nex_help = explain how to use Nex goals, reminders, app locking or Chat thinking when the user asks about Nex.
+nex_help = explain how to use Nex goals, reminders, app locking, Private Chat or Chat thinking when the user asks about Nex.
 clarify = an essential detail or the requested action is unclear. A personal situation alone does not authorize monitoring.
 """
 WEATHER_MENU = "weather = outdoor conditions now, earlier, or in the future.\n"

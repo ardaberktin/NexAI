@@ -399,7 +399,31 @@ enum WorkspaceChatSyncCheck {
         precondition(legacy.changes == [MemoryChange(text: "Tea")])
     }
 
+    static func checkChatPrivacy() {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        func settings(_ values: [String: Bool]) -> ChatPrivacy {
+            try! decoder.decode(ChatPrivacy.self, from: JSONEncoder().encode(values))
+        }
+        let legacy = settings(["enabled": true, "python": true])
+        precondition(legacy.hasPrivateDefaults && legacy[.python] && !legacy.supports(.photos))
+        precondition(!settings(["enabled": false, "photos": true]).hasPrivateDefaults)
+        precondition(!settings(["enabled": true, "future_option": true]).hasPrivateDefaults)
+        for setting in ChatPrivacy.Setting.allCases where setting != .enabled {
+            let decoded = settings([setting.rawValue: true])
+            precondition(decoded.supports(setting) && decoded[setting] && decoded.hasPrivateDefaults)
+        }
+        let wire = Data("""
+            {"id":"rule","device":"mac","question":"Fixture","state":"ready","subject":"s",
+             "speaker":"unverified","private_message":true,"privacy_rule":"code",
+             "needs_location":false,"sources":[]}
+            """.utf8)
+        let item = try! decoder.decode(PrivateAnswer.self, from: wire)
+        precondition(item.privacyRule == "code" && item.showsPrivateBadge(settings: legacy))
+    }
+
     static func checkStudio() {
+        checkChatPrivacy()
         checkMemoryTransfer()
 
         var calendar = Calendar(identifier: .gregorian)

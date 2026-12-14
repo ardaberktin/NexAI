@@ -1,11 +1,13 @@
 """Exercise account privacy settings and typed Chat through authenticated HTTPS."""
 
+import json
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import uuid4
 
 from conversation_fixtures import model
 from nex.conversation.tools import Evidence
 from nex.privacy.chat_settings import DEFAULTS
+from nex.privacy.chat_topics import CLASSIFY
 from nex.web_html import Page
 from test_hosted_accounts import PASSWORD, HostedAccountFixture
 
@@ -144,4 +146,99 @@ class ChatPrivacySettingsTests(HostedAccountFixture):
         self.setting("weather", True)
         response = self.ask(text, **options, weather_location={"id": identifier})
         self.assertEqual(response["engine"], "weather_city_needed")
+        self.assertEqual(self.call("GET", "privacy/inbox")["items"], [])
+
+    def test_photo_rule_preserves_visual_input_and_excludes_the_exchange_from_history(self):
+        image = "data:image/png;base64,ZmFrZQ=="
+        observed = []
+        planner = model([])
+
+        def generate(messages, *args, **kwargs):
+            if isinstance(messages[-1]["content"], list):
+                observed.append(messages[-1]["content"])
+                return "Synthetic visual answer"
+            return planner(messages, *args, **kwargs)
+
+        self.assistant.generate_conversation = generate
+        self.setting("photos", True)
+        self.setting("code", True)
+        question = "Describe the shapes in the diagram."
+        self.assertEqual(self.ask(question, attachments=[image])["engine"], "private_request")
+        self.assertEqual(observed[0][1]["image_url"]["url"], image)
+        self.assertEqual(json.loads(observed[0][0]["text"])["question"], question)
+        item, = self.call("GET", "privacy/inbox")["items"]
+        self.assertEqual(item["privacy_rule"], "photos")
+        self.assertEqual(item["answer"], "Synthetic visual answer")
+        self.assertNotIn(image, str(item))
+        self.assertEqual(self.call("GET", "workspace/chat?paged=1")["items"], [])
+        self.assertEqual(self.ask("Compare the shapes.", attachments=[image], access="standard")["engine"],
+                         "local_model")
+
+    def test_scope_rules_preserve_individual_choices_and_message_overrides(self):
+        self.assistant.generate_conversation = model([])
+        side = self.call("POST", "workspace/chats", {"action": "create", "title": "Scratch"})["created"]
+        self.setting("side", True)
+        self.assertEqual(self.ask("Ordinary main message.")["engine"], "local_model")
+        self.assertEqual(self.ask("Ordinary side message.", chat_id=side)["engine"], "private_request")
+        self.setting("all", True)
+        self.assertEqual(self.ask("Main message under all.")["engine"], "private_request")
+        self.assertEqual(self.ask("One exception.", chat_id=side, access="standard")["engine"], "local_model")
+        self.assertTrue(self.setting("all", False)["side"])
+        self.setting("main", True)
+        self.assertEqual(self.ask("Main only.")["engine"], "private_request")
+        self.assertEqual(self.ask("Deliberate choice.", access="private")["engine"], "private_request")
+        inbox = self.call("GET", "privacy/inbox?threads=1")["items"]
+        self.assertEqual({item["question"]: item["privacy_rule"] for item in inbox}, {
+            "Main only.": "main", "Ordinary side message.": "side",
+            "Main message under all.": "all", "Deliberate choice.": "manual",
+        })
+
+    def test_topic_matches_without_a_tool_and_keeps_the_original_decision_on_retry(self):
+        decisions = []
+        answers = []
+        planner = model([], compose=lambda data: answers.append(data) or "Fixture for " + data["question"])
+        matches = iter(["none", "code", "code", "uncertain"])
+
+        def generate(messages, *args, **kwargs):
+            if messages[0]["content"] == CLASSIFY:
+                decisions.append(json.loads(messages[1]["content"]))
+                return json.dumps({"match": next(matches)})
+            return planner(messages, *args, **kwargs)
+
+        self.assistant.generate_conversation = generate
+        self.setting("code", True)
+        self.setting("health", True)
+        self.assertEqual(self.ask("How does a bicycle work?")["engine"], "local_model")
+        identifier = str(uuid4())
+        question = "How would I model that in Swift?"
+        self.assertEqual(self.ask(question, identifier=identifier)["engine"], "private_request")
+        self.assertIn("bicycle", str(decisions[-1]["history"]))
+        self.assertEqual(set(decisions[-1]["selected_topics"]), {"code", "health"})
+        self.assertEqual(decisions[-1]["latest_message"], question)
+        self.assertEqual(answers[-1]["question"], question)
+        self.assertEqual(self.ask("Explain the syntax of a for loop.")["engine"], "private_request")
+        self.assertEqual(self.ask("What about the second one?")["engine"], "private_request")
+        self.assertEqual(self.ask("A manual exception.", access="standard")["engine"], "local_model")
+        self.setting("enabled", False)
+        self.assertEqual(self.ask("Print a list in Python.")["engine"], "local_model")
+        self.assertEqual(self.ask(question, identifier=identifier)["engine"], "private_request")
+        self.assertEqual(len(decisions), 4)
+        items = self.call("GET", "privacy/inbox")["items"]
+        self.assertCountEqual([item["privacy_rule"] for item in items], ["code", "code", "uncertain"])
+        self.assertFalse(self.store.search("syntax", evidence_only=True))
+
+    def test_invalid_topic_decision_never_publishes_or_runs_tools(self):
+        self.setting("code", True)
+        planner = model([{"name": "python"}])
+        for raw in (None, "invalid", '{"match":"health"}', '{"match":false}', '{"match":"none","extra":1}'):
+            def generate(messages, *args, raw=raw, **kwargs):
+                return raw if messages[0]["content"] == CLASSIFY else planner(messages, *args, **kwargs)
+
+            self.assistant.generate_conversation = generate
+            with patch("nex.conversation.reply.compute") as compute:
+                self.assertIsNone(self.ask("Calculate 7 times 9.", path="web/chat"))
+                response = self.ask("Calculate 7 times 9.")
+                self.assertEqual((response["engine"], response["text"]), ("model_unavailable", ""))
+                compute.assert_not_called()
+        self.assertEqual(self.call("GET", "workspace/chat?paged=1")["items"], [])
         self.assertEqual(self.call("GET", "privacy/inbox")["items"], [])

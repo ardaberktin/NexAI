@@ -95,7 +95,7 @@ private enum SettingsGroup: String, CaseIterable {
 
     func categories(matching query: String) -> [SettingsCategory] {
         SettingsCategory.allCases.filter {
-            $0.group == self && (query.isEmpty || $0.name.localizedStandardContains(query))
+            $0.group == self && $0.matches(query)
         }
     }
 }
@@ -113,6 +113,12 @@ enum SettingsCategory: CaseIterable, Hashable {
     #if os(iOS)
     case watch
     #endif
+
+    fileprivate func matches(_ query: String) -> Bool {
+        if query.isEmpty || name.localizedStandardContains(query) { return true }
+        guard self == .privacy else { return false }
+        return ChatPrivacy.Setting.allCases.contains { $0.title.localizedStandardContains(query) }
+    }
 
     fileprivate var group: SettingsGroup {
         switch self {

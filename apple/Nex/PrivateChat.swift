@@ -36,6 +36,7 @@ struct PrivateAnswer: Decodable, Identifiable, Equatable {
     var hasImage: Bool? = nil
     var imageRequest: Bool? = nil
     var privateMessage: Bool? = nil
+    var privacyRule: String? = nil
     var pdfAttachment: NexArtifact? = nil
 
     var isCreatingImage: Bool { state == "working" && imageRequest == true }

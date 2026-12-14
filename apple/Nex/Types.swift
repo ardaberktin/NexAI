@@ -210,7 +210,10 @@ struct WorkspaceFeatures: Codable, Equatable {
 
 struct ChatPrivacy: Decodable, Equatable {
     enum Setting: String, CaseIterable {
-        case enabled, general, web, python, weather
+        case enabled, all, main, side, general, photos, recall
+        case web, browser, python, weather, nexHelp = "nex_help"
+        case code, math, images, writing, work, education
+        case health, fitness, finances, legal, identity, credentials, location, relationships, feelings, beliefs
     }
 
     private let values: [String: Bool]
@@ -220,6 +223,8 @@ struct ChatPrivacy: Decodable, Equatable {
     }
 
     subscript(setting: Setting) -> Bool { values[setting.rawValue] ?? (setting == .enabled) }
+
+    func supports(_ setting: Setting) -> Bool { values[setting.rawValue] != nil }
 
     var hasPrivateDefaults: Bool {
         self[.enabled] && Setting.allCases.contains { $0 != .enabled && self[$0] }

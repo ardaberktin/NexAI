@@ -98,6 +98,8 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
         evidence = fetch(None, self.turn, plan.tools[0], private=False, coordinates=None)
         self.assertEqual(evidence.data["goals"]["create_or_edit_in"], "Chat")
         self.assertEqual(evidence.data["thinking"]["default"], "Auto")
+        self.assertIn("code", evidence.data["private_chat"]["topics"])
+        self.assertIn("photo", evidence.data["private_chat"]["automatic"])
 
     async def test_model_selects_current_labels_and_receives_the_checked_order(self):
         self.turn.history = ({"kind": "question", "text": "Between melon and pear, which comes last alphabetically?"},

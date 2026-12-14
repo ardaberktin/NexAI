@@ -18,6 +18,7 @@ from ..personal_learning import enqueue_context
 from ..store import now
 from . import chat_settings
 from .chat_recall import recall_chat
+from .chat_topics import TopicCheckUnavailable, match_topic
 from .continuation import current_private_exchange
 from .goal_update_context import resolve_update
 from .keys import validate_session
@@ -120,46 +121,59 @@ def save_public(store, turn, result, *, pending=False, learn=False):
                 enqueue_context(db, "q-" + turn.id, "dialogue", turn.text, now())
 
 
+def restore_plan(turn, saved):
+    turn.started = datetime.fromisoformat(saved["started"]) if saved.get("started") else turn.started
+    turn.resolved_language = saved.get("language")
+    turn.device_clock = DeviceClock.read(saved.get("device_clock"))
+    turn.recalled_chat = saved.get("recalled_chat")
+    turn.thinking_mode = saved.get("thinking_mode")
+    turn.tool_modes = ChatTools.read(saved.get("tool_modes"))
+    turn.private_tools = frozenset(saved.get("private_tools", ()))
+    turn.thinking = saved.get("thinking", turn.thinking)
+    return replace(validated(saved["pending_tools"], modes=turn.tool_modes), clarify=bool(saved.get("clarify")),
+                   clarification_tool=saved.get("clarification_tool", ""))
+
+
 def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
     store = assistant.store
     history = turn.history
     recall = partial(recall_chat, store, turn, session) if session and not lookup_only else None
     if saved:
-        turn.started = datetime.fromisoformat(saved["started"]) if saved.get("started") else turn.started
-        turn.resolved_language = saved.get("language")
-        turn.device_clock = DeviceClock.read(saved.get("device_clock"))
-        turn.recalled_chat = saved.get("recalled_chat")
-        turn.thinking_mode = saved.get("thinking_mode")
-        turn.tool_modes = ChatTools.read(saved.get("tool_modes"))
-        turn.thinking = saved.get("thinking", turn.thinking)
-        plan = replace(validated(saved["pending_tools"], modes=turn.tool_modes), clarify=bool(saved.get("clarify")),
-                       clarification_tool=saved.get("clarification_tool", ""))
-    else:
-        turn.history = with_goal_state(store, history)
-        if session and not lookup_only and not turn.journal:
-            turn.goal_titles = routing_titles(store)
+        if history and history[-1].get("private"):
+            turn.history = ()
+        return restore_plan(turn, saved), False, None
+
+    def decide():
         plan = select(assistant, turn, recall=recall)
-    private = not saved and (needs_unlock(turn, plan, force) or chat_settings.prefers_private(defaults, plan))
+        rule = chat_settings.matching_rule(defaults, turn, plan)
+        return plan, needs_unlock(turn, plan, force) or bool(rule), rule
+
+    turn.history = with_goal_state(store, history)
+    if session and not lookup_only and not turn.journal:
+        turn.goal_titles = routing_titles(store)
+    plan, private, rule = decide()
     # A private follow-up's context must never enter a public answer or public search terms.
     if history and history[-1].get("private") and not private:
-        if (session and defaults.get("enabled") and not (lookup_only or saved or plan.error or plan.clarify or plan.tools)
+        if (session and defaults.get("enabled") and not (lookup_only or plan.error or plan.clarify or plan.tools)
                 and turn.recalled_chat is None):
             match = asyncio.run(current_private_exchange(turn, generator(assistant, turn)))
             if match:
                 turn.recalled_chat = match
-                return plan, True
+                return plan, True, None
         turn.history = ()
         turn.goal_titles = ()
-        if not saved:
-            turn.recalled_chat = None
-            turn.resolved_language = None
-            plan = select(assistant, turn, recall=recall)
-            private = needs_unlock(turn, plan, force) or chat_settings.prefers_private(defaults, plan)
-            if private and session and any(tool["name"] == "manage_goal" for tool in plan.tools):
-                # The new plan independently requires an unlock. Give its target resolver the signed-in
-                # device's previous receipts inside that private operation.
-                turn.history = with_goal_state(store, history)
-    return plan, private
+        turn.recalled_chat = None
+        turn.resolved_language = None
+        plan, private, rule = decide()
+        if private and session and any(tool["name"] == "manage_goal" for tool in plan.tools):
+            # Supply prior receipts only inside a separately authorized private operation.
+            turn.history = with_goal_state(store, history)
+    if not private and (topics := chat_settings.selected_topics(defaults)):
+        rule = asyncio.run(match_topic(turn, topics, generator(assistant, turn)))
+        private = bool(rule)
+    if not private:
+        turn.private_tools = chat_settings.selected_tools(defaults)
+    return plan, private, rule
 
 
 def chat(assistant, identifier, device, text, preference, zone, *, journal=None, force=False, lookup_only=False,
@@ -209,7 +223,11 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
     if (after_goal_update and session and not (saved or lookup_only or journal)
             and not resolve_update(assistant, turn, after_goal_update)):
         return reply(turn, "", "model_unavailable")
-    plan, private = plan_chat(assistant, turn, saved, session, force=force, defaults=defaults, lookup_only=lookup_only)
+    try:
+        plan, private, rule = plan_chat(assistant, turn, saved, session, force=force, defaults=defaults,
+                                        lookup_only=lookup_only)
+    except TopicCheckUnavailable:
+        return None if lookup_only else reply(turn, "", "model_unavailable")
     if plan.error == "model_unavailable":
         return None if lookup_only else reply(turn, "", plan.error)
     if lookup_only and (private or not can_preflight(plan)):
@@ -218,9 +236,10 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
     ask = ask_location and plan.location and location is None and journal is None
     if private:
         # Tool authorization and the user's Chat privacy choice are independent.
-        private_message = (force and preferences["enabled"]) or chat_settings.prefers_private(defaults, plan)
+        if force and preferences["enabled"]:
+            rule = "reply" if private_reply else "manual"
         result = handoff(assistant, turn, plan, session=session, coordinates=coordinates, defer=bool(session and ask),
-                         typed_chat=True, private_message=private_message)
+                         typed_chat=True, private_message=bool(rule), privacy_rule=rule)
         if ask and session:
             return location_request(turn)
         if followups:
@@ -232,6 +251,8 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
             pending["thinking"] = turn.thinking
         if turn.thinking_mode is not None:
             pending["thinking_mode"] = turn.thinking_mode
+        if turn.private_tools:
+            pending["private_tools"] = sorted(turn.private_tools)
         if turn.tool_modes.overrides:
             pending["tool_modes"] = turn.tool_modes.overrides
         if turn.device_clock is not None:
