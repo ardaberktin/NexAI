@@ -93,15 +93,17 @@ To use Tesseract for screen text, install Tesseract 5 on the Mac with Homebrew, 
 
 ## Chat and personalisation
 
-In **Settings → Nex Avatar** or the portrait menu, choose **Create avatar** and describe a character. Choose **Create previews** and compare the styles. **Use avatar** saves your selection. **Edit prompt** lets you revise the description. Canceling leaves your avatar unchanged.
+Nex starts with the built-in animated teal cat on Mac and iPhone. It works offline without generating or downloading an avatar. In **Settings → Nex Avatar**, **Animation** comes first. Select **Image** to use a picture instead.
+
+To customize the avatar, choose **Create avatar** in Settings or the portrait menu and describe a character. Choose **Create previews** and compare the styles. **Use avatar** saves your selection. **Edit prompt** lets you revise the description. Canceling leaves your avatar unchanged.
 
 - **Animation** uses Nex’s local model to choose from ten character forms, personalize the colors, outfit, badge and facial details, and preview Soft, Comic or Glow. You can try idle, listening, thinking and speaking. Reduce Motion keeps still poses.
 - **Image** uses Excalibur’s installed Studio image model to make one portrait with Original, Ink, Pixel and Dusk previews. You can still choose and crop a picture from Photos or Files.
 
-Nex keeps one image and one animation. Switching modes keeps both. Replacing or resetting either moves the previous custom avatar to **Previous avatars**, where you can restore it or confirm deletion across devices. The original animation and default mark remain available. Your existing device preference is respected until the first shared change. Changes sync through the unlocked workspace on Mac and iPhone.
+Nex keeps one image and one animation. Switching modes keeps both. Replacing or resetting either moves the previous custom avatar to **Previous avatars**, where you can restore it or confirm deletion across devices. Choose **Use original animation** to return to the built-in cat. Changes sync through the unlocked workspace on Mac and iPhone. Older pictures retain the device’s style preference until the first shared change.
 
 Nex draws the animation on the device from Chat and playback state. It uses no extra requests, microphone access or model calls. Chat history uses still portraits. With Reduce Motion enabled, the active portrait changes pose without continuous movement.
 
-- Ask Nex to draw an image in Chat. Open the result to inspect it, save a PNG, or choose **Use as Nex’s picture**. **Files → Images** also shows recent images while their private messages are available. Select the Nex portrait in the iPhone header or Mac sidebar to choose a picture from Photos or Files, or to reset it.
+- Ask Nex to draw an image in Chat. Open the result to inspect it, save a PNG, or choose **Use as Nex’s picture**. **Files → Images** also shows recent images while their private messages are available. Select the Nex portrait in the Chat header on Mac or iPhone to choose a picture from Photos or Files, or to reset it.
 - In **Memory → About you → Import from another AI**, copy the export prompt, run it in your previous assistant, and paste the response into Nex. Remove sensitive details first. Choose **Review** to compare the export with About you. New facts start selected. Proposed replacements show both versions and start off. Turn on the changes you want and choose **Save**. If the file changes on another device, review again. Reopen About you to edit the notes, or ask a specific question in private Chat to check recall.
 - For public searches, the activity panel distinguishes pages checked from pages opened. When Nex uses the interactive browser in Chat, tap a link or swipe the live page to take control. Use **Resume** to return control immediately. After 12 seconds without input Nex automatically continues from the page you left open. The browser is for public reading and closes at the end of the tool call.

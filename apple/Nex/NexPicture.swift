@@ -21,11 +21,7 @@ final class NexPicture: ObservableObject {
     @Published private(set) var history: [SavedAvatar] = []
     @Published private(set) var more = false
     @Published private(set) var revision = -1
-    @Published private(set) var style: AvatarStyle = .image {
-        didSet {
-            if let preferenceKey { defaults.set(style.rawValue, forKey: preferenceKey) }
-        }
-    }
+    @Published private(set) var style: AvatarStyle = .animation
     private let defaults: UserDefaults
     private var preferenceKey: String?
     private var connection: AnyCancellable?
@@ -37,10 +33,14 @@ final class NexPicture: ObservableObject {
         connection = privacy.$connected.filter { !$0 }.sink { [weak self] _ in self?.clear() }
     }
 
+    private var cachedStyle: AvatarStyle? {
+        preferenceKey.flatMap(defaults.string(forKey:)).flatMap(AvatarStyle.init(rawValue:))
+    }
+
     func bind(to scope: String?) {
         clear()
         preferenceKey = scope.map(AvatarStyle.key(for:))
-        style = preferenceKey.flatMap(defaults.string(forKey:)).flatMap(AvatarStyle.init(rawValue:)) ?? .image
+        style = cachedStyle ?? .animation
     }
 
     func clear() {
@@ -59,7 +59,21 @@ final class NexPicture: ObservableObject {
         character = snapshot.character
         history = snapshot.history
         more = snapshot.more
-        if let selected = snapshot.style { style = selected }
+        applyStyle(snapshot.style)
+    }
+
+    private func applyStyle(_ selected: AvatarStyle?) {
+        if let selected {
+            style = selected
+            if let preferenceKey { defaults.set(selected.rawValue, forKey: preferenceKey) }
+        } else if image != nil {
+            // Portraits saved before style sync still use the device's preference.
+            style = cachedStyle ?? .image
+        } else {
+            // Older builds cached Image just by opening a workspace, even without a picture.
+            style = .animation
+            if let preferenceKey, cachedStyle == .image { defaults.removeObject(forKey: preferenceKey) }
+        }
     }
 
     func load(_ model: Controller) async {

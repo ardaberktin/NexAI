@@ -6,6 +6,8 @@ enum AvatarCheck {
     static func main() async throws {
         checkActivity()
         checkMotion()
+        checkFirstLaunch()
+        checkLegacyPictures()
         try await checkPictures()
         try await checkCharacters()
     }
@@ -40,25 +42,63 @@ enum AvatarCheck {
         }
     }
 
-    private static func checkPictures() async throws {
+    private static func checkFirstLaunch() {
         let suite = UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = Controller()
         let picture = NexPicture(privacy: model.privacy, defaults: defaults)
+        let key = AvatarStyle.key(for: "first")
+        let empty = AvatarSnapshot(revision: 0, style: nil, image: nil, character: nil, history: [], more: false)
+        precondition(picture.style == .animation && picture.character == nil)
         picture.bind(to: "first")
+        precondition(picture.style == .animation && picture.revision == -1)
+        picture.apply(empty)
+        precondition(picture.style == .animation && picture.character == nil && picture.history.isEmpty)
+        precondition(defaults.object(forKey: key) == nil)
+
+        // An old automatic cache entry and a synchronized Image choice can both lack a JPEG.
+        defaults.set("image", forKey: key)
+        picture.bind(to: "first")
+        picture.apply(empty)
+        precondition(picture.style == .animation && defaults.object(forKey: key) == nil)
+        picture.apply(AvatarSnapshot(revision: 1, style: .image, image: nil, character: nil, history: [], more: false))
         precondition(picture.style == .image)
-        defaults.set("animation", forKey: AvatarStyle.key(for: "first"))
-        picture.bind(to: "first")
         let restored = NexPicture(privacy: model.privacy, defaults: defaults)
         restored.bind(to: "first")
-        precondition(restored.style == .animation)
-        restored.bind(to: "second")
         precondition(restored.style == .image)
+        restored.bind(to: "second")
+        precondition(restored.style == .animation)
+        restored.bind(to: nil)
+        precondition(restored.style == .animation && defaults.string(forKey: key) == "image")
         precondition(model.requests == 0)
+    }
 
-        let png = NSBitmapImageRep(cgImage: ImageRenderer(content: Color.green.frame(width: 8, height: 8)).cgImage!)
+    private static func sampleImage() -> Data {
+        NSBitmapImageRep(cgImage: ImageRenderer(content: Color.green.frame(width: 8, height: 8)).cgImage!)
             .representation(using: .png, properties: [:])!
+    }
+
+    private static func checkLegacyPictures() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = Controller()
+        let picture = NexPicture(privacy: model.privacy, defaults: defaults)
+        let legacy = AvatarSnapshot(revision: 0, style: nil, image: sampleImage(), character: nil, history: [], more: false)
+        picture.bind(to: "legacy")
+        picture.apply(legacy)
+        precondition(picture.style == .image && picture.image != nil)
+        defaults.set("animation", forKey: AvatarStyle.key(for: "legacy"))
+        picture.bind(to: "legacy")
+        picture.apply(legacy)
+        precondition(picture.style == .animation && picture.image != nil)
+    }
+
+    private static func checkPictures() async throws {
+        let model = Controller()
+        let picture = NexPicture(privacy: model.privacy)
+        let png = sampleImage()
         picture.apply(AvatarSnapshot(revision: 0, style: nil, image: nil, character: nil, history: [], more: false))
         model.reject = true
         do {
@@ -97,18 +137,23 @@ enum AvatarCheck {
         precondition(draft.character?.form == .rabbit && picture.character == nil)
         var edited = draft.character!
         edited.finish = .glow
-        model.reply = ["character": character.merging(["finish": "glow"]) { _, new in new },
-                       "style": "animation", "revision": 4]
+        let glowing = character.merging(["finish": "glow"]) { _, new in new }
+        model.reply = ["character": glowing, "style": "animation", "revision": 4]
         try await picture.change(.character(edited), using: model)
         precondition(picture.style == .animation && picture.character == edited)
         precondition((model.sent["character"] as? [String: String])?["finish"] == "glow")
-        try await picture.change(.character(nil), using: model)
-        precondition(model.sent["character"] is NSNull)
+        model.reply = ["character": glowing, "style": "image", "revision": 5]
         try await picture.change(.style(.image), using: model)
-        precondition(model.sent["style"] as? String == "image")
+        precondition(model.sent["style"] as? String == "image" && picture.style == .image)
         model.reply = ["previews": [["style": "original", "image": "AQID"]]]
         let portraits = try await picture.preview("An otter", mode: .image, using: model)
         precondition(model.sent["prompt"] as? String == "An otter" && portraits.previews?.count == 1)
+        precondition(picture.character == edited)
+        model.reply = ["style": "animation", "revision": 6]
+        try await picture.change(.character(nil), using: model)
+        precondition(model.sent["character"] is NSNull)
+        precondition(picture.style == .animation && picture.character == nil)
+        picture.apply(AvatarSnapshot(revision: 7, style: .animation, image: nil, character: edited, history: [], more: false))
         precondition(picture.character == edited)
         model.disconnect = true
         do {

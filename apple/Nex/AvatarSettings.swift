@@ -13,8 +13,8 @@ struct AvatarSettings: View {
     var body: some View {
         Section {
             Picker("Avatar style", selection: Binding(get: { picture.style }, set: { change(.style($0)) })) {
-                Text("Image").tag(AvatarStyle.image)
                 Text("Animation").tag(AvatarStyle.animation)
+                Text("Image").tag(AvatarStyle.image)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
