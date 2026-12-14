@@ -146,3 +146,23 @@ class ImplicitWebTests(unittest.TestCase):
         self.assertNotIn("working_brief", retry)
         self.assertEqual(retry["tools"]["web"], pages)
         self.assertEqual(self.payload(VERIFY_WEB)["cited_pages"], pages)
+
+    def test_rejected_draft_gets_a_short_structured_retry_before_quote_repair(self):
+        turn = make_turn(str(uuid4()), "mac", "How many endings does Orchard II have?", "en", "UTC")
+        page = {"number": 1, "title": self.page.title, "excerpt": self.page.text}
+        evidence = {"web": Evidence([page], ["guide"], "web_lookup")}
+        claim = {"page": 1, "sentence": "The guide counts 6 distinct endings."}
+        answer = json.dumps({"claims": [claim]})
+        quoted = json.dumps({"claims": [claim | {"quotation": "6 distinct endings"}]})
+        for retry, repair in ((answer, []), ('{"claims":[]}', [quoted])):
+            with self.subTest(retry=retry):
+                generate = AsyncMock(side_effect=["6 chapters. [1]", "NO", retry, *repair, "YES"])
+                result = asyncio.run(compose(turn, evidence, generate))
+                self.assertEqual(result, "The guide counts 6 distinct endings. [1]")
+                messages = generate.await_args_list[2].args[0]
+                schema = messages.response_format["json_schema"]["schema"]
+                self.assertEqual(schema["properties"]["claims"]["maxItems"], 2)
+                if repair:
+                    final = generate.await_args_list[3].args[0].response_format["json_schema"]["schema"]
+                    self.assertEqual(final["properties"]["claims"]["maxItems"], 1)
+                self.assertEqual(json.loads(generate.await_args.args[0][1]["content"])["reply"], result)

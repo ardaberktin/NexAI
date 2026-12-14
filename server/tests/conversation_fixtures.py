@@ -81,7 +81,7 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             return "CLEAR"
         if prompt.startswith(NEXT_STEP_PROMPT):
             return '{"action":"done"}'
-        if prompt == CITE_ANSWER:
+        if prompt.startswith(CITE_ANSWER):
             return '{"claims":[]}'
         if prompt.startswith(ROUTE_HEADER):
             return goal_intent
