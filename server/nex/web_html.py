@@ -46,15 +46,28 @@ class PageHTML(HTMLParser):
         self.title = []
         self.text = []
         self.content = []
+        self.row = None
         self.link_url = None
         self.link_label = []
         self.links = []
         self.locations = {url}
 
     def boundary(self):
+        if self.row is not None:
+            if self.row:
+                self.row[-1].append(" ")
+            return
         self.text.append("\n")
         if self.primary:
             self.content.append("\n")
+
+    def finish_row(self):
+        cells, self.row = self.row, None
+        if cells:
+            # Keep repeated values attached to their own row through line deduplication.
+            self.boundary()
+            self.handle_data(" | ".join(compact("".join(cell)) for cell in cells))
+            self.boundary()
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
@@ -66,7 +79,12 @@ class PageHTML(HTMLParser):
             if tag not in VOID:
                 self.ignored.append(tag)
             return
-        if tag == "head":
+        if tag == "tr":
+            self.finish_row()
+            self.row = []
+        elif tag in {"td", "th"} and self.row is not None:
+            self.row.append([])
+        elif tag == "head":
             self.in_head = True
         elif tag == "title":
             self.in_title = True
@@ -86,7 +104,9 @@ class PageHTML(HTMLParser):
                 while self.ignored.pop() != tag:
                     pass
             return
-        if tag == "title":
+        if tag in {"tr", "table"}:
+            self.finish_row()
+        elif tag == "title":
             self.in_title = False
         elif tag == "head":
             self.in_head = False
@@ -104,9 +124,13 @@ class PageHTML(HTMLParser):
             self.title.append(data)
         if self.in_head or self.in_title:
             return
-        self.text.append(data)
-        if self.primary:
-            self.content.append(data)
+        if self.row is not None:
+            if self.row:
+                self.row[-1].append(data)
+        else:
+            self.text.append(data)
+            if self.primary:
+                self.content.append(data)
         if self.link_url:
             self.link_label.append(data)
 
@@ -126,6 +150,7 @@ class PageHTML(HTMLParser):
             self.links.append(Link(title, url))
 
     def page(self):
+        self.finish_row()
         main = self.lines(self.content)
         body = main if len(main) > 200 else self.lines(self.text)
         return Page(compact("".join(self.title))[:150] or self.host, self.url, body, tuple(self.links))

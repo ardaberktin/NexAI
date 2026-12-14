@@ -126,7 +126,7 @@ async def decide_next_step(request_text, evidence, executed_signatures, availabl
     raw = await generate(model_messages(prompt, payload, schema=schema), 220)
     decision = json_object(raw if isinstance(raw, str) else "")
     if numbers and decision.get("action") == "read":
-        return PageSelection.read(decision.get("read_pages"), numbers) or []
+        return PageSelection.read(decision.get("read_pages"), numbers, decision.get("coverage", "standard")) or []
     if decision.get("action") != "call_tools" or (numbers and final):
         return []
     proposed = decision.get("tools")

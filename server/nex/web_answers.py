@@ -5,6 +5,7 @@ from dataclasses import asdict
 from uuid import NAMESPACE_URL, uuid5
 
 from .news_sources import daily_stories
+from .response_style import EXPLAIN
 from .store import excerpt, now
 from .voice_stream import SpeechChunks
 from .web_evidence import page_evidence
@@ -65,9 +66,7 @@ def web_messages(query, evidence, language, spoken, *, lookup=None, asked_at=Non
         "Give full calendar dates when available. Leave countdown arithmetic to the application. "
         "Report missing or conflicting information rather than guessing. "
         + ("Reply in Turkish. " if language == "tr" else "Reply in English. ")
-        + ("Give one or two conversational sentences. For a release date, give the date and publisher when known. "
-           "Skip commentary about page excerpts or the absence of contradictory evidence." if spoken
-           else "Keep the answer concise.")
+        + ("Use natural spoken sentences. " if spoken else "") + EXPLAIN
     )
     request = {"question": query, "public_lookup": lookup or query, "today": str(local_day(asked_at, zone)),
                "pages": evidence}
@@ -78,7 +77,7 @@ def web_messages(query, evidence, language, spoken, *, lookup=None, asked_at=Non
 def finish_lookup(evidence, sources, failure, text, language, *, emit=None, spoken=False, query="", lookup=None,
                   asked_at=None, zone="UTC"):
     if not supported_answer(text, evidence, lookup or query):
-        text = failure or "I couldn’t verify an answer from the public sources."
+        return {"text": "", "language": language, "sources": sources, "engine": "web_verification_failed"}
     if query:
         text = with_countdown(text, query, local_day(asked_at, zone), language)
     if emit is not None:

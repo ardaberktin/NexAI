@@ -1,17 +1,44 @@
 import re
 from collections import Counter, deque
+from itertools import groupby
 
 from .store import excerpt, normalized, search_prefixes
 
 TOKEN = re.compile(r"[^\W_]+")
 
 
+def table_passage(lines, query, limit):
+    """Keep a relevant table together with its headings, nearby qualifications and context."""
+    terms = search_prefixes(query)
+    best = None
+    for is_table, group in groupby(enumerate(lines), lambda pair: " | " in pair[1]):
+        if not is_table:
+            continue
+        rows = list(group)
+        start, end = rows[0][0], rows[-1][0] + 1
+        block = "\n".join(lines[max(0, start - 1):end + 1])
+        if len(rows) < 3 or len(block) > limit * 3 // 4:
+            continue
+        content = normalized(block)
+        score = sum(term in content for term in terms)
+        if score and (best is None or score > best[0]):
+            best = score, start, block
+    if not best:
+        return None
+    _, start, block = best
+    before = "\n".join(lines[:max(0, start - 1)])
+    context = matching_passage(before, query, limit=limit - len(block) - 3)
+    return context + "\n…\n" + block if context else block
+
+
 def article_passage(text, query, limit=5400):
     """Keep section names and nearby details that fall outside the densest match."""
     if len(text) <= limit or limit < 1800:
         return matching_passage(text, query, limit)
-    main = matching_passage(text, query, limit=limit * 3 // 5)
     lines = text.splitlines()
+    if table := table_passage(lines, query, limit):
+        return table
+    main = matching_passage(text, query, limit=limit * 3 // 5)
     sections = []
     for index, line in enumerate(lines):
         # Do not promote a short sentence from the preceding section to a new heading.

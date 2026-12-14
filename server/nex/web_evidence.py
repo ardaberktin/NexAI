@@ -81,6 +81,12 @@ def page_previews(pages, question):
         preview = {"number": page["number"], "title": page["title"][:115], "excerpt": text[:145]}
         if len(text) > PREVIEW_LENGTH:
             preview["more"] = matching_passage(text[min(640, len(text) // 3):], question, limit=215)
+            # Let the reader compare the actual detail available beyond an article's headline.
+            rows = [line for line in text.splitlines() if " | " in line]
+            if len(rows) >= 3:
+                preview["more"] = "\n".join(rows[:3])[:275]
+            elif sections := [part for part in text.split("\n…\n")[1:] if "\n" in part]:
+                preview["more"] = "\n".join(section[:115] for section in sections[-2:])
         previews.append(preview)
     # Put pages with actual body text before search snippets without hiding either.
     return sorted(previews, key=lambda row: "more" not in row)

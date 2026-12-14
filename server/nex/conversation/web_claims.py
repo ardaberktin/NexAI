@@ -9,10 +9,13 @@ LIST_ENTRY = {
 }
 
 
-def claim_schema(pages, *, quotation, limit=6, include_items=True):
+def claim_schema(pages, *, quotation, limit=6, include_items=True, explain_each=False):
     properties = {"page": {"enum": list(pages)}}
     if quotation:
         properties["quotation"] = {"type": "string"}
+    if explain_each:
+        properties["total"] = {"type": ["integer", "null"], "minimum": 0}
+        properties["coverage"] = {"enum": ["complete", "partial"]}
     if include_items:
         properties["items"] = {"type": "array", "maxItems": MAX_ITEMS, "items": LIST_ENTRY}
     properties["sentence"] = {"type": "string"}
@@ -42,9 +45,24 @@ def render_items(items, passage):
     return text if not text or supported_numbers(text, passage) else None
 
 
-def render_claims(result, pages, *, quotation, approvals=()):
+def consistent_breakdown(claim, items):
+    """Check the model's declared scope without parsing the person's question or generated prose."""
+    total = claim.get("total")
+    if total is not None and (type(total) is not int or total < len(items)):
+        return False
+    if claim.get("coverage") == "partial":
+        return "total" in claim
+    if claim.get("coverage") != "complete" or total is None:
+        return False
+    # A single result is described in the opening sentence.
+    if total <= 1:
+        return not items
+    return len(items) == total and all(entry["detail"].strip() for entry in items)
+
+
+def render_claims(result, pages, *, quotation, approvals=(), explain_each=False):
     claims = result.get("claims")
-    if not isinstance(claims, list) or not 1 <= len(claims) <= 6:
+    if not isinstance(claims, list) or not 1 <= len(claims) <= (1 if explain_each else 6):
         return None
     sentences = []
     for item in claims:
@@ -58,6 +76,8 @@ def render_claims(result, pages, *, quotation, approvals=()):
         items = item.get("items", [])
         details = render_items(items, pages[number]["excerpt"])
         if details is None or (items and approvals):
+            return None
+        if explain_each and not consistent_breakdown(item, items):
             return None
         sentences.append(f"{text.strip()} [{number}]{details}")
     answer = "\n\n".join(sentences)

@@ -47,6 +47,7 @@ class Evidence:
     goal_id: str | None = None
     attachment: str = ""
     recall_cursor: dict | None = None
+    web_coverage: str = "standard"
 
 
 def bounded(value, limit):

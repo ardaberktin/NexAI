@@ -429,6 +429,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
     watch_with_search = goal is not None and "gmail" in evidence and goal.data.get("watch_provider") == "gmail"
     web_only = evidence.keys() == {"web"} and bool(evidence["web"].sources)
     instructions = WEB_ONLY if web_only else WRITE
+    if web_only and not turn.attachments and evidence["web"].web_coverage != "standard":
+        data["web_coverage"] = evidence["web"].web_coverage
     if goal and "gmail" in evidence:
         instructions, data = mail_schedule_reply(data, goal, watch=watch_with_search)
     if clarify:
@@ -528,6 +530,8 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
         instructions, data = task
         if turn.recalled_chat is not None:
             data = data | {"recalled_chat": turn.recalled_chat}
+    if not turn.spoken and (public_conversation or data.get("web_coverage") == "explain_each"):
+        tokens = 1200
     if turn.goal_update and (work := turn.goal_update.get("requested_work")) and not evidence:
         instructions, data = with_preferences(DELIVER_GOAL_REPLY, {
             "question": turn.text, "requested_work": work, "language": turn.language,
@@ -548,8 +552,12 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
     else:
         text = await generate(messages, tokens)
     if repeats_previous_reply(original_context, text):
-        messages = _with_attachments(model_messages(instructions + "\n" + REVIEW_REPLY, data), turn.attachments)
-        text = await generate(messages, tokens)
+        revised_instructions = instructions + "\n" + REVIEW_REPLY
+        if web_only and not turn.attachments:
+            text = await web_draft(revised_instructions, data, generate, tokens)
+        else:
+            messages = _with_attachments(model_messages(revised_instructions, data), turn.attachments)
+            text = await generate(messages, tokens)
     if connected and text and await unsupported_change(text, connected, generate):
         feedback = {"rejected_draft": text, "problem": "A claimed change lacks a successful write receipt. "
                     "Report what the service actually returned and which requested action remains incomplete."}
