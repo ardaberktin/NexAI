@@ -66,10 +66,12 @@ and automatic learning. Proactive engagement is a separate opt-in decision.
    hash-locked `requirements-face.txt` with `--no-deps --require-hashes` and run
    `bash deploy/stage-private-faces.sh "$NEX_DATA/assets"`. Stage dependencies
    separately from an immutable environment. The apps never fetch these assets.
-3. Run `NEX_DATA="$NEX_DATA" bash deploy/stage-qwen-3.5.sh` in the server source
-   tree. Select the matching Qwen model. After a controlled restart, use
-   `python3.12 deploy/probe_vision.py "$XDG_RUNTIME_DIR/nex-live/model.sock"`.
-   It checks reported vision support and two synthetic images. A text-only
+3. On Excalibur, prefer the dedicated worker described below. On hosts that can
+   share the interactive model without delaying speech, use the existing
+   `NEX_DATA="$NEX_DATA" bash deploy/stage-qwen-3.5.sh` and select its Qwen model.
+   After a controlled restart, use
+   `python3.12 deploy/probe_vision.py "$XDG_RUNTIME_DIR/nex-live/model.sock"`
+   for shared mode. It checks vision support and two synthetic images. A text-only
    runtime cannot interpret camera evidence. A paired, enabled Mac relay is a
    fallback only when it reports vision support. Other accounts never use it.
 4. Linux capture requires a V4L2 camera with a primary video node, an operator-configured
@@ -84,10 +86,26 @@ and automatic learning. Proactive engagement is a separate opt-in decision.
 
 ## Runtime and retention
 
-The visual path reuses the local llama.cpp Unix socket, Qwen 3.5 4B and its matching
-F16 projector. Small GPUs can keep the projector on CPU. A separate smaller model
-would consume another allocation and needs its own quality evaluation. A luminance
-grid is cheaper than a second model for deciding when a scene changes. The clients
+The visual path uses local llama.cpp Unix sockets. With the default shared model,
+cancelling a pending response can still leave the interactive model waiting for
+image encoding. For continuous use on Excalibur, use separate CPU inference.
+
+1. Run `NEX_DATA="$NEX_DATA" bash deploy/stage-camera-model.sh 4b` after migration.
+   This verifies existing assets or downloads pinned weights into `assets/vision`.
+   It leaves the interactive projector and model catalog untouched.
+2. Set `Environment=NEX_CAMERA_MODEL=4b` in the live service drop-in. To test the
+   smaller model use `0.8b` in both places. Keep the same storage guards. Restart
+   as part of the approved deployment. The first observation starts a two-thread,
+   low-priority CPU process. It uses a local socket in the private runtime directory
+   and stops after 150 seconds without a request. The worker is shared by the
+   server's accounts. Only an eligible owner can fall back to their own Mac.
+3. While the worker is active, check `deploy/probe_vision.py` against
+   `$XDG_RUNTIME_DIR/nex-live/camera-model.sock` during an idle interval. Budget
+   roughly 5 GiB for 4B or 1.3 GiB for 0.8B based on isolated CPU tests. These are
+   sampled resident sizes, not total host requirements. Check RAM and interactive
+   latency on the intended hardware. The smaller model can miss indirect cues.
+
+A luminance grid detects scene changes. The clients
 sample up to 512 pixels on the long edge, about every eight seconds after motion or
 45 seconds while still. Presence can run once per second. Only the latest pending
 frame per source is kept in memory. A foreground request or voice activity can

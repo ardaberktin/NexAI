@@ -55,6 +55,7 @@ async def lifespan(app):
             DATA, RUNTIME, read_access(DATA)["keys"]["admin"], speech, room, Verifier(assets, RUNTIME),
             models.socket if models else RUNTIME / "model.sock", mac,
             local_model_id=(lambda: models.selected_id) if models else None,
+            camera_profile=os.getenv("NEX_CAMERA_MODEL") if not TEST_LOOPBACK else None,
         )
         app.state.workspaces = workspaces
         await stack.enter_async_context(workspaces.running())

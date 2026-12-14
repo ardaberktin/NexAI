@@ -1,0 +1,2 @@
+# Preserve Excalibur's optional ICU support when rebuilding the Linux dependency pool.
+icukit-pyicu==78.3.1 ; sys_platform == "linux" and platform_machine == "x86_64" and python_version == "3.12"

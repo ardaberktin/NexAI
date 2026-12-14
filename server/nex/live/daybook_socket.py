@@ -11,7 +11,7 @@ MAX_REQUEST = 4_194_304
 
 
 @asynccontextmanager
-async def daybook_socket(path, dialogue):
+async def daybook_socket(path, dialogue, *, camera=None):
     async def complete(reader, writer):
         try:
             async with asyncio.timeout(115) as deadline:
@@ -28,7 +28,7 @@ async def daybook_socket(path, dialogue):
                 if messages.thinking is not None:
                     deadline.reschedule(asyncio.get_running_loop().time() + CHAT_MODEL_TIMEOUT)
                 if body.get("observation") is True:
-                    text = await vision_text(dialogue, messages, body["max_tokens"])
+                    text = await vision_text(dialogue, messages, body["max_tokens"], camera=camera)
                     writer.write(json.dumps({"text": text}).encode() + b"\n")
                     await writer.drain()
                     return
