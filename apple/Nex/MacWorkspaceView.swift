@@ -5,6 +5,7 @@ struct MacWorkspaceView<Content: View>: View {
     @ObservedObject var model: Controller
     @ObservedObject var chats: WorkspaceChats
     let creatingImage: Bool
+    @State private var pageSearch = ""
     @State private var dialogs = ChatDialogs()
     private enum Destination: Hashable {
         case tab(WorkspaceTab)
@@ -72,7 +73,10 @@ struct MacWorkspaceView<Content: View>: View {
     }
 
     private var destination: Binding<Destination?> {
-        Binding(get: { selection == .chat ? .chat(chats.selected) : .tab(selection) }, set: { item in
+        Binding(get: {
+            if selection == .pages { return nil }
+            return selection == .chat ? .chat(chats.selected) : .tab(selection)
+        }, set: { item in
             switch item {
             case .tab(let tab): selection = tab
             case .chat(let thread): open(thread)
@@ -102,6 +106,9 @@ struct MacWorkspaceView<Content: View>: View {
                     rows([.daybook, .activities, .feed, .ideas, .goals])
                 }
                 Section("Library") { rows([.files, .memory, .archive]) }
+                if model.workspaceFeatures?[.pages] == true, model.privacy.connected {
+                    PageDirectory(search: $pageSearch)
+                }
                 Section("Side chats") {
                     Button("New side chat", systemImage: "square.and.pencil") { dialogs.creating = true }
                         .buttonStyle(.plain)
@@ -111,6 +118,7 @@ struct MacWorkspaceView<Content: View>: View {
                     ForEach(chats.directory?.sides ?? []) { chatRow($0) }
                 }
             }
+            .modifier(PageDirectorySync(model: model, search: pageSearch))
             .modifier(ChatManagement(model: model, chats: chats, dialogs: $dialogs, open: open))
             .listStyle(.sidebar)
             .accessibilityLabel("Workspace navigation")

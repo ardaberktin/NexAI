@@ -13,10 +13,12 @@ def make_turn(identifier, device, text, preference, zone, *, asked_at=None, **kw
     return Turn(identifier, device, text, preference, zone, anchor or datetime.now(UTC), **kwargs)
 
 
-def generator(assistant, turn):
+def generator(assistant, turn, *, page=False):
     config = assistant.settings.read() if assistant.settings else {}
 
     options = {"thinking": turn.thinking} if turn.thinking is not None else {}
+    if page:
+        options["page"] = True
 
     async def generate(messages, tokens, *, on_delta=None):
         messages = messages_for_mode(messages, turn.thinking_mode)
@@ -34,7 +36,7 @@ def select(assistant, turn, *, recall=None):
 
 
 def execute(assistant, turn, plan, *, playback=None, **options):
-    generate = generator(assistant, turn)
+    generate = generator(assistant, turn, page=any(tool["name"] == "pages" for tool in plan.tools))
 
     async def stream_answer(messages, tokens, history, *, reviewed=None):
         if reviewed:

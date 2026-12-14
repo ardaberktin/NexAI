@@ -95,15 +95,19 @@ class PersonalFiles:
         return {"name": name, "markdown": data.decode(), "revision": hashlib.sha256(data).hexdigest(),
                 "modified": time_key(modified)}
 
-    def current(self, anchor):
-        found = self.read("now")
+    @staticmethod
+    def fresh_context(markdown, anchor):
         kept = []
-        for part in SECTIONS.split(found["markdown"]):
+        for part in SECTIONS.split(markdown):
             lifetime = FRESHNESS.get(section_title(part))
             observed = signal_time(part) if lifetime else None
             if observed is None or anchor - observed < lifetime:
                 kept.append(part)
-        text = "".join(kept)
+        return "".join(kept)
+
+    def current(self, anchor):
+        found = self.read("now")
+        text = self.fresh_context(found["markdown"], anchor)
         if text != found["markdown"]:
             self.write(self.path("now"), text.rstrip() + "\n")
             return self.read("now")

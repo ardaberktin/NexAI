@@ -15,6 +15,7 @@ private struct WorkspaceRoot: View {
     @ObservedObject var model: Controller
     @ObservedObject var privacy: AppPrivacy
     private var picture: NexPicture { model.picture }
+    @StateObject private var pages = WorkspacePages()
     @StateObject private var chats = WorkspaceChats()
     private var chat: WorkspaceChat { chats.active }
     @State private var tab = WorkspaceTab.chat
@@ -28,10 +29,17 @@ private struct WorkspaceRoot: View {
     @State private var selectedGoal: String?
 
     private var availableTabs: [WorkspaceTab] {
-        WorkspaceTab.allCases.filter { $0.isAvailable(in: model.workspaceFeatures) }
+        WorkspaceTab.allCases.filter { $0 != .pages && $0.isAvailable(in: model.workspaceFeatures) }
     }
 
-    private var selection: WorkspaceTab { availableTabs.contains(tab) ? tab : .chat }
+    private var pagesAvailable: Bool {
+        privacy.unlocked && privacy.connected && model.workspaceFeatures?[.pages] == true
+    }
+
+    private var selection: WorkspaceTab {
+        if pagesAvailable, pages.selection != nil { return .pages }
+        return availableTabs.contains(tab) ? tab : .chat
+    }
 
     private var creatingImage: Bool {
         privacy.unlocked && privacy.connected && privacy.items.contains {
@@ -42,6 +50,14 @@ private struct WorkspaceRoot: View {
     var body: some View {
         windowContent
             .environmentObject(picture)
+            .sheet(item: $pages.editor) { target in
+                if pagesAvailable {
+                    PageEditor(model: model, pages: pages, target: target)
+                }
+            }
+            .onChange(of: pagesAvailable) { _, available in
+                if !available { pages.reset() }
+            }
             .modifier(AvatarStatus(model: model, chat: chat, creatingImage: creatingImage))
             .task(id: privacy.unlocked && privacy.connected && scene == .active) {
                 guard privacy.unlocked, privacy.connected else { picture.clear(); return }
@@ -53,6 +69,7 @@ private struct WorkspaceRoot: View {
                 privateInbox.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
             }
             #endif
+            .environmentObject(pages)
             .sheet(item: $goalDraft) { draft in
                 GoalEditor(model: model, draft: draft) { goal in openGoal(goal.id) }
             }
@@ -71,6 +88,7 @@ private struct WorkspaceRoot: View {
             }
             .onReceive(privacy.$items) { chats.reconcilePrivate($0) }
             .onChange(of: privacy.generation) {
+                pages.reset()
                 chats.clearPrivateReplies()
                 model.stopPrivateChatSpeech()
             }
@@ -79,7 +97,7 @@ private struct WorkspaceRoot: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .nexOpenInbox)) { _ in
                 chats.select(.main)
-                tab = .chat
+                selectTab(.chat)
                 if privacy.connected { Task { await chat.load(model) } }
             }
             .task(id: privacy.connected) { await privacy.observeInbox(model) }
@@ -172,6 +190,10 @@ private struct WorkspaceRoot: View {
                               openGoal: openGoal, openActivities: openActivities, pair: openSettings,
                               openMainChat: { chats.select(.main) })
                 .id(ObjectIdentifier(chat))
+        case .pages:
+            if let opening = pages.active {
+                PageDetailView(model: model, opening: opening).id(opening)
+            }
         case .daybook:
             DaybookView(model: model, openSettings: openSettings)
                 .id(model.workspaceFeatureEnabled(.activities))
@@ -200,6 +222,7 @@ private struct WorkspaceRoot: View {
 
     private func selectTab(_ item: WorkspaceTab) {
         guard availableTabs.contains(item) else { return }
+        pages.close()
         if item == .goals && tab == .goals { selectedGoal = nil }
         if item == .activities && tab != .activities { activityDate = Calendar.current.startOfDay(for: .now) }
         tab = item
@@ -207,18 +230,18 @@ private struct WorkspaceRoot: View {
 
     private func openActivities(_ date: Date) {
         guard availableTabs.contains(.activities) else { return }
+        selectTab(.activities)
         activityDate = Calendar.current.startOfDay(for: min(date, .now))
-        tab = .activities
     }
 
     private func compose(_ text: String) {
         chat.draft = text
-        tab = .chat
+        selectTab(.chat)
     }
 
     private func openGoal(_ identifier: String) {
         guard availableTabs.contains(.goals) else { return }
-        tab = .goals
+        selectTab(.goals)
         selectedGoal = identifier
     }
 

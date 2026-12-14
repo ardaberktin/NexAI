@@ -52,7 +52,7 @@ def tool_object(name, scheduled, goal_type, goal_frequency, goal_start_mode, sou
                 "required": ["name", "arguments"], "additionalProperties": False}
     options = SCHEDULED_FIELDS if scheduled and name in SCHEDULED_FIELDS else OPTIONS
     fields = set(options.get(name, ())) - {"watch_provider"}
-    if name not in {"clock", "manage_goal", "screen", "past_questions", "mail_reminder", "unavailable_account_action"}:
+    if name not in {"clock", "manage_goal", "pages", "screen", "past_questions", "mail_reminder", "unavailable_account_action"}:
         fields.add("query")
     properties = {"name": {"const": name}} | {field: argument_schema(name, field) for field in sorted(fields)}
     required = [field for field in REQUIRED.get(name, ()) if field in fields]

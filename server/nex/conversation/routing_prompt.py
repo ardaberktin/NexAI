@@ -15,7 +15,7 @@ GENERAL_CAPABILITIES = {
 }
 DEDICATED_WORKFLOWS = {
     "answer", "clarify", "clock", "schedule", "recurring", "check_in", "mail_watch", "mail_check_and_watch", "document",
-    "edit", "delete", "manage", "complete", "keep", "inspect", "pause", "resume",
+    "edit", "delete", "manage", "complete", "keep", "inspect", "pause", "resume", "pages",
 }
 GOAL_MANAGEMENT = {"edit", "delete", "complete", "keep", "manage", "inspect", "pause", "resume"}
 
@@ -112,7 +112,7 @@ async def needs_more_evidence(history, question, generate):
 ROUTE_CAPABILITIES = """
 answer = stable general knowledge, conceptual explanations, writing, conversation, or the device's clock or date.
 web = verify public details and current information.
-nex_help = explain how to use Nex goals, reminders, app locking, Private Chat or Chat thinking when the user asks about Nex.
+nex_help = explain how to use Nex Pages, goals, reminders, app locking, Private Chat or Chat thinking.
 clarify = an essential detail or the requested action is unclear. A personal situation alone does not authorize monitoring.
 """
 WEATHER_MENU = "weather = outdoor conditions now, earlier, or in the future.\n"
@@ -139,6 +139,9 @@ mail_check_and_watch = check existing inbox email now and keep monitoring for ma
 Use gmail for an existing inbox search alone. Physical mail uses check_in when the user wants a reminder.
 recurring = a NEW reminder or report at a fixed cadence for a subject other than checking for new inbox email. check_in = remind or ask later whether a personal outcome or physical delivery occurred (including waiting for postal mail).
 document = create a PDF now or later, or add, change, or turn off a saved goal's PDF attachments. PDF advice uses answer.
+pages = create, find, open, inspect, revise or refresh a personal Nex Page or interactive mini-app.
+Select pages alone, including follow-up edits or a Page using connected data or buttons. Reading a public
+webpage uses web or browser. A request for information alone uses the requested source.
 edit, delete, complete, keep = change a saved goal, cancel it, report a fulfilled outcome, or report it pending.
 inspect = read the current settings or task of a saved goal. pause/resume = suspend or restart its schedule.
 manage = respond to a clarification about which existing goal to change.
@@ -198,6 +201,7 @@ Use the named connected tool for a request directed at that connection, includin
 General explanations about a domain can use answer without looking up the user's actual data.
 For a future lookup, choose schedule for one run or recurring for a fixed cadence such as every Friday.
 For a report with a PDF attachment, choose document. Use the tool itself when the user wants its result now.
+For an interactive Nex Page that uses the tool, select pages alone and defer its setup to the private workflow.
 """
 
 

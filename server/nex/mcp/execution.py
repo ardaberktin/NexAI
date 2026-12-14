@@ -53,15 +53,19 @@ def live_tool(tools, advertised, secrets):
     return tool
 
 
-def execute(store, call, *, scheduled=False, approval=None, write_run=None):
+def execute(store, call, *, scheduled=False, approval=None, write_run=None, read_only=False):
     validate_call(call)
     alias, arguments = call["name"], call["arguments"]
     if entry := write_tools.ACTIONS.get(alias):
+        if read_only:
+            raise MCPError("A read-only binding cannot dispatch a connected account write.")
         return write_tools.execute(store.root, entry, call, scheduled=scheduled, approval=approval, write_run=write_run)
     with store.connect() as db:
         connection, advertised = current_tool(db, alias, scheduled=scheduled)
         review = processing.needed(db, store.root, connection, advertised)
     if not advertised.read_only:
+        if read_only:
+            raise MCPError("The connected tool no longer declares read-only access.")
         if approval is None or not approval.matches(advertised, connection.permission(advertised)):
             raise MCPError("This MCP tool requires authorization for the requested operation.")
         if scheduled and write_run is None:

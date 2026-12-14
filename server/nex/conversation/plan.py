@@ -194,8 +194,8 @@ def validate_context(turn, plan):
             named = re.compile(r"(?<!\w)" + re.escape(city.strip()) + r"(?!\w)", re.IGNORECASE)
             if not weather_city(city) or not any(named.search(text) for text in utterances):
                 raise ValueError("Omit query for local weather. Only copy a city named by the user.")
-    if turn.journal and any(tool["name"] not in {"daybook", "create_pdf"} for tool in plan.tools):
-        raise ValueError("Use daybook for journal facts and create_pdf for a requested file.")
+    if turn.journal and any(tool["name"] not in {"daybook", "create_pdf", "pages"} for tool in plan.tools):
+        raise ValueError("Use daybook for journal facts, pages for a Nex Page or create_pdf for a requested file.")
 
 
 async def choose(turn, generate, *, recall=None):
@@ -228,7 +228,7 @@ async def choose_capabilities(turn, generate, data, recall):
         if workflow == "model_unavailable":
             return Plan((), "model_unavailable")
         turn.mcp_tools = matches
-        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document", "clarify", "clarify_source"}:
+        if matches and workflow in {"general", "mixed", "schedule", "recurring", "document", "pages", "clarify", "clarify_source"}:
             if turn.preference == "auto" and language in ("en", "tr"):
                 turn.resolved_language = language
             mcp_route = Route(workflow, frozenset(matches) if workflow in {"general", "mixed"} else frozenset(), required_reads=required)
@@ -258,6 +258,9 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if route is None:
         return Plan((), "invalid_goal_plan")
     label = route.label
+    if label == "pages":
+        # Page names, content and capabilities become available only after the private handoff.
+        return Plan(({"name": "pages"},))
     if label == "mail_reminder" and not turn.journal:
         return Plan(({"name": "mail_reminder"},))
     if turn.spoken and label == "local_conditions":
@@ -313,7 +316,7 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
         return await plan_clock(turn, data, generate)
     if label == "document" and not turn.journal:
         return await select_document(turn, generate, data)
-    names = {"daybook", "create_pdf"} if turn.journal else route.tools or PLANNING_TOOLS | turn.mcp_tools.keys()
+    names = {"daybook", "create_pdf", "pages"} if turn.journal else route.tools or PLANNING_TOOLS | turn.mcp_tools.keys()
     setting_change = bool(route.tools & PREFERENCE_TOOLS)
     if setting_change:
         names = names | PREFERENCE_TOOLS

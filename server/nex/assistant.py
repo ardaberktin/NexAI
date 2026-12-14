@@ -34,9 +34,12 @@ class Assistant:
         return chat(self, request_id, device, query, preference, zone, journal=journal, lookup_only=lookup_only)
 
     def generate_conversation(self, messages, config, language, limit, on_speech, *, use_warm, temperature=None,
-                              thinking=None, on_delta=None):
+                              thinking=None, on_delta=None, page=False):
         if self.engines is None:
             return None
+        if page:
+            with self.interactive:
+                return self.engines.generate_page(messages, limit)
         chunks = SpeechChunks(on_speech) if on_speech is not None else None
         streamed = False
 

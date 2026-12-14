@@ -10,11 +10,12 @@ struct WorkspaceFeatureSettings: View {
                 Toggle(isOn: binding(for: feature)) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(feature.title)
-                        Text(feature.detail).font(.caption).foregroundStyle(.secondary)
+                        Text(feature == .pages && model.workspaceFeatures?.supportsPages == false
+                             ? "Update the Excalibur service to use Pages." : feature.detail).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .disabled(model.workspaceFeatures == nil || model.status == nil || model.statusUnavailable ||
-                          model.savingWorkspaceFeature)
+                          model.savingWorkspaceFeature || (feature == .pages && model.workspaceFeatures?.supportsPages != true))
             }
             if model.savingWorkspaceFeature {
                 ProgressView("Saving workspace settings…").controlSize(.small)
@@ -24,7 +25,7 @@ struct WorkspaceFeatureSettings: View {
             Text("Workspace features")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("All five start on. Turning a feature off hides its tab and pauses its work on both devices. Chat and Files are always available.")
+                Text("All features start on. Turning a feature off hides it and pauses its work on both devices. Chat and Files are always available.")
                 if model.serverProfile == nil {
                     Text("Sign in to Nex to change these settings.")
                 } else if model.statusUnavailable || model.status == nil {
@@ -59,6 +60,7 @@ private extension WorkspaceFeature {
         case .feed: "Feed"
         case .ideas: "Ideas"
         case .goals: "Goals"
+        case .pages: "Pages"
         }
     }
 
@@ -69,6 +71,7 @@ private extension WorkspaceFeature {
         case .feed: "Daily news editions and saved stories."
         case .ideas: "Suggested prompts and actions."
         case .goals: "Goal tracking, Gmail and Calendar watches, timed reminders, alarms, and timers."
+        case .pages: "Personal apps, their editor and scheduled data updates."
         }
     }
 }

@@ -17,7 +17,7 @@ CHAT_MODEL_TIMEOUT = 120
 HISTORY_FIELDS = ("history", "recent", "earlier_answers", "conversation")
 EVIDENCE_FIELDS = ("tools", "evidence", "cited_pages", "other_tools", "recalled_chat", "active_memory", "goal_state")
 EXCERPT_FIELDS = {"body", "content", "excerpt", "preview", "text", "note"}
-RECEIPT_TOOLS = {"clock", "create_pdf", "goal", "manage_goal", "save_memory", "weather_city"}
+RECEIPT_TOOLS = {"clock", "create_pdf", "goal", "manage_goal", "pages", "save_memory", "weather_city"}
 IMAGE_TOKEN_ESTIMATE = 512
 
 

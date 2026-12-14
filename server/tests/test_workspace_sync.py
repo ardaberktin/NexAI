@@ -41,7 +41,8 @@ class WorkspaceSyncTests(HostedAccountFixture):
 
     def test_feature_switches_are_shared_and_keep_chat_and_files_available(self):
         features = {"daybook": "/v2/daybook?day=2026-11-20", "activities": "/v2/activities?current=1",
-                    "feed": "/v2/workspace/feed", "ideas": "/v2/workspace/ideas", "goals": "/v2/workspace/goals"}
+                    "pages": "/v2/workspace/pages", "feed": "/v2/workspace/feed",
+                    "ideas": "/v2/workspace/ideas", "goals": "/v2/workspace/goals"}
         states = dict.fromkeys(features, True)
         self.assertEqual(self.request("iphone", FEATURE_SETTINGS), states)
         self.request("unpaired", FEATURE_SETTINGS, {"feature": "ideas", "enabled": False}, "PUT", status=401)

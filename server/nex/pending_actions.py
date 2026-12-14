@@ -159,7 +159,7 @@ class PendingActions:
                 return _row_dict(row)
             return self.finish(db, row, receipt)
 
-    def execute_approved(self, action):
+    def execute_approved(self, action, *, write_run=None):
         scheduled = action["source_type"] == "goal"
         call = {"name": action["tool_alias"], "arguments": action["arguments"]}
         try:
@@ -172,7 +172,7 @@ class PendingActions:
             if scheduled:
                 return execute(self.store, call, scheduled=True, approval=approval,
                                write_run=deferred_writes.ApprovedGoalWrite(self.store, action["id"]))
-            return execute(self.store, call, scheduled=False, approval=approval)
+            return execute(self.store, call, scheduled=False, approval=approval, write_run=write_run)
         except (MCPError, ValueError) as exc:
             return {"status": "error", "detail": str(exc)}
 

@@ -73,15 +73,19 @@ struct PrivateAnswerActions: View {
     let model: Controller
     @ObservedObject var privacy: AppPrivacy
     let allowsDismissal: Bool
+    var presentDraft: ((String) -> Void)? = nil
 
     var body: some View {
+        if let page = item.page, privacy.connected, model.workspaceFeatures?[.pages] == true {
+            PageReceiptButton(link: page, presentDraft: presentDraft)
+        }
         if item.state == "pending" && privacy.resolvingRequest != item.id {
             Button("Show private answer") {
                 Task { await privacy.resolve(item, model: model) }
             }
             .buttonStyle(.borderedProminent)
             .disabled(!privacy.connected || privacy.resolvingRequest != nil)
-        } else if item.state == "failed", item.clockAlert != nil {
+        } else if item.state == "failed", item.clockAlert != nil || item.page != nil {
             Text("Reply unavailable").font(.caption).foregroundStyle(.secondary)
         } else if item.state == "failed" {
             Text("This request could not be completed. Ask again.")

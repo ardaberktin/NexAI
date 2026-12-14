@@ -72,6 +72,7 @@ struct DaybookConversationSheet: View {
 
 struct DaybookAskSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var pages: WorkspacePages
     @ObservedObject var model: Controller
     @ObservedObject private var privacy: AppPrivacy
     let context: DaybookContext
@@ -81,6 +82,7 @@ struct DaybookAskSheet: View {
     @State private var error: String?
     @State private var asking = false
     @State private var lastRequest: (text: String, id: String)?
+    @State private var pageDraft: PageEditorTarget?
 
     private var live: Bool { model.liveContext == context && model.liveState != nil }
 
@@ -132,6 +134,13 @@ struct DaybookAskSheet: View {
         .sheet(item: $source) { item in
             SourceSheet(item: item, model: model)
         }
+        .sheet(item: $pageDraft) { target in
+            if privacy.unlocked, privacy.connected, model.workspaceFeatures?[.pages] == true {
+                PageEditor(model: model, pages: pages, target: target)
+            }
+        }
+        .onChange(of: privacy.generation) { pageDraft = nil }
+        .onChange(of: model.workspaceFeatures?[.pages]) { pageDraft = nil }
         .onDisappear { model.endDaybookVoice(context) }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 370)
@@ -141,7 +150,9 @@ struct DaybookAskSheet: View {
     @ViewBuilder private var answerContent: some View {
         if !live, let response, let item = privacy.items.first(where: { $0.id == response.id }) {
             if let text = item.answer { message(text, sources: item.sources) }
-            PrivateAnswerActions(item: item, model: model, privacy: privacy, allowsDismissal: true)
+            PrivateAnswerActions(item: item, model: model, privacy: privacy, allowsDismissal: true) { id in
+                pageDraft = PageEditorTarget(id: id, creating: false)
+            }
         } else if let answer = live ? model.reply : response?.reply {
             message(answer.text, sources: answer.sources)
         }

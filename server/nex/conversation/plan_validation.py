@@ -40,7 +40,7 @@ class Plan:
 
 def validate_fields(name, tool):
     allowed = {"name"} | OPTIONS.get(name, set())
-    if name not in {"clock", "mail_reminder", "unavailable_account_action"}:
+    if name not in {"clock", "pages", "mail_reminder", "unavailable_account_action"}:
         allowed.add("query")
     if tool.keys() - allowed:
         raise ValueError(f"{name} only accepts these fields: {', '.join(sorted(allowed))}.")
@@ -144,12 +144,14 @@ def validated(tools, *, modes=AUTOMATIC):
         raise ValueError("Omit tools disabled by the user's Chat controls.")
     if missing := modes.required - names:
         raise ValueError(f"Include the tools requested for immediate execution: {', '.join(sorted(missing))}.")
-    if modes.required and names == {"web", "create_image"}:
-        return Plan(tuple(sorted(tools, key=lambda tool: tool["name"] != "web")))
+    if modes.required and names <= {"web", "create_image", "pages"}:
+        order = ("web", "create_image", "pages")
+        return Plan(tuple(sorted(tools, key=lambda tool: order.index(tool["name"]))))
     mail_check_and_watch = names == {"gmail", "goal"} and any(
         tool.get("watch_provider") == "gmail" and "target" not in tool for tool in tools
     )
-    exclusive = {"create_image", "screen", "goal", "manage_goal", "save_memory", "weather_city", "clock", "mail_reminder", "unavailable_account_action"}
+    exclusive = {"create_image", "screen", "goal", "manage_goal", "pages", "save_memory", "weather_city",
+                 "clock", "mail_reminder", "unavailable_account_action"}
     if len(names) > 1 and names & exclusive and not mail_check_and_watch:
         raise ValueError("Request a change or a screen inspection on its own.")
     return Plan(tuple(tools))

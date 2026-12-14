@@ -194,7 +194,7 @@ struct ModelStatus: Decodable {
 }
 
 enum WorkspaceFeature: String, CaseIterable, Identifiable {
-    case daybook, activities, feed, ideas, goals
+    case daybook, activities, feed, ideas, goals, pages
 
     var id: Self { self }
 }
@@ -211,7 +211,8 @@ struct WorkspaceFeatures: Codable, Equatable {
         try container.encode(values)
     }
 
-    subscript(feature: WorkspaceFeature) -> Bool { values[feature.rawValue] ?? true }
+    var supportsPages: Bool { values["pages"] != nil }
+    subscript(feature: WorkspaceFeature) -> Bool { values[feature.rawValue] ?? (feature != .pages) }
 }
 
 struct ChatPrivacy: Decodable, Equatable {

@@ -1,0 +1,164 @@
+"""Exercise bounded local authoring using disposable Pages and synthetic account grants."""
+
+import asyncio
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import AsyncMock, Mock, patch
+
+from nex.accounts.credentials import Credentials
+from nex.mcp.tool import Tool
+from nex.models import Engines, ModelError
+from nex.pages.author import author_draft
+from nex.pages.definition import validate
+from nex.pages.prompts import AUTHOR, DESIGN, FILES
+from nex.settings import Settings
+from nex.store import Store
+from nex.workspace_features import update
+from test_account_writes import write_grant
+
+DOC = validate({"title": "New"})
+PLAN = {"mode": "draft", "title": "Alternative timeline", "icon": "clock", "message": "Preview the timeline.",
+        "brief": "Compare activity periods to Daybook entries.", "files": list(FILES)}
+HTML = '<main id="timeline"></main>'
+CSS = "main {display: grid}"
+
+
+class PageAuthorTests(unittest.TestCase):
+    def setUp(self):
+        self.store = Store(self.enterContext(TemporaryDirectory()), 0, 2**20)
+
+    def draft(self, question, results, *, doc=DOC, history=(), diagnostic=""):
+        self.generate = AsyncMock(side_effect=[json.dumps(value) if value is not None else None for value in results])
+        return asyncio.run(author_draft(self.store, doc, question, history, self.generate, diagnostic=diagnostic))
+
+    def step(self, number):
+        messages, tokens = self.generate.await_args_list[number].args
+        self.assertTrue(messages.response_format)
+        self.assertLessEqual(tokens, 2400)
+        return messages[0]["content"], json.loads(messages[1]["content"])
+
+    def test_generated_daybook_repair_stays_in_one_file_then_css_only_edit(self):
+        bindings = [{"id": "journal", "source": "daybook", "date": "today"},
+                    {"id": "periods", "source": "activities", "date": "today", "limit": 200}]
+        plan = PLAN | {"bindings": bindings, "frequency_minutes": 60}
+        script = "nex.onData(() => document.querySelector('#timeline').textContent = nex.data.journal.total)"
+        question = "Chart my daybook and activities with hourly updates."
+        doc, reply = self.draft(question, [
+            plan | {"frequency_minutes": -1}, plan, {"source": '<p onclick="go()">Go</p>'},
+            {"source": HTML}, {"source": CSS}, {"source": script},
+        ])
+        self.assertEqual(reply, plan["message"])
+        self.assertEqual(json.loads(doc["bindings_json"]), bindings)
+        self.assertEqual(doc["javascript"], script)
+        self.assertEqual(self.step(1)[0], DESIGN)
+        self.assertIn("validation_error", self.step(1)[1])
+        self.assertEqual(self.step(3)[0], AUTHOR)
+        self.assertIn("addEventListener", self.step(3)[1]["validation_error"])
+        self.assertEqual(self.step(4)[1]["related_files"]["html"], HTML)
+        self.assertIn("category", self.step(5)[1]["contracts"]["activities"])
+        history = [{"role": "user", "text": question}, {"role": "assistant", "text": reply}]
+        new, _ = self.draft("Improve contrast.", [PLAN | {"files": ["css"]}, {"source": "main{color:black}"}],
+                            doc=doc, diagnostic="Low contrast", history=history)
+        self.assertEqual(self.step(0)[1]["history"], history)
+        self.assertEqual(self.step(1)[1]["diagnostic"], "Low contrast")
+        self.assertEqual(new, doc | {"css": "main{color:black}"})
+
+    def test_important_mail_authoring_gets_only_enabled_controls_and_no_credentials(self):
+        write_grant(Credentials(self.store.root), "google", {"gmail": False})
+        binding = {"id": "important", "source": "gmail", "priority": True}
+        plan = PLAN | {"title": "Important", "bindings": [binding], "actions": [{"id": "send", "tool": "send_email"}]}
+        with patch("nex.accounts.http.request") as dispatch:
+            doc, _ = self.draft("Build a dashboard of priority emails with a send button.", [
+                plan, {"source": HTML}, {"source": CSS}, {"source": "const rows = nex.data.important?.items ?? [];"},
+            ])
+            dispatch.assert_not_called()
+        self.assertEqual(json.loads(doc["bindings_json"]), [binding])
+        self.assertEqual(set(self.step(0)[1]["action_tools"]), {"send_email"})
+        self.assertIn("to", self.step(3)[1]["contracts"]["send_email"]["fields"])
+        self.assertNotIn("fixture-token", str(self.generate.await_args_list))
+        self.assertNotIn("access_token", str(self.generate.await_args_list))
+
+    def test_web_binding_repairs_from_literal_request_without_using_prior_private_terms(self):
+        plan = PLAN | {"title": "Research", "bindings": [{"id": "papers", "source": "web", "query": "ice shelves"}]}
+        rejected = plan | {"bindings": [{"id": "papers", "source": "web", "query": "prior secret"}]}
+        with patch("nex.web_search.lookup") as lookup:
+            doc, _ = self.draft("Give me a cited workspace for ice shelves.", [
+                rejected, plan, {"source": HTML}, {"source": CSS},
+                {"source": "const sources = (nex.data.papers?.items ?? []).map(item => item.url);"},
+            ], history=[{"role": "assistant", "text": "prior secret"}])
+            lookup.assert_not_called()
+        self.assertIn("validation_error", self.step(1)[1])
+        self.assertIn("url", self.step(-1)[1]["contracts"]["web"])
+        self.assertEqual(json.loads(doc["bindings_json"]), plan["bindings"])
+
+    def test_read_only_mcp_is_not_an_action_and_private_arguments_are_blocked(self):
+        tool = Tool("titles", "List books", {"properties": {"city": {"type": "string"}}, "required": ["city"]}, True)
+        alias = tool.alias("bookshop")
+        with patch("nex.pages.planning.catalog", return_value={alias: ("Books", tool)}):
+            for change in ({"actions": [{"id": "archive", "tool": alias}]},
+                           {"bindings": [{"id": "books", "source": alias, "arguments": {"city": "unrelated"}}]}):
+                with self.assertRaises(ValueError):
+                    self.draft("Make a bookshop app for Vancouver.", [PLAN | change] * 2)
+                self.assertEqual(self.generate.await_count, 2)
+
+    def test_disabled_or_unavailable_sources_can_prompt_a_clarification(self):
+        update(self.store, "activities", False)
+        prompt = "Do you want a journal without activity periods?"
+        doc, message = self.draft("Chart activities", [
+            PLAN | {"bindings": [{"id": "chart", "source": "activities"}]},
+            {"mode": "clarify", "message": prompt},
+        ])
+        self.assertNotIn("activities", self.step(0)[1]["sources"])
+        self.assertNotIn("gmail", self.step(0)[1]["sources"])
+        self.assertEqual(doc, DOC)
+        self.assertEqual(message, prompt)
+        self.assertEqual(self.generate.await_count, 2)
+
+    def test_large_handwritten_file_is_patched_only_at_a_unique_anchor(self):
+        anchor = "main{color:navy}"
+        original = "p{color:blue}" * 300 + anchor + "li{color:gray}" * 900
+        doc = validate(DOC | {"html": HTML, "css": original})
+        result, _ = self.draft("Give the main area black text.", [
+            PLAN | {"files": ["css"]}, {"sections": [2]},
+            {"replacements": [{"before": "color", "after": "wrong"}]},
+            {"replacements": [{"before": anchor, "after": "main{color:black}"}]},
+        ], doc=doc)
+        self.assertNotIn(original, str(self.generate.await_args_list))
+        self.assertIn("validation_error", self.step(-1)[1])
+        self.assertEqual(result["css"], original.replace(anchor, "main{color:black}"))
+
+
+class PageModelTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.settings = Settings(root)
+        self.settings.values.update(llama_server="local", use_mac_model=True)
+        self.engines = Engines(self.settings, root / "runtime")
+        self.engines.generate = Mock()
+        self.engines.generate_warm = Mock(return_value=None)
+
+    def test_local_first_and_authorized_fallback_uses_per_call_config(self):
+        self.engines.generate.side_effect = ["local", ModelError("interrupted"), "mac"]
+        self.assertEqual(self.engines.generate_page([], 80), "local")
+        self.engines.generate_warm.assert_not_called()
+        self.assertEqual(self.engines.generate_page([], 80), "mac")
+        calls = self.engines.generate.call_args_list
+        self.assertEqual([self.engines.route(call.args[2]) for call in calls], ["server", "server", "mac"])
+        self.assertEqual(self.engines.route(self.settings.read()), "server")
+
+    def test_no_direct_relay_for_hosted_or_disabled_mac(self):
+        self.engines.generate.side_effect = ModelError("unavailable")
+        for hosted in (True, False):
+            self.engines.allow_mac = not hosted
+            self.settings.values["use_mac_model"] = hosted
+            self.assertIsNone(self.engines.generate_page([], 120))
+        self.assertEqual(self.engines.generate.call_count, 2)
+
+    def test_managed_daemon_owns_the_local_then_relay_decision(self):
+        self.engines.managed_live = Mock(return_value=True)
+        self.engines.generate_warm.return_value = "daemon"
+        self.assertEqual(self.engines.generate_page([], 80), "daemon")
+        self.engines.generate_warm.assert_called_once_with([], 80, temperature=0, thinking=False)
+        self.engines.generate.assert_not_called()

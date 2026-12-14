@@ -18,6 +18,12 @@ enum ChatAccess: String {
 }
 
 struct PrivateAnswer: Decodable, Identifiable, Equatable {
+    struct PageLink: Decodable, Equatable {
+        let id: String
+        let title: String
+        let draft: Bool
+    }
+
     let id: String
     let device: String
     let question: String
@@ -37,6 +43,7 @@ struct PrivateAnswer: Decodable, Identifiable, Equatable {
     var imageRequest: Bool? = nil
     var privateMessage: Bool? = nil
     var privacyRule: String? = nil
+    var page: PageLink? = nil
     var pdfAttachment: NexArtifact? = nil
 
     var isCreatingImage: Bool { state == "working" && imageRequest == true }

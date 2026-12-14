@@ -21,12 +21,36 @@ The production app listeners bind to the Tailscale IPv4 address and Linux interf
 | Typed Chat | `apple/Nex/ArchiveAccess.swift`, `server/nex/http_api.py`, `server/nex/privacy/public.py` | Build a turn with request, history and device time. Plan tools, check disclosure policy, then compose from completed tool results or queue a private request. |
 | Live voice | `apple/Nex/LiveConversation.swift`, `server/nex/live/service.py`, `server/nex/live/session.py` | Stream audio, recognize turn boundaries, transcribe, and reuse the planner and composer through `live/public_reply.py`. Stream generated speech when allowed. |
 | Recorded audio and voice | `apple/Nex/Capture.swift`, `apple/Nex/Spool.swift`, `server/nex/worker.py` | Recover and queue audio segments on device. Upload by ID and record it durably. Transcribe, index, generate notes, and route recognized requests to the same conversation flow. |
+| Pages | `apple/Nex/WorkspacePages.swift`, `server/nex/pages/` | Use private assistant turns or the native editor to prepare a draft. WebKit renders saved applications from their authorized snapshots. |
 | Scheduled goals | `server/nex/workspace_jobs.py`, `server/nex/goal_runner.py`, `server/nex/goal_follow_up_jobs.py` | Read the persisted goal and schedule, ask the model which evidence it needs, run the authorized tools, and generate updates or check-ins for the workspace. |
 | Private and device-local operations | `server/nex/privacy/`, `apple/Nex/PrivacyGate.swift`, `apple/Nex/ClockNotifications.swift` | Authenticate before accessing private results. Persist private questions and receipts separately. Apply device-local capabilities such as native alarms and screen permissions in the Apple app. |
 
 The shared conversation code lives in `server/nex/conversation/`. `catalog.py` advertises tools and `plan.py` validates model proposals. Scoped Pydantic AI workflows use `local_agent.py` for native calls, tool results and bounded retries through the configured local model. `agent.py` handles follow-up tool selection. `reply.py` executes the plan and supplies the results to the reply writer. The account, browser, skills and other tool modules perform the operations. Nex keeps interactive approvals in `pending_actions` and binds scheduled decisions to the account, goal revision and occurrence. [Assistant contract](assistant-contract.md)
 
 `server/nex/active_memory.py` stores account-owned structured facts and synchronizes them with `MEMORY.md`. Retrieval combines archive-wide FTS5 candidates and the account’s eligible vectors. With the multilingual model staged, `memory_encoder.py` embeds text on the CPU and `memory_search.py` ranks the results. `server/nex/models.py` manages archive inference and connects to the local model over Unix sockets, including streaming, configurable reasoning and optional routing to the paired Mac. [Archive setup](../server/README.md)
+
+## Private Pages
+
+The iPhone tray and Mac sidebar share a paginated directory. The clients use the pinned workspace connection
+for `/v1/workspace/pages` through the existing authenticated v2 transport. The API checks the account feature,
+device role and workspace unlock. The editor, each approved application revision and each preview have separate lifetimes.
+See the [Page API and examples](pages.md).
+
+The archive creates additive tables in the account database. `pages/storage.py` separates saved and previous
+definitions, drafts, snapshots and user state. Writes check the relevant revisions and request IDs.
+The directory and active viewer use conditional versions. Private conversation receipts link to Pages independently
+of inbox expiration. Deleting a Page removes its document, state, data, schedule and approvals. Content-free
+request markers prevent delayed retries from recreating deleted work.
+
+`pages/refresh.py` claims coalesced read jobs with expiring leases and uses the Goals recurrence calculator.
+`sources.py` and `providers.py` query the existing local and connected readers. A revision or feature change
+invalidates outstanding work. Only the native app can propose a declared operation for Sentinel review.
+`pages/actions.py` binds approval to the initiating device, Page revision, tool contract and exact arguments.
+It reserves dispatch before provider IO, then reuses the existing approved-write pipeline.
+
+`PageWebPolicy.swift` and `PageWebSession.swift` construct the offline frame and control its lifetime.
+Only the isolated content world can call the native handler. Swift validates bridge payloads and the active
+workspace generation. The JavaScript interface exposes Page data and state, updates and action proposals.
 
 ## Storage and privacy
 

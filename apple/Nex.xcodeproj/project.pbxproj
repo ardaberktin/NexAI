@@ -263,10 +263,38 @@
 		7EF100000000000000000502 /* WorkspaceChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000501; };
 		BCE320010000000000000002 /* WorkspaceChats.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320010000000000000001; };
 		BCE320020000000000000002 /* ChatManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320020000000000000001; };
+		4E14F9DD2ECC33036CD8B052 /* PageModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E14F9DD2ECC33036CD8B051; };
+		D24D9CDCED2758C3AD1F18A2 /* PageAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = D24D9CDCED2758C3AD1F18A1; };
+		B2E1B99BED1102EDA1F2F6C2 /* WorkspacePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E1B99BED1102EDA1F2F6C1; };
+		036E8A478DA734EBB6F409D2 /* PageDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036E8A478DA734EBB6F409D1; };
+		F7CDAF4096E152CE4F0CF4D2 /* PageDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CDAF4096E152CE4F0CF4D1; };
+		4D5F477F354028D3B43D0572 /* PageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5F477F354028D3B43D0571; };
+		8D388D94BE2915AE7C12E982 /* PageCodeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D388D94BE2915AE7C12E981; };
+		DA4C46BE2E720805A7AE4622 /* PageEditorControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA4C46BE2E720805A7AE4621; };
+		6AF34FF1ED461491D7A3A1C2 /* PageApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF34FF1ED461491D7A3A1C1; };
+		0C39E32F18893A99E4812922 /* PageRuntimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C39E32F18893A99E4812921; };
+		65B452D5EFC33181A88C1522 /* PageWebSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B452D5EFC33181A88C1521; };
+		1E40BA29055ED4C4A9A347B2 /* PageWebBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E40BA29055ED4C4A9A347B1; };
+		D4D4517919E1A37FFD591172 /* PageWebPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D4517919E1A37FFD591171; };
+		E83D9D92E4B6544BC76F5942 /* PageWebScripts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E83D9D92E4B6544BC76F5941; };
 		BCE320030000000000000002 /* PhoneChatTray.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320030000000000000001; };
 		7EF100000000000000000503 /* WorkspaceChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000501; };
 		BCE320010000000000000003 /* WorkspaceChats.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320010000000000000001; };
 		BCE320020000000000000003 /* ChatManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320020000000000000001; };
+		4E14F9DD2ECC33036CD8B053 /* PageModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E14F9DD2ECC33036CD8B051; };
+		D24D9CDCED2758C3AD1F18A3 /* PageAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = D24D9CDCED2758C3AD1F18A1; };
+		B2E1B99BED1102EDA1F2F6C3 /* WorkspacePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E1B99BED1102EDA1F2F6C1; };
+		036E8A478DA734EBB6F409D3 /* PageDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036E8A478DA734EBB6F409D1; };
+		F7CDAF4096E152CE4F0CF4D3 /* PageDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CDAF4096E152CE4F0CF4D1; };
+		4D5F477F354028D3B43D0573 /* PageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5F477F354028D3B43D0571; };
+		8D388D94BE2915AE7C12E983 /* PageCodeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D388D94BE2915AE7C12E981; };
+		DA4C46BE2E720805A7AE4623 /* PageEditorControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA4C46BE2E720805A7AE4621; };
+		6AF34FF1ED461491D7A3A1C3 /* PageApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF34FF1ED461491D7A3A1C1; };
+		0C39E32F18893A99E4812923 /* PageRuntimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C39E32F18893A99E4812921; };
+		65B452D5EFC33181A88C1523 /* PageWebSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B452D5EFC33181A88C1521; };
+		1E40BA29055ED4C4A9A347B3 /* PageWebBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E40BA29055ED4C4A9A347B1; };
+		D4D4517919E1A37FFD591173 /* PageWebPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D4517919E1A37FFD591171; };
+		E83D9D92E4B6544BC76F5943 /* PageWebScripts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E83D9D92E4B6544BC76F5941; };
 		7EF100000000000000000602 /* WorkspaceChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000601; };
 		75DE00000000000000000002 /* ChatDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000001; };
 		75DE00000000000000000012 /* ChatImageCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000011; };
@@ -569,6 +597,20 @@
 		7EF100000000000000000501 /* WorkspaceChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChat.swift; sourceTree = "<group>"; };
 		BCE320010000000000000001 /* WorkspaceChats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChats.swift; sourceTree = "<group>"; };
 		BCE320020000000000000001 /* ChatManagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatManagement.swift; sourceTree = "<group>"; };
+		4E14F9DD2ECC33036CD8B051 /* PageModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageModels.swift; sourceTree = "<group>"; };
+		D24D9CDCED2758C3AD1F18A1 /* PageAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageAccess.swift; sourceTree = "<group>"; };
+		B2E1B99BED1102EDA1F2F6C1 /* WorkspacePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspacePages.swift; sourceTree = "<group>"; };
+		036E8A478DA734EBB6F409D1 /* PageDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageDirectory.swift; sourceTree = "<group>"; };
+		F7CDAF4096E152CE4F0CF4D1 /* PageDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageDetailView.swift; sourceTree = "<group>"; };
+		4D5F477F354028D3B43D0571 /* PageEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageEditor.swift; sourceTree = "<group>"; };
+		8D388D94BE2915AE7C12E981 /* PageCodeEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageCodeEditor.swift; sourceTree = "<group>"; };
+		DA4C46BE2E720805A7AE4621 /* PageEditorControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageEditorControls.swift; sourceTree = "<group>"; };
+		6AF34FF1ED461491D7A3A1C1 /* PageApproval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageApproval.swift; sourceTree = "<group>"; };
+		0C39E32F18893A99E4812921 /* PageRuntimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageRuntimeView.swift; sourceTree = "<group>"; };
+		65B452D5EFC33181A88C1521 /* PageWebSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageWebSession.swift; sourceTree = "<group>"; };
+		1E40BA29055ED4C4A9A347B1 /* PageWebBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageWebBridge.swift; sourceTree = "<group>"; };
+		D4D4517919E1A37FFD591171 /* PageWebPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageWebPolicy.swift; sourceTree = "<group>"; };
+		E83D9D92E4B6544BC76F5941 /* PageWebScripts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageWebScripts.swift; sourceTree = "<group>"; };
 		BCE320030000000000000001 /* PhoneChatTray.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneChatTray.swift; sourceTree = "<group>"; };
 		7EF100000000000000000601 /* WorkspaceChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChatView.swift; sourceTree = "<group>"; };
 		75DE00000000000000000001 /* ChatDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDay.swift; sourceTree = "<group>"; };
@@ -791,6 +833,20 @@
 				7EF100000000000000000501 /* WorkspaceChat.swift */,
 				BCE320010000000000000001 /* WorkspaceChats.swift */,
 				BCE320020000000000000001 /* ChatManagement.swift */,
+				4E14F9DD2ECC33036CD8B051 /* PageModels.swift */,
+				D24D9CDCED2758C3AD1F18A1 /* PageAccess.swift */,
+				B2E1B99BED1102EDA1F2F6C1 /* WorkspacePages.swift */,
+				036E8A478DA734EBB6F409D1 /* PageDirectory.swift */,
+				F7CDAF4096E152CE4F0CF4D1 /* PageDetailView.swift */,
+				4D5F477F354028D3B43D0571 /* PageEditor.swift */,
+				8D388D94BE2915AE7C12E981 /* PageCodeEditor.swift */,
+				DA4C46BE2E720805A7AE4621 /* PageEditorControls.swift */,
+				6AF34FF1ED461491D7A3A1C1 /* PageApproval.swift */,
+				0C39E32F18893A99E4812921 /* PageRuntimeView.swift */,
+				65B452D5EFC33181A88C1521 /* PageWebSession.swift */,
+				1E40BA29055ED4C4A9A347B1 /* PageWebBridge.swift */,
+				D4D4517919E1A37FFD591171 /* PageWebPolicy.swift */,
+				E83D9D92E4B6544BC76F5941 /* PageWebScripts.swift */,
 				BCE320030000000000000001 /* PhoneChatTray.swift */,
 				7EF100000000000000000601 /* WorkspaceChatView.swift */,
 				75DE00000000000000000001 /* ChatDay.swift */,
@@ -1200,6 +1256,20 @@
 				7EF100000000000000000502 /* WorkspaceChat.swift */,
 				BCE320010000000000000002 /* WorkspaceChats.swift */,
 				BCE320020000000000000002 /* ChatManagement.swift */,
+				4E14F9DD2ECC33036CD8B052 /* PageModels.swift */,
+				D24D9CDCED2758C3AD1F18A2 /* PageAccess.swift */,
+				B2E1B99BED1102EDA1F2F6C2 /* WorkspacePages.swift */,
+				036E8A478DA734EBB6F409D2 /* PageDirectory.swift */,
+				F7CDAF4096E152CE4F0CF4D2 /* PageDetailView.swift */,
+				4D5F477F354028D3B43D0572 /* PageEditor.swift */,
+				8D388D94BE2915AE7C12E982 /* PageCodeEditor.swift */,
+				DA4C46BE2E720805A7AE4622 /* PageEditorControls.swift */,
+				6AF34FF1ED461491D7A3A1C2 /* PageApproval.swift */,
+				0C39E32F18893A99E4812922 /* PageRuntimeView.swift */,
+				65B452D5EFC33181A88C1522 /* PageWebSession.swift */,
+				1E40BA29055ED4C4A9A347B2 /* PageWebBridge.swift */,
+				D4D4517919E1A37FFD591172 /* PageWebPolicy.swift */,
+				E83D9D92E4B6544BC76F5942 /* PageWebScripts.swift */,
 				BCE320030000000000000002 /* PhoneChatTray.swift */,
 				7EF100000000000000000602 /* WorkspaceChatView.swift */,
 				75DE00000000000000000002 /* ChatDay.swift */,
@@ -1363,6 +1433,20 @@
 				7EF100000000000000000503 /* WorkspaceChat.swift */,
 				BCE320010000000000000003 /* WorkspaceChats.swift */,
 				BCE320020000000000000003 /* ChatManagement.swift */,
+				4E14F9DD2ECC33036CD8B053 /* PageModels.swift */,
+				D24D9CDCED2758C3AD1F18A3 /* PageAccess.swift */,
+				B2E1B99BED1102EDA1F2F6C3 /* WorkspacePages.swift */,
+				036E8A478DA734EBB6F409D3 /* PageDirectory.swift */,
+				F7CDAF4096E152CE4F0CF4D3 /* PageDetailView.swift */,
+				4D5F477F354028D3B43D0573 /* PageEditor.swift */,
+				8D388D94BE2915AE7C12E983 /* PageCodeEditor.swift */,
+				DA4C46BE2E720805A7AE4623 /* PageEditorControls.swift */,
+				6AF34FF1ED461491D7A3A1C3 /* PageApproval.swift */,
+				0C39E32F18893A99E4812923 /* PageRuntimeView.swift */,
+				65B452D5EFC33181A88C1523 /* PageWebSession.swift */,
+				1E40BA29055ED4C4A9A347B3 /* PageWebBridge.swift */,
+				D4D4517919E1A37FFD591173 /* PageWebPolicy.swift */,
+				E83D9D92E4B6544BC76F5943 /* PageWebScripts.swift */,
 				7EF100000000000000000603 /* WorkspaceChatView.swift */,
 				75DE00000000000000000003 /* ChatDay.swift */,
 				75DE00000000000000000013 /* ChatImageCard.swift */,
