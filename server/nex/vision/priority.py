@@ -5,12 +5,14 @@ import asyncio
 import httpx
 
 
-async def vision_text(dialogue, messages, limit):
+async def vision_text(dialogue, messages, limit, *, camera=None):
     if dialogue.priority.busy.is_set() or dialogue.priority.text_busy.is_set() or dialogue.background_slot.locked():
         return ""
     # No queue on this path. Interrupt on speech or another workspace's foreground model request.
     async def run():
-        for client in (dialogue.local, dialogue.mac):
+        # Once isolated, never retry on the interactive server. A paired Mac is still eligible.
+        primary = dialogue.local if camera is None else await camera.acquire()
+        for client in (primary, dialogue.mac):
             if client is None:
                 continue
             try:

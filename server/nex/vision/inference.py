@@ -26,7 +26,8 @@ activities supported by the current evidence. Distinguish playback, background p
 the user's actions. Do not identify people, transcribe conversations or screen text, or infer health, intentions
 or sensitive attributes. Use owner presence only as uncertain evidence. Preserve conflicting evidence. Return
 simultaneous activities when supported, an empty list when unclear. Use observed for direct, unambiguous evidence.
-For each, briefly describe the supporting action in detail. Use a short title for other, otherwise an empty title."""
+Background speech or device playback alone is not an activity by the user. Prefer specific evidence of what
+the user is doing. Do not mark indirect or conflicting evidence observed. For each, briefly describe the action. Use a short title for other, otherwise an empty title."""
 FIELDS = {
     "category": {"enum": [c for c in CLASSIFIER_CATEGORIES if c != "unknown"]},
     "title": {"type": "string", "maxLength": 60},
