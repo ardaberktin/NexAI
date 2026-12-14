@@ -4,6 +4,7 @@ import SwiftUI
 struct MacWorkspaceView<Content: View>: View {
     @ObservedObject var model: Controller
     @ObservedObject var chats: WorkspaceChats
+    let creatingImage: Bool
     @State private var dialogs = ChatDialogs()
     private enum Destination: Hashable {
         case tab(WorkspaceTab)
@@ -31,7 +32,7 @@ struct MacWorkspaceView<Content: View>: View {
                 .toolbar {
                     if selection == .chat {
                         ToolbarItem(placement: .principal) {
-                            PictureButton(model: model, size: 26, title: chats.headerTitle)
+                            PictureButton(model: model, size: 26, title: chats.headerTitle, creatingImage: creatingImage)
                                 .frame(maxWidth: 260)
                         }
                     }

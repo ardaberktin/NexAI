@@ -75,17 +75,24 @@ struct PrivateAnswerActions: View {
     let allowsDismissal: Bool
 
     var body: some View {
-        if item.state == "pending" {
-            Button(privacy.resolvingRequest == item.id ? "Preparing your private answer…" : "Show private answer") {
+        if item.state == "pending" && privacy.resolvingRequest != item.id {
+            Button("Show private answer") {
                 Task { await privacy.resolve(item, model: model) }
             }
             .buttonStyle(.borderedProminent)
             .disabled(!privacy.connected || privacy.resolvingRequest != nil)
         } else if item.state == "failed", item.clockAlert != nil {
             Text("Reply unavailable").font(.caption).foregroundStyle(.secondary)
+        } else if item.state == "failed" {
+            Text("This request could not be completed. Ask again.")
+        } else if item.state == "screen" {
+            Text("Waiting for your unlocked Mac")
         } else if item.state != "ready" {
-            Text(item.state == "failed" ? "This request could not be completed. Ask again." :
-                 item.state == "screen" ? "Waiting for your unlocked Mac" : "Preparing your private answer…")
+            if item.imageRequest == true {
+                ImageGenerationView()
+            } else {
+                ReplyProgress()
+            }
         }
         if allowsDismissal, ["ready", "pending", "failed"].contains(item.state) {
             Button("Dismiss") { Task { await privacy.dismiss(item, model: model) } }

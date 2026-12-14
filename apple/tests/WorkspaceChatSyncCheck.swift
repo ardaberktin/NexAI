@@ -166,6 +166,7 @@ enum WorkspaceChatSyncCheck {
         let chat = WorkspaceChat()
         let privateReply = Reply(text: "", language: "en", sources: [], engine: "private_request")
         model.answer = { id in
+            precondition(chat.awaitingReplyRow)
             precondition(chat.messages.isEmpty)
             let preview = chat.timeline(unlockedInbox: [])
             precondition(preview.map(\.id) == ["q-" + id] && preview.first?.text == "A private draft")
@@ -175,6 +176,7 @@ enum WorkspaceChatSyncCheck {
                                      speaker: "unverified", state: "pending", answer: nil, needsLocation: false,
                                      sources: [], askedAt: "2026-11-21T12:01:00.000+00:00", updatedAt: nil)
             chat.reconcilePrivate([item])
+            precondition(!chat.awaitingReplyRow)
             let inbox = chat.timeline(unlockedInbox: [item])
             precondition(inbox.map(\.id) == ["q-" + id, "a-" + id] && inbox[0].date == item.askedAt)
             precondition(chat.timeline(unlockedInbox: []).isEmpty)
@@ -380,6 +382,26 @@ enum WorkspaceChatSyncCheck {
         let answer = try? decoder.decode(PrivateAnswer.self, from: data)
         precondition(answer?.chatMessages.last?.privateRequest?.hasImage == true)
         precondition(answer?.chatMessages.first?.privateRequest == nil)
+        precondition(answer?.showsPrivateBadge(settings: nil) == false)
+        precondition(answer?.chatMessages.last?.isPrivate == true)
+
+        let working = Data("""
+            {"id":"art","device":"iphone","question":"A lighthouse","state":"working","subject":"s",
+             "speaker":"unverified","image_request":true,"private_message":false,"chat_id":"side",
+             "asked_at":"2026-12-10T08:00:00.000Z","needs_location":false,"sources":[]}
+            """.utf8)
+        var item = try! decoder.decode(PrivateAnswer.self, from: working)
+        let disabled = try! decoder.decode(ChatPrivacy.self, from: Data(#"{"enabled":false}"#.utf8))
+        precondition(item.threadID == "side" && item.isCreatingImage && item.hasImage == nil)
+        precondition(!item.showsPrivateBadge(settings: disabled) && !item.showsPrivateBadge(settings: nil))
+        precondition(item.chatMessages.allSatisfy(\.isPrivate) && item.chatMessages.last?.copyableText == nil)
+        item.privateMessage = true
+        precondition(item.showsPrivateBadge(settings: nil))
+        precondition(!item.showsPrivateBadge(settings: disabled))
+        item.imageRequest = nil
+        item.privateMessage = nil
+        precondition(!item.isCreatingImage && !item.showsPrivateBadge(settings: disabled))
+        precondition(item.showsPrivateBadge(settings: nil))
     }
 
     @MainActor

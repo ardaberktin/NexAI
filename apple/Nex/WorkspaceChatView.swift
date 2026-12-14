@@ -97,6 +97,7 @@ struct WorkspaceChatView: View {
 
     private func thread(_ messages: [WorkspaceMessage]) -> some View {
         ChatThreadScrollView(firstMessageID: messages.first?.id, latestMessageID: messages.last?.id, isSending: chat.sending,
+                             latestRequestState: messages.last?.privateRequest?.state,
                              nextBefore: chat.olderError == nil ? chat.nextBefore : nil,
                              loadOlder: { await chat.loadOlder(model) },
                              refresh: { if model.serverProfile != nil { await chat.load(model) } }) {
@@ -112,12 +113,8 @@ struct WorkspaceChatView: View {
                 }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: day.messages.last?.id)
             }
-            if chat.sending && !showingActivity {
-                HStack(spacing: 10) {
-                    ActivityDots()
-                    Text("Working…").font(.caption).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if chat.awaitingReplyRow && !showingActivity {
+                ReplyProgress().frame(maxWidth: .infinity, alignment: .leading)
             }
             if let voice = model.liveState {
                 Label(voice.label, systemImage: "waveform")

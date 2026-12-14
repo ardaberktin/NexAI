@@ -72,6 +72,9 @@ class ChatPrivacySettingsTests(HostedAccountFixture):
         self.setting("enabled", True)
         self.assertEqual(self.ask("Why do leaves change color?")["engine"], "private_request")
         private = self.call("GET", "privacy/inbox")["items"]
+        for item in private:
+            self.assertIs(item["private_message"], item["question"] != "A quoted private answer")
+            self.assertNotIn("image_request", item)
         shared = self.call("GET", "workspace/chat?paged=1")["items"]
         self.assertEqual({item["question"] for item in private}, {
             "Why does the tide rise?", "What makes ocean levels change during the day?",
@@ -88,7 +91,9 @@ class ChatPrivacySettingsTests(HostedAccountFixture):
         with patch("nex.conversation.tools.prepare_account", return_value=("Gmail", [], "")):
             self.assertEqual(self.ask("Read my inbox.", access="standard")["engine"], "private_request")
         self.assertEqual(self.call("GET", "workspace/chat?paged=1")["items"], [])
-        self.assertEqual(self.call("GET", "privacy/inbox")["items"][0]["answer"], "Protected account fixture")
+        item = self.call("GET", "privacy/inbox")["items"][0]
+        self.assertEqual(item["answer"], "Protected account fixture")
+        self.assertFalse(item["private_message"])
 
     def test_private_web_uses_verified_links_without_archiving_pages(self):
         topic = "Aurora Museum opening"

@@ -28,7 +28,7 @@ struct ChatStudio: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if enabled, let status, let kind = status.kind {
+            if enabled, let status, let kind = status.kind, kind != "image" {
                 Group {
                     if kind == "browser", let frame = status.frame, let image = Image(studioData: frame) {
                         ComputerPanel(model: model, status: status, image: image)
@@ -44,7 +44,11 @@ struct ChatStudio: View {
             }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: status?.kind)
-        .onChange(of: status?.kind) { showingActivity = status?.kind != nil }
+        .onChange(of: status?.kind) { showingActivity = status?.kind != nil && status?.kind != "image" }
+        .task(id: status?.kind == "image" ? status?.id : nil) {
+            // Pick up the matching request and chat immediately, ahead of the regular inbox poll.
+            if status?.kind == "image" { try? await privacy.refresh(model) }
+        }
         .task(id: enabled) {
             status = nil
             if enabled { await observe() }
@@ -79,14 +83,12 @@ private struct ToolProgress: View {
 
     private var title: String {
         switch status.kind {
-        case "image": "Creating an image"
         case "browser": "Opening the browser"
         default: "Searching the web"
         }
     }
 
     private var subtitle: String {
-        if status.kind == "image" { return "Rendering on Excalibur" }
         if let total = status.total, let checked = status.checked {
             return "\(checked) of \(total) checked · \(status.opened ?? 0) read"
         }
@@ -116,7 +118,16 @@ private struct ToolProgress: View {
     }
 }
 
-struct ActivityDots: View {
+struct ReplyProgress: View {
+    var body: some View {
+        ActivityDots()
+            .frame(height: 22)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Nex is working")
+    }
+}
+
+private struct ActivityDots: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var animate = false
 

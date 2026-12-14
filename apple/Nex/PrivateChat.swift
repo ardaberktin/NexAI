@@ -34,7 +34,18 @@ struct PrivateAnswer: Decodable, Identifiable, Equatable {
     var goalId: String? = nil
     var clockAlert: ClockAlert? = nil
     var hasImage: Bool? = nil
+    var imageRequest: Bool? = nil
+    var privateMessage: Bool? = nil
     var pdfAttachment: NexArtifact? = nil
+
+    var isCreatingImage: Bool { state == "working" && imageRequest == true }
+
+    func showsPrivateBadge(settings: ChatPrivacy?) -> Bool {
+        // A protected attachment alone doesn't imply that the sender chose Private Chat.
+        guard settings?[.enabled] != false else { return false }
+        if let privateMessage { return privateMessage }
+        return imageRequest != true && hasImage != true
+    }
 
     var chatMessages: [WorkspaceMessage] {
         // Servers predating Chat timestamps still present these items in the private inbox.

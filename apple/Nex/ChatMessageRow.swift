@@ -80,9 +80,11 @@ struct ChatMessageRow: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(WorkspaceStyle.accent)
             }
-            if let item = message.privateRequest {
+            if let item = message.privateRequest, item.showsPrivateBadge(settings: model.chatPrivacy) {
                 Label(item.speaker == "recognized" ? "Private · Recognized voice" : "Private", systemImage: "lock.fill")
                     .font(.caption).foregroundStyle(.secondary)
+            } else if message.privateRequest?.speaker == "recognized" {
+                Label("Recognized voice", systemImage: "waveform").font(.caption).foregroundStyle(.secondary)
             }
             if message.privateNotice && message.text.isEmpty && message.privateRequest == nil {
                 Label("Private inbox", systemImage: "lock.fill")
@@ -128,9 +130,11 @@ struct ChatMessageRow: View {
         #endif
     }
 
-    private var footer: some View {
-        ChatMessageFooter(message: message, playing: model.chatSpeechID == message.id,
-                          canRead: model.canStartChatSpeech, readAloud: readAloud, copy: copy, reply: reply)
+    @ViewBuilder private var footer: some View {
+        if message.privateRequest?.state != "working" {
+            ChatMessageFooter(message: message, playing: model.chatSpeechID == message.id,
+                              canRead: model.canStartChatSpeech, readAloud: readAloud, copy: copy, reply: reply)
+        }
     }
 
     private func copy() {

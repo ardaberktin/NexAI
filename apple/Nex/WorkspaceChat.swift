@@ -47,6 +47,7 @@ final class WorkspaceChat: ObservableObject {
 
     var replyingPrivately: Bool { privateDraftBackup != nil }
     var sendingPrivately: Bool { replyingPrivately || access.requiresPrivateReply }
+    var awaitingReplyRow: Bool { sending && sendingMessage.map { !isPrivateEcho($0) } == true }
 
     func timeline(unlockedInbox: [PrivateAnswer]?) -> [WorkspaceMessage] {
         guard let unlockedInbox else { return messages.filter { !$0.privateQuestion } }

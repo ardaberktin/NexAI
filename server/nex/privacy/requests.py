@@ -28,7 +28,7 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
           speaker="unverified", asked_at=None, exclude=None, mail=None, session=None, coordinates=None,
           assistant=None, action=None, plan=None, history=(), defer=False, device_clock=None,
           recalled_chat=None, spoken=False, typed_chat=False, attachments=(), agent_loop=False, thinking=None,
-          thinking_mode=None, goal_update=None, chat_id="main"):
+          thinking_mode=None, goal_update=None, chat_id="main", private_message=None):
     data = {"text": text, "language": language, "zone": zone, "screen": screen,
             "needs_location": bool(plan and plan.location and not journal), "exclude": exclude,
             "asked_at": asked_at, "journal": asdict(journal) if journal else None}
@@ -38,6 +38,8 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
         data["thinking"] = thinking
     if typed_chat:
         data["private_chat"] = True
+        if private_message is not None:
+            data["private_message"] = private_message
     if attachments:
         data["attachments"] = list(attachments)
     if agent_loop:
@@ -140,7 +142,12 @@ def question_time(data, created):
 
 def inbox_item(row):
     data = json.loads(row["payload"])
-    return {"id": row["id"], "device": row["device"], "question": data["text"], "speaker": row["speaker"],
+    presentation = {}
+    if "private_message" in data:
+        presentation["private_message"] = data["private_message"]
+    if any(tool.get("name") == "create_image" for tool in data.get("tools", ())):
+        presentation["image_request"] = True
+    return {**presentation, "id": row["id"], "device": row["device"], "question": data["text"], "speaker": row["speaker"],
             "chat_id": data.get("chat_id", "main"),
             "state": row["state"], "answer": row["answer"], "subject": approval_subject(row),
             "asked_at": question_time(data, row["created"]).isoformat(timespec="milliseconds"),

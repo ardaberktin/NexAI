@@ -1,63 +1,41 @@
+import ImageIO
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ChatImageCard: View {
     let model: Controller
     let request: String
-    @EnvironmentObject private var picture: NexPicture
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visible = false
-    @State private var data: Data?
+    @State private var asset: GeneratedImage?
+    @State private var selected: GeneratedImage?
     @State private var error: String?
-    @State private var exporting = false
-    @State private var enlarged = false
-    @State private var saved = false
-    @State private var saving = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let data, let image = Image(studioData: data) {
-                Button { enlarged = true } label: {
-                    image.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 18))
+        Group {
+            if let asset {
+                Button { selected = asset } label: {
+                    Image(decorative: asset.image, scale: 1)
+                        .resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("View generated image")
-                .sheet(isPresented: $enlarged) {
-                    WorkspaceSheet(title: "Generated image") {
-                        image.resizable().scaledToFit().padding().privacySensitive()
-                    }
-                }
-                HStack(spacing: 14) {
-                    Button(saved ? "Picture updated" : "Use as Nex’s picture",
-                           systemImage: saved ? "checkmark.circle.fill" : "person.crop.circle") {
-                        Task { await setPicture(data) }
-                    }
-                    .disabled(saving)
-                    Button("Save image", systemImage: "square.and.arrow.down") { exporting = true }
-                        .labelStyle(.iconOnly)
-                        .frame(minWidth: 36, minHeight: 36)
-                }
-                .font(.subheadline.weight(.medium))
-                .buttonStyle(.borderless)
-                .fileExporter(isPresented: $exporting, document: RenderedPNG(data: data),
-                              contentType: .png, defaultFilename: "Nex") { result in
-                    if case .failure(let issue) = result { error = issue.localizedDescription }
-                }
-            } else if error == nil {
-                Color.clear.aspectRatio(1, contentMode: .fit)
-                    .overlay { ProgressView("Opening image…") }
-            }
-            if let error {
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)))
+            } else if let error {
                 WorkspaceIssue(message: error, retry: { await load() })
+            } else {
+                ImageGenerationView().accessibilityLabel("Opening image")
             }
         }
         .frame(maxWidth: 360, alignment: .leading)
         .privacySensitive()
+        .imageSheet(item: $selected) { ChatImageViewer(model: model, asset: $0) }
         .onGeometryChange(for: Bool.self) { geometry in
             guard let bounds = geometry.bounds(of: .scrollView) else { return true }
             return geometry.frame(in: .local).intersects(bounds)
         } action: { visible = $0 }
         .task(id: visible) {
-            if visible && data == nil { await load() }
+            if visible && asset == nil { await load() }
         }
     }
 
@@ -68,34 +46,12 @@ struct ChatImageCard: View {
             let item: StudioImage = try await model.connection().get("/v1/workspace/studio/image",
                                                                      query: [.init(name: "id", value: request)])
             guard opening == model.privacy.generation, !Task.isCancelled, model.privacy.unlocked else { return }
-            guard let bytes = item.image, Image(studioData: bytes) != nil else { throw CocoaError(.fileReadCorruptFile) }
-            data = bytes
+            guard let bytes = item.image, let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw CocoaError(.fileReadCorruptFile) }
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.32)) {
+                asset = GeneratedImage(id: request, png: bytes, image: image)
+            }
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
-    }
-
-    private func setPicture(_ bytes: Data) async {
-        saving = true
-        defer { saving = false }
-        do {
-            try await picture.save(bytes, using: model)
-            error = nil
-            saved = true
-        } catch { self.error = error.localizedDescription }
-    }
-}
-
-private struct RenderedPNG: FileDocument {
-    static let readableContentTypes: [UTType] = [.png]
-    let data: Data
-
-    init(data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws {
-        guard let contents = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
-        data = contents
-    }
-
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
     }
 }
 
@@ -108,11 +64,11 @@ struct ImageLibrary: View {
         if privacy.unlocked && privacy.connected {
             if requests.isEmpty {
                 WorkspaceEmpty(title: "Images from Chat", symbol: "photo.on.rectangle.angled",
-                               detail: "Describe an image to Nex in Chat. Save a copy before the private message expires.")
+                               detail: "Describe an image to Nex in Chat. Download a copy to keep it.")
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Images are kept with your private messages for up to seven days. Save a copy to keep one longer.")
+                        Text("Images are available for up to seven days. Download a copy to keep it longer.")
                             .font(.subheadline).foregroundStyle(.secondary)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 22)], spacing: 22) {
                             ForEach(requests) { request in

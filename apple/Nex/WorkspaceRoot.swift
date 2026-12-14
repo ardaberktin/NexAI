@@ -33,6 +33,12 @@ private struct WorkspaceRoot: View {
 
     private var selection: WorkspaceTab { availableTabs.contains(tab) ? tab : .chat }
 
+    private var creatingImage: Bool {
+        privacy.unlocked && privacy.connected && privacy.items.contains {
+            $0.threadID == chat.chatID && $0.isCreatingImage
+        }
+    }
+
     var body: some View {
         windowContent
             .environmentObject(picture)
@@ -95,14 +101,15 @@ private struct WorkspaceRoot: View {
 
     @ViewBuilder private var windowContent: some View {
         #if os(macOS)
-        MacWorkspaceView(model: model, chats: chats, selection: Binding(get: { selection }, set: selectTab), availableTabs: availableTabs) {
+        MacWorkspaceView(model: model, chats: chats, creatingImage: creatingImage,
+                         selection: Binding(get: { selection }, set: selectTab), availableTabs: availableTabs) {
             VStack(spacing: 0) {
                 privateInbox
                 content.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         #else
-        PhoneWorkspaceView(model: model, chats: chats, selection: selection, availableTabs: availableTabs,
+        PhoneWorkspaceView(model: model, chats: chats, creatingImage: creatingImage, selection: selection, availableTabs: availableTabs,
                            select: selectTab, tool: $tool) { content }
         #endif
     }

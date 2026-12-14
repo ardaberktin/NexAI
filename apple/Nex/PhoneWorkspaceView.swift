@@ -7,6 +7,7 @@ struct PhoneWorkspaceView<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: Controller
     @ObservedObject var chats: WorkspaceChats
+    let creatingImage: Bool
     @State private var showingTray = false
     let selection: WorkspaceTab
     let availableTabs: [WorkspaceTab]
@@ -108,14 +109,14 @@ struct PhoneWorkspaceView<Content: View>: View {
                     chatActions
                 }
                 if verticalSizeClass == .compact {
-                    PictureButton(model: model, size: 30, title: chats.headerTitle)
+                    PictureButton(model: model, size: 30, title: chats.headerTitle, creatingImage: creatingImage)
                         .padding(.horizontal, 12)
                         .frame(height: 44)
                         .chatGlass()
                         .padding(.horizontal, 104)
                 } else {
-                    PictureButton(model: model, size: 64, stacked: true, title: chats.headerTitle)
-                        .padding(.horizontal, 90)
+                    PictureButton(model: model, size: 64, stacked: true, title: chats.headerTitle, creatingImage: creatingImage)
+                        .padding(.horizontal, 100)
                 }
             }
             .foregroundStyle(.primary)
@@ -229,12 +230,13 @@ private struct CaptureStatusButton: View {
 }
 
 extension View {
-    @ViewBuilder func chatGlass() -> some View {
+    @ViewBuilder func chatGlass(radius: CGFloat = 100) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
         if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(), in: Capsule())
+            glassEffect(.regular.interactive(), in: shape)
         } else {
-            background(.regularMaterial, in: Capsule())
-                .overlay { Capsule().strokeBorder(.primary.opacity(0.1)).allowsHitTesting(false) }
+            background(.regularMaterial, in: shape)
+                .overlay { shape.strokeBorder(.primary.opacity(0.1)).allowsHitTesting(false) }
         }
     }
 }

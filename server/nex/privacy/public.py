@@ -210,8 +210,10 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
     coordinates = Coordinates.for_turn(identifier, location) if plan.location and location is not None else None
     ask = ask_location and plan.location and location is None and journal is None
     if private:
+        # Tool authorization and the user's Chat privacy choice are independent.
+        private_message = (force and preferences["enabled"]) or chat_settings.prefers_private(defaults, plan)
         result = handoff(assistant, turn, plan, session=session, coordinates=coordinates, defer=bool(session and ask),
-                         typed_chat=True)
+                         typed_chat=True, private_message=private_message)
         if ask and session:
             return location_request(turn)
         if followups:

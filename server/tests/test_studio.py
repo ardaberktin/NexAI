@@ -48,14 +48,29 @@ class StudioTests(HostedAccountFixture):
         (assets / "sd/sd-cli").touch()
         (assets / "dreamshaper.gguf").touch()
         blob = png()
+
+        def rendering(*_):
+            item = self.call("GET", "privacy/inbox")["items"][0]
+            self.assertEqual(item["state"], "working")
+            self.assertTrue(item["image_request"])
+            self.assertNotIn("has_image", item)
+            self.assertNotIn("tools", item)
+            return blob
+
         with (patch("nex.studio.images.studio_assets", return_value=assets),
-              patch("nex.studio.images.render", return_value=blob) as render):
-            for text in ("Draw a blue lighthouse.", "Can you paint a lighthouse in blue?"):
+              patch("nex.studio.images.render", side_effect=rendering) as render):
+            for text, private in (("Draw a blue lighthouse.", False), ("Can you paint a lighthouse in blue?", True)):
+                self.call("PUT", "workspace/chat-privacy", {"setting": "enabled", "enabled": private})
                 identifier = str(uuid4())
                 payload = {"id": identifier, "language": "en", "text": text}
+                if private:
+                    payload["access"] = "private"
                 for _ in range(2):
                     result = self.call("POST", "chat", payload)
                     self.assertEqual(result["engine"], "private_request")
+                    item = self.call("GET", "privacy/inbox")["items"][0]
+                    self.assertIs(item["private_message"], private)
+                    self.assertTrue(item["image_request"] and item["has_image"])
                 self.assertEqual(outcomes[-1]["question"], text)
                 self.assertTrue(outcomes[-1]["tools"]["create_image"]["attached"])
             self.assertEqual(render.call_count, 2)
@@ -87,7 +102,10 @@ class StudioTests(HostedAccountFixture):
         with patch("nex.studio.images.studio_assets", return_value=Path(self.store.root) / "absent"):
             self.call("POST", "chat", {"id": str(uuid4()), "language": "en", "text": "Sketch water lilies."})
         self.assertEqual(seen[0]["tools"]["create_image"]["status"], "unavailable")
-        self.assertNotIn("has_image", self.call("GET", "privacy/inbox")["items"][0])
+        item = self.call("GET", "privacy/inbox")["items"][0]
+        self.assertTrue(item["image_request"])
+        self.assertFalse(item["private_message"])
+        self.assertNotIn("has_image", item)
         with self.assertRaises(ValueError):
             validated([{"name": "create_image", "query": ""}])
         with self.assertRaises(ValueError):

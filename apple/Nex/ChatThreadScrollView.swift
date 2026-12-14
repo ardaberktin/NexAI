@@ -9,6 +9,7 @@ struct ChatThreadScrollView<Content: View, PagingStatus: View>: View {
     let firstMessageID: String?
     let latestMessageID: String?
     let isSending: Bool
+    let latestRequestState: String?
     let nextBefore: String?
     let loadOlder: @MainActor () async -> Void
     let refresh: @MainActor @Sendable () async -> Void
@@ -39,9 +40,10 @@ struct ChatThreadScrollView<Content: View, PagingStatus: View>: View {
             .padding(.horizontal, WorkspaceStyle.inset)
             .padding(.top, 20)
             .frame(maxWidth: .infinity)
-            .onGeometryChange(for: Viewport.self) { [firstMessageID, latestMessageID, isSending, nextBefore] geometry in
+            .onGeometryChange(for: Viewport.self) { [firstMessageID, latestMessageID, latestRequestState, isSending, nextBefore] geometry in
                 let bounds = geometry.bounds(of: .scrollView)
                 return Viewport(firstMessageID: firstMessageID, latestMessageID: latestMessageID, isSending: isSending,
+                                latestRequestState: latestRequestState,
                                 nextBefore: nextBefore, nearBottom: bounds.map { geometry.size.height - $0.maxY <= 44 },
                                 nearTop: (bounds?.minY ?? .infinity) <= 120)
             } action: { updateViewport($0, using: proxy) }
@@ -84,7 +86,9 @@ struct ChatThreadScrollView<Content: View, PagingStatus: View>: View {
         // The initial bounds can arrive before the scroll view settles at its bottom anchor.
         reachedBottom = current.latestMessageID != nil && (reachedBottom || current.nearBottom == true)
         let startedSending = current.isSending && !previous.isSending
-        let latestChanged = current.latestMessageID != nil && current.latestMessageID != previous.latestMessageID
+        // The image card and completed answer replace a working row with the same ID.
+        let latestChanged = current.latestMessageID != nil && (current.latestMessageID != previous.latestMessageID ||
+                                                               current.latestRequestState != previous.latestRequestState)
         if startedSending || (latestChanged && wasFollowingLatest) {
             jumpToBottom(using: proxy, animated: previous.latestMessageID != nil)
         } else if let first = previous.firstMessageID, first != current.firstMessageID,
@@ -104,6 +108,7 @@ struct ChatThreadScrollView<Content: View, PagingStatus: View>: View {
         var firstMessageID: String?
         var latestMessageID: String?
         var isSending = false
+        var latestRequestState: String?
         var nextBefore: String?
         var nearBottom: Bool?
         var nearTop = false
