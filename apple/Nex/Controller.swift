@@ -66,7 +66,7 @@ final class Controller: ObservableObject {
     let voiceChatMessages = PassthroughSubject<WorkspaceMessage, Never>()
 
     let capture: Capture
-    let privacy = AppPrivacy()
+    let privacy: AppPrivacy
     let weatherSharing = WeatherSharing()
     let accountSignIn = AccountSignIn()
     @Published var recognizedSpeaker = false
@@ -113,7 +113,7 @@ final class Controller: ObservableObject {
         spoolRoot = spool
         self.spool = if let profile { try spool.scoped(to: profile.workspaceScope) } else { spool }
         capture = Capture(spool: self.spool)
-        privacy.autoLock.bind(to: profile?.biometricSlot)
+        privacy = AppPrivacy(deviceSlot: profile?.biometricSlot)
         language = NexLanguage(rawValue: saved.string(forKey: "language") ?? "auto") ?? .auto
         handsFree = saved.bool(forKey: "handsFree")
         automaticVoice = saved.object(forKey: "automaticVoice") as? Bool ?? true

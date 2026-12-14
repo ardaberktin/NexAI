@@ -32,10 +32,10 @@ final class AppAutoLock: ObservableObject {
     private var expiry: Task<Void, Never>?
     private var attemptedUnlock = false
 
-    init(defaults: UserDefaults = .standard) {
+    init(deviceSlot: String? = nil, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         delay = .immediately
-        bind(to: nil)
+        bind(to: deviceSlot)
     }
 
     func bind(to slot: String?) {

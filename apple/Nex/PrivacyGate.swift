@@ -30,25 +30,21 @@ struct PrivacyGate<Content: View>: View {
                     .accessibilityHidden(!isActive)
                     .allowsHitTesting(isActive)
                     .overlay { if !isActive { Rectangle().fill(.background).ignoresSafeArea() } }
-            } else if privacy.unlocked {
-                content()
-                    .privacySensitive()
-                    .accessibilityHidden(!isActive)
-                    .allowsHitTesting(isActive)
-                    .overlay { if !isActive { Rectangle().fill(.background).ignoresSafeArea() } }
             } else {
-                VStack(spacing: 14) {
-                    Image(systemName: "lock.fill").font(.largeTitle)
-                    Text("Nex is locked").font(.title2.bold())
-                    AccountSignInUnlockHint(signIn: model.accountSignIn)
-                    if let error = model.signOutError ?? privacy.error { Text(error).multilineTextAlignment(.center) }
-                    Button("Unlock Nex") { Task { await privacy.unlock(model) } }
-                        .buttonStyle(.borderedProminent).disabled(privacy.authenticating || model.signingOut)
-                    if model.serverProfile != nil {
-                        Button("Sign Out") { Task { await model.signOut() } }
-                            .disabled(privacy.authenticating || model.signingOut)
-                    }
-                }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                switch privacy.access {
+                case .restoring:
+                    ProgressView()
+                        .accessibilityLabel("Opening Nex")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .unlocked:
+                    content()
+                        .privacySensitive()
+                        .accessibilityHidden(!isActive)
+                        .allowsHitTesting(isActive)
+                        .overlay { if !isActive { Rectangle().fill(.background).ignoresSafeArea() } }
+                case .locked:
+                    lockScreen
+                }
             }
         }
         .task(id: isActive) {
@@ -61,6 +57,21 @@ struct PrivacyGate<Content: View>: View {
         .onAppear { privacy.macVisibility.showWindow(windowID) }
         .onDisappear { privacy.macVisibility.hideWindow(windowID) }
         #endif
+    }
+
+    private var lockScreen: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "lock.fill").font(.largeTitle)
+            Text("Nex is locked").font(.title2.bold())
+            AccountSignInUnlockHint(signIn: model.accountSignIn)
+            if let error = model.signOutError ?? privacy.error { Text(error).multilineTextAlignment(.center) }
+            Button("Unlock Nex") { Task { await privacy.unlock(model) } }
+                .buttonStyle(.borderedProminent)
+            Button("Sign Out") { Task { await model.signOut() } }
+        }
+        .disabled(privacy.authenticating || model.signingOut)
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

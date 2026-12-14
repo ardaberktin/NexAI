@@ -59,6 +59,9 @@ jobs:
           xcrun swiftc -warnings-as-errors -o .build/app-lock-check \
             apple/tests/AppAutoLockCheck.swift apple/Nex/AppAutoLock.swift apple/NexWatch/WatchWorkspaceLock.swift
           .build/app-lock-check
+          xcrun swiftc -warnings-as-errors -o .build/workspace-launch-check \
+            apple/tests/WorkspaceLaunchCheck.swift apple/Nex/{AppAutoLock,AppPrivacy,OwnerKey}.swift
+          .build/workspace-launch-check
       - name: Check live thinking controls and offline Watch questions
         if: matrix.scheme == 'Nex macOS'
         run: |
