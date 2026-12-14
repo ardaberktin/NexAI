@@ -4,11 +4,14 @@ import json
 import logging
 from time import monotonic
 
+from .model_output import LENGTH_REASONS, check_finish
+
 LOG = logging.getLogger(__name__)
 INPUT_TOKENS_PATH = "/v1/chat/completions/input_tokens"
 DEFAULT_CONTEXT = 12288
 TEMPLATE_MARGIN = 8
 LARGE_REPLY_FLOOR = 900
+MAX_EXTRA_TOKENS = 1200
 REASONING_BUDGET = 384
 CHAT_MODEL_TIMEOUT = 120
 HISTORY_FIELDS = ("history", "recent", "earlier_answers", "conversation")
@@ -69,8 +72,10 @@ def response_options(messages):
     return {"response_format": value} if value else {}
 
 
-def completion_text(messages, payload):
-    message = payload["choices"][0]["message"]
+def completion_text(messages, payload, *, allow_length=False):
+    choice = payload["choices"][0]
+    check_finish(choice, allow_length=allow_length)
+    message = choice["message"]
     if getattr(messages, "tools", None):
         # The private archive/live bridge already transports UTF-8 text. Preserve IDs and typed arguments.
         return json.dumps({key: message[key] for key in ("content", "tool_calls") if key in message},
@@ -134,6 +139,9 @@ def estimate_tokens(options):
 def log_completion(backend, started, payload, *, status="ok"):
     usage = payload.get("usage") if isinstance(payload, dict) else None
     usage = usage if isinstance(usage, dict) else {}
+    choices = payload.get("choices") if isinstance(payload, dict) else None
+    if choices and choices[0].get("finish_reason") in LENGTH_REASONS:
+        status = "length"
     LOG.debug("Nex model completion backend=%s input_tokens=%s output_tokens=%s elapsed_ms=%d status=%s",
               backend, usage.get("prompt_tokens"), usage.get("completion_tokens"),
               (monotonic() - started) * 1000, status)
@@ -206,15 +214,23 @@ def compact_prompt(options, *, keep_history, evidence_limit=None):
 
 
 class ContextBudget:
-    def __init__(self, options, capacity):
+    def __init__(self, options, capacity, *, retry=False):
         self.options = options
         self.capacity = capacity
         self.requested = options["max_tokens"]
         self.minimum = min(self.requested, LARGE_REPLY_FLOOR)
         self.retained = None
+        self.retry = retry
+        if retry:
+            # Retry only decoding, with the exact evidence and original reasoning allowance.
+            self.minimum = self.requested + 1
+            self.requested += min(self.requested, MAX_EXTRA_TOKENS)
+            self.options = {**options, "max_tokens": self.requested, "stream": False}
 
     def candidates(self):
         yield self.options
+        if self.retry:
+            return
         previous = self.options
         for keep_history, evidence_limit in ((4, None), (2, None), (0, None), (0, 360), (0, 160)):
             candidate = compact_prompt(self.options, keep_history=keep_history, evidence_limit=evidence_limit)
@@ -224,7 +240,7 @@ class ContextBudget:
 
     def fit(self, options, count):
         actual = count if count is not None else estimate_tokens(options)
-        if count is None and "response_format" in options:
+        if count is None and "response_format" in options and not self.retry:
             # Older relays can accept ordinary completions without the newer protocol fields.
             options = {key: value for key, value in options.items() if key != "response_format"}
         space = self.capacity - TEMPLATE_MARGIN - actual

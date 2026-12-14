@@ -38,14 +38,21 @@ class Assistant:
         if self.engines is None:
             return None
         chunks = SpeechChunks(on_speech) if on_speech is not None else None
-        stream = {"on_text": lambda text: chunks.add(text, language)} if chunks else {}
+        streamed = False
+
+        def forward(text):
+            nonlocal streamed
+            streamed = True
+            chunks.add(text, language)
+
+        stream = {"on_text": forward} if chunks else {}
         sampling = {"temperature": temperature} if temperature is not None else {}
         with self.interactive:
             try:
                 reply = self.engines.generate(messages, limit, config, thinking=thinking, **stream, **sampling)
             except ModelError:
                 reply = None
-            if not reply and use_warm and not self.engines.managed_live():
+            if not reply and not streamed and use_warm and not self.engines.managed_live():
                 reply = self.engines.generate_warm(messages, limit, thinking=thinking, **sampling)
                 if reply and chunks:
                     chunks.add(reply, language)

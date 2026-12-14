@@ -95,6 +95,9 @@ from .web_reading import PageSelection
 from .web_table import TableDraft
 from .word_order import comparison_task
 
+SPOKEN_REPLY_TOKENS = 512
+CHAT_REPLY_TOKENS = 800
+
 
 def reply(turn, text, engine="local_model", sources=()):
     return {"text": text, "engine": engine, "sources": list(dict.fromkeys(sources)), "language": turn.language}
@@ -398,7 +401,7 @@ def _with_attachments(messages, attachments):
 
 async def compose(turn, evidence, generate, *, clarify=False, clarification_tool="", preferences="", active_memory=None,
                   verify_actions=False, stream_answer=None):
-    tokens = 320 if turn.spoken else 800
+    tokens = SPOKEN_REPLY_TOKENS if turn.spoken else CHAT_REPLY_TOKENS
     if not evidence and clarify and clarification_tool in {"recurring_task", "recurring_start"}:
         return await compose_recurring_clarification(turn, clarification_tool, generate, preferences)
     if (read := await compose_read(turn, evidence, generate, tokens)) is not None:
@@ -639,7 +642,7 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None, s
         if private and not await asyncio.to_thread(is_enabled, store, "goals"):
             outcome = {"status": "workspace_feature_disabled", "feature": "goals", "saved": False,
                        "detail": off_message("goals")}
-        tokens = 320 if turn.spoken else 800
+        tokens = SPOKEN_REPLY_TOKENS if turn.spoken else CHAT_REPLY_TOKENS
         try:
             text = await compose_unsaved_goal(turn, outcome, direct_generation(generate), tokens, preferences)
         except ThinkingUnavailable:

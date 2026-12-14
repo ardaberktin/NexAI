@@ -1,7 +1,6 @@
 """Keep interactive generation separate from queued archive work."""
 
 import asyncio
-import json
 from dataclasses import dataclass
 from datetime import datetime
 from time import monotonic
@@ -23,6 +22,7 @@ from ..model_context import (
     selected_thinking,
     thinking_options,
 )
+from ..model_output import CompletionLimit, CompletionStream
 from .public_reply import public_reply
 from .voice_priority import VoicePriority
 from .weather_location import Coordinates
@@ -146,53 +146,52 @@ class Dialogue:
 
     async def complete(self, client, messages, limit, *, temperature=None, thinking=None, reasoning_effort=None,
                        immediate=False, on_delta=None):
-        if on_delta is not None:
-            return await self.stream_complete(client, messages, limit, on_delta, temperature=temperature,
-                                              thinking=thinking, reasoning_effort=reasoning_effort)
-        started = monotonic()
+        if getattr(messages, "tools", None):
+            on_delta = None
         options = await self.completion_options(client, messages, limit, temperature=temperature, thinking=thinking,
-                                                reasoning_effort=reasoning_effort, immediate=immediate)
+                                                reasoning_effort=reasoning_effort, immediate=immediate,
+                                                stream=on_delta is not None)
+        stream = CompletionStream() if on_delta is not None else None
+        try:
+            if stream:
+                return await self._stream(client, options, stream, on_delta)
+            return await self._buffered(client, messages, options, immediate=immediate)
+        except CompletionLimit:
+            expanded = await self.budget_completion(client, options, retry=True)
+            answer = await self._buffered(client, messages, expanded)
+            if stream and (suffix := stream.remaining(answer)):
+                await on_delta(suffix)
+            return answer
+
+    async def _buffered(self, client, messages, options, *, immediate=False):
+        started = monotonic()
         response = await client.post("/v1/chat/completions", json=options)
         response.raise_for_status()
         payload = response.json()
         log_completion("mac" if client is self.mac else "live", started, payload)
-        return completion_text(messages, payload)
+        return completion_text(messages, payload, allow_length=immediate)
 
     async def stream_complete(self, client, messages, limit, on_delta, *, temperature=None, thinking=None,
                               reasoning_effort=None):
-        if getattr(messages, "tools", None):
-            return await self.complete(client, messages, limit, temperature=temperature, thinking=thinking,
-                                       reasoning_effort=reasoning_effort)
+        return await self.complete(client, messages, limit, on_delta=on_delta, temperature=temperature,
+                                   thinking=thinking, reasoning_effort=reasoning_effort)
+
+    async def _stream(self, client, options, stream, on_delta):
         started = monotonic()
-        options = await self.completion_options(client, messages, limit, temperature=temperature, thinking=thinking,
-                                                reasoning_effort=reasoning_effort, stream=True)
-        parts = []
-        completed = False
         async with client.stream("POST", "/v1/chat/completions", json=options,
                                  headers={"Accept": "text/event-stream"}) as response:
             response.raise_for_status()
             if response.headers.get("content-type", "").startswith("application/json"):
                 # Some model relays only return complete messages.
                 await response.aread()
-                return completion_text(messages, response.json())
+                return completion_text(options["messages"], response.json())
             async for line in response.aiter_lines():
-                if not line.startswith("data:"):
-                    continue
-                payload = line[5:].strip()
-                if payload == "[DONE]":
-                    completed = True
-                    break
-                choices = json.loads(payload).get("choices", [])
-                if choices and choices[0].get("finish_reason"):
-                    completed = True
-                text = choices[0].get("delta", {}).get("content") if choices else None
-                if text:
-                    parts.append(text)
+                if text := stream.read(line):
                     await on_delta(text)
-        if not completed:
-            raise ValueError("Model stream ended before the answer was complete")
+                if stream.completed:
+                    break
         log_completion("mac" if client is self.mac else "live", started, None)
-        return "".join(parts).strip()
+        return stream.result()
 
     async def embed(self, texts):
         if not texts:
@@ -211,7 +210,7 @@ class Dialogue:
                 continue
         return None
 
-    async def budget_completion(self, client, options):
+    async def budget_completion(self, client, options, *, retry=False):
         capacity = self.local_context
         if client is self.mac:
             try:
@@ -219,7 +218,7 @@ class Dialogue:
                 capacity = context_size(props.json()) if props.is_success else DEFAULT_CONTEXT
             except (httpx.HTTPError, ValueError):
                 pass
-        budget = ContextBudget(options, capacity)
+        budget = ContextBudget(options, capacity, retry=retry)
         for candidate in budget.candidates():
             try:
                 response = await client.post(INPUT_TOKENS_PATH, json=candidate, timeout=2)

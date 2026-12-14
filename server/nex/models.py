@@ -26,6 +26,7 @@ from .model_context import (
     selected_thinking,
     thinking_options,
 )
+from .model_output import CompletionLimit, CompletionStream
 from .settings import chat_route
 from .transcription import has_audible_input, read_whisper_transcript
 from .warm_speech import WarmPiper
@@ -167,27 +168,22 @@ class Engines:
         finally:
             conn.close()
 
-    def stream_completion(self, options, socket_path, on_text):
+    def stream_completion(self, options, socket_path, on_text, stream):
         conn = UnixHTTP(socket_path or self.model_dir / "model.sock", 130)
-        parts = []
         try:
             conn.request("POST", "/v1/chat/completions", json.dumps(options),
                          {"Content-Type": "application/json", "Accept": "text/event-stream"})
             with conn.getresponse() as response:
                 if response.status != 200:
                     raise ModelError("The offline language model rejected the streamed request.")
+                if response.getheader("Content-Type", "").startswith("application/json"):
+                    return completion_text(options["messages"], json.loads(response.read(200_000)))
                 while line := response.readline(65_536):
-                    if not line.startswith(b"data:"):
-                        continue
-                    payload = line[5:].strip()
-                    if payload == b"[DONE]":
-                        return "".join(parts).strip()
-                    choices = json.loads(payload).get("choices", [])
-                    text = choices[0].get("delta", {}).get("content") if choices else None
-                    if text:
-                        parts.append(text)
+                    if text := stream.read(line.decode()):
                         on_text(text)
-                raise ModelError("The offline language model stream ended early.")
+                    if stream.completed:
+                        break
+                return stream.result()
         finally:
             conn.close()
 
@@ -304,15 +300,13 @@ class Engines:
                 client.sendall(json.dumps(body, ensure_ascii=False).encode() + b"\n")
                 with client.makefile("rb") as response:
                     if body.get("stream"):
-                        parts = []
                         while line := response.readline(262_144):
                             packet = json.loads(line)
                             if delta := packet.get("delta"):
-                                parts.append(delta)
                                 on_text(delta)
                             if packet.get("done") or ("text" in packet and "delta" not in packet):
-                                return packet.get("text") or "".join(parts).strip() or None
-                        return "".join(parts).strip() or None
+                                return packet.get("text") or None
+                        return None
                     result = json.loads(response.readline(262_144))
             if result.get("text"):
                 return result["text"]
@@ -337,17 +331,42 @@ class Engines:
             pass
         return None
 
-    def budget_completion(self, options, config, socket_options):
+    def budget_completion(self, options, config, socket_options, *, retry=False):
         capacity = config["context_size"]
         if socket_options:
             props = self.request("GET", "/props", timeout=2, **socket_options)
             capacity = context_size(props, capacity)
-        budget = ContextBudget(options, capacity)
+        budget = ContextBudget(options, capacity, retry=retry)
         for candidate in budget.candidates():
             payload = self.request("POST", INPUT_TOKENS_PATH, candidate, timeout=2, **socket_options)
             if fitted := budget.fit(candidate, input_tokens(payload)):
                 return fitted
         return budget.remaining()
+
+    def direct_completion(self, messages, options, config, route, path, on_text, decision):
+        socket_options = {"socket_path": path} if path is not None else {}
+        options = self.budget_completion(options, config, socket_options)
+        stream = CompletionStream() if on_text is not None else None
+
+        def buffered(request):
+            started = time.monotonic()
+            output = self.request("POST", "/v1/chat/completions", request, timeout=5 if decision else 130, **socket_options)
+            log_completion(route, started, output, status="ok" if output else "failed")
+            return completion_text(messages, output, allow_length=decision)
+
+        try:
+            if stream:
+                started = time.monotonic()
+                answer = self.stream_completion(options, path, on_text, stream)
+                log_completion(route, started, None)
+                return answer
+            return buffered(options)
+        except CompletionLimit:
+            expanded = self.budget_completion(options, config, socket_options, retry=True)
+            answer = buffered(expanded)
+            if stream and (suffix := stream.remaining(answer)):
+                on_text(suffix)
+            return answer
 
     def generate(self, messages, tokens, config, *, on_text=None, wait=True, decision=False, temperature=None,
                  thinking=True, reasoning_effort=None):
@@ -383,16 +402,7 @@ class Engines:
                 path = self.mac_socket()
                 if not path:
                     raise ModelError("Start the Mac model relay to use the optional Mac backend.")
-            socket_options = {"socket_path": path} if path is not None else {}
-            started = time.monotonic()
-            options = self.budget_completion(options, config, socket_options)
-            if on_text is not None:
-                answer = self.stream_completion(options, path, on_text)
-                log_completion(route, started, None)
-            else:
-                output = self.request("POST", "/v1/chat/completions", options, timeout=5 if decision else 130, **socket_options)
-                log_completion(route, started, output, status="ok" if output else "failed")
-                answer = completion_text(messages, output)
+            answer = self.direct_completion(messages, options, config, route, path, on_text, decision)
             if not answer:
                 raise ModelError("The offline language model returned an empty answer.")
             self.last_chat_error = None

@@ -60,6 +60,12 @@ Typed Chat accepts an optional boolean `thinking` on each request. Omit it to us
 
 The model backend counts input using its chat tokenizer and reserves space for generation. Older relays use a conservative estimate. Nex first reduces older context and then shortens long excerpts while retaining the latest request, receipts, and source identifiers. Debug logs record token counts and timing without prompt or reply text.
 
+When the model reports that it reached its output limit, Nex retries generation once on that backend
+if the same input fits with a larger allowance. The retry keeps all tool results and never repeats
+tool execution. If delivery has started, only a completed answer matching the delivered prefix may
+extend it. An exhausted retry or a disconnected stream cannot become a completed Chat answer.
+Fixed-width decisions and startup probes can intentionally use their entire allowance.
+
 Typed Chat accepts an optional `thinking_mode` of `auto`, `on`, or `off`. Auto asks Nex to classify the work using the request, conversation, and authorized results. When reasoning is selected, Nex reviews the evidence before composing the answer. Models with native thinking also receive a bounded reasoning budget. The brief stays within generation. Queued private requests and interrupted public requests retain their original mode. Older clients that omit the field keep their existing generation behavior.
 
 Live Conversation has its own device preference and defaults to Off. Off sends the question directly through the usual tool and answer workflow with native thinking disabled. On adds a reasoning review, and Auto lets Nex decide for each question from the conversation and available evidence. The live WebSocket accepts `thinking_mode` at startup and advertises `thinking_mode_supported` in its ready event. A client can then send `{"kind":"thinking_mode","mode":"auto"}` (or `on` or `off`) before its next question. Each question keeps the mode it started with through playback, private approval, and recording retries. Watch voice questions carry that choice through the paired iPhone. Older live clients receive Off by default.
