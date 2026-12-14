@@ -6,6 +6,7 @@ import io
 import os
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from .activity import activity
@@ -48,14 +49,24 @@ def render(assets, prompt):
         return content
 
 
-def generate(store, identifier, prompt):
+@contextmanager
+def renderer(store):
+    """Share the non-blocking, host-wide lock with unsaved avatar previews."""
     assets = studio_assets(store)
     if not (assets / "sd/sd-cli").is_file() or not (assets / "dreamshaper.gguf").is_file():
-        return {"status": "unavailable", "reason": "image_model_not_installed"}
+        yield None
+        return
+    with (assets / "dreamshaper.gguf").open("rb") as model:
+        fcntl.flock(model, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield assets
+
+
+def generate(store, identifier, prompt):
     with activity(store, "image"):
         try:
-            with (assets / "dreamshaper.gguf").open("rb") as model:
-                fcntl.flock(model, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with renderer(store) as assets:
+                if assets is None:
+                    return {"status": "unavailable", "reason": "image_model_not_installed"}
                 with store.privacy.transaction() as db:
                     if db.execute("SELECT 1 FROM generated_images WHERE request_id=?", (identifier,)).fetchone():
                         return CREATED
@@ -97,20 +108,3 @@ def thumbnail(encoded):
             return buffer.getvalue()
     except (OSError, Image.DecompressionBombError) as error:
         raise ValueError("Choose a valid JPEG or PNG picture.") from error
-
-
-def picture(store, changes=None):
-    if changes is not None:
-        if changes == {"reset": True}:
-            value = None
-        elif changes.keys() == {"image"}:
-            value = thumbnail(changes["image"])
-        else:
-            raise ValueError("Choose a picture or reset it.")
-        with store.privacy.transaction(write=True) as db:
-            db.execute("DELETE FROM assistant_picture")
-            if value:
-                db.execute("INSERT INTO assistant_picture VALUES(1,?)", (value,))
-    with store.privacy.transaction() as db:
-        row = db.execute("SELECT jpeg FROM assistant_picture").fetchone()
-    return {"image": base64.b64encode(row[0]).decode("ascii") if row else None}

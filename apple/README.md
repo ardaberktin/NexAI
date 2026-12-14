@@ -81,7 +81,12 @@ To use Tesseract for screen text, install Tesseract 5 on the Mac with Homebrew, 
 
 ## Chat and personalisation
 
-In **Settings → Nex Avatar**, choose **Image** (the default) or **Animation**. Use **Change image** to choose or reset a picture. Preview the animated character’s idle, listening, thinking and speaking poses in Settings. Your style is saved per account on this device. Switching styles keeps your picture. Saving a new picture selects Image on the device that saved it.
+In **Settings → Nex Avatar** or the portrait menu, choose **Create avatar** and describe a character. Choose **Create previews** and compare the styles. **Use avatar** saves your selection. **Edit prompt** lets you revise the description. Canceling leaves your avatar unchanged.
+
+- **Animation** uses Nex’s local model to choose from ten character forms, personalize the colors, outfit, badge and facial details, and preview Soft, Comic or Glow. You can try idle, listening, thinking and speaking. Reduce Motion keeps still poses.
+- **Image** uses Excalibur’s installed Studio image model to make one portrait with Original, Ink, Pixel and Dusk previews. You can still choose and crop a picture from Photos or Files.
+
+Nex keeps one image and one animation. Switching modes keeps both. Replacing or resetting either moves the previous custom avatar to **Previous avatars**, where you can restore it or confirm deletion across devices. The original animation and default mark remain available. Your existing device preference is respected until the first shared change. Changes sync through the unlocked workspace on Mac and iPhone.
 
 Nex draws the animation on the device from Chat and playback state. It uses no extra requests, microphone access or model calls. Chat history uses still portraits. With Reduce Motion enabled, the active portrait changes pose without continuous movement.
 

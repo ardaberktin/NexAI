@@ -15,15 +15,20 @@ struct PictureButton: View {
     @State private var error: String?
     @State private var busy = false
     @State private var source: PictureSource?
+    @State private var creatingAvatar = false
 
     private var caption: String { creatingImage ? "Creating an image" : title }
 
     var body: some View {
         Menu {
+            Button("Create avatar", systemImage: "wand.and.stars") { creatingAvatar = true }
+                .disabled(picture.revision < 0)
             Button("Choose from Photos", systemImage: "photo") { photos = true }
             Button("Choose from Files", systemImage: "folder") { files = true }
             if picture.style == .animation {
-                Button("Show image", systemImage: "person.crop.circle") { picture.style = .image }
+                Button("Show image", systemImage: "person.crop.circle") {
+                    update { try await picture.change(.style(.image), using: model) }
+                }
             } else if picture.image != nil {
                 Button("Reset picture", systemImage: "arrow.counterclockwise", role: .destructive) {
                     update { try await picture.save(nil, using: model) }
@@ -55,6 +60,9 @@ struct PictureButton: View {
         .accessibilityLabel("Change Nex’s picture")
         .accessibilityValue(Text(verbatim: caption))
         .disabled(busy || !model.privacy.connected)
+        .sheet(isPresented: $creatingAvatar) {
+            AvatarCreator(model: model).environmentObject(picture)
+        }
         .photosPicker(isPresented: $photos, selection: $picker, matching: .images)
         .onChange(of: picker) {
             guard let picker else { return }

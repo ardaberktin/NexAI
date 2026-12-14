@@ -48,6 +48,10 @@
 		A7A400000000000000000012 /* AvatarFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000011 /* AvatarFace.swift */; };
 		A7A400000000000000000022 /* NexAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000021 /* NexAvatar.swift */; };
 		A7A400000000000000000032 /* AvatarSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000031 /* AvatarSettings.swift */; };
+		A7A400000000000000000052 /* AvatarCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000051 /* AvatarCharacter.swift */; };
+		A7A400000000000000000062 /* AvatarLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000061 /* AvatarLibrary.swift */; };
+		A7A400000000000000000072 /* AvatarTraits.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000071 /* AvatarTraits.swift */; };
+		A7A400000000000000000082 /* AvatarCreator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000081 /* AvatarCreator.swift */; };
 		A7A400000000000000000042 /* AvatarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000041 /* AvatarStatus.swift */; };
 		7EFA00000000000000000102 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000101 /* SettingsPage.swift */; };
 		7EFA00000000000000000112 /* ChatPrivacySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000111 /* ChatPrivacySettings.swift */; };
@@ -72,6 +76,10 @@
 		A7A400000000000000000013 /* AvatarFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000011 /* AvatarFace.swift */; };
 		A7A400000000000000000023 /* NexAvatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000021 /* NexAvatar.swift */; };
 		A7A400000000000000000033 /* AvatarSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000031 /* AvatarSettings.swift */; };
+		A7A400000000000000000053 /* AvatarCharacter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000051 /* AvatarCharacter.swift */; };
+		A7A400000000000000000063 /* AvatarLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000061 /* AvatarLibrary.swift */; };
+		A7A400000000000000000073 /* AvatarTraits.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000071 /* AvatarTraits.swift */; };
+		A7A400000000000000000083 /* AvatarCreator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000081 /* AvatarCreator.swift */; };
 		A7A400000000000000000043 /* AvatarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000041 /* AvatarStatus.swift */; };
 		7EFA00000000000000000103 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000101 /* SettingsPage.swift */; };
 		7EFA00000000000000000113 /* ChatPrivacySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000111 /* ChatPrivacySettings.swift */; };
@@ -444,6 +452,10 @@
 		A7A400000000000000000011 /* AvatarFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarFace.swift; sourceTree = "<group>"; };
 		A7A400000000000000000021 /* NexAvatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexAvatar.swift; sourceTree = "<group>"; };
 		A7A400000000000000000031 /* AvatarSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarSettings.swift; sourceTree = "<group>"; };
+		A7A400000000000000000051 /* AvatarCharacter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarCharacter.swift; sourceTree = "<group>"; };
+		A7A400000000000000000061 /* AvatarLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarLibrary.swift; sourceTree = "<group>"; };
+		A7A400000000000000000071 /* AvatarTraits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarTraits.swift; sourceTree = "<group>"; };
+		A7A400000000000000000081 /* AvatarCreator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarCreator.swift; sourceTree = "<group>"; };
 		A7A400000000000000000041 /* AvatarStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarStatus.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000101 /* SettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPage.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000111 /* ChatPrivacySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatPrivacySettings.swift; sourceTree = "<group>"; };
@@ -700,6 +712,10 @@
 				A7A400000000000000000011 /* AvatarFace.swift */,
 				A7A400000000000000000021 /* NexAvatar.swift */,
 				A7A400000000000000000031 /* AvatarSettings.swift */,
+				A7A400000000000000000051 /* AvatarCharacter.swift */,
+				A7A400000000000000000061 /* AvatarLibrary.swift */,
+				A7A400000000000000000071 /* AvatarTraits.swift */,
+				A7A400000000000000000081 /* AvatarCreator.swift */,
 				A7A400000000000000000041 /* AvatarStatus.swift */,
 				7EFA00000000000000000101 /* SettingsPage.swift */,
 				7EFA00000000000000000111 /* ChatPrivacySettings.swift */,
@@ -1081,6 +1097,10 @@
 				A7A400000000000000000012 /* AvatarFace.swift in Sources */,
 				A7A400000000000000000022 /* NexAvatar.swift in Sources */,
 				A7A400000000000000000032 /* AvatarSettings.swift in Sources */,
+				A7A400000000000000000052 /* AvatarCharacter.swift in Sources */,
+				A7A400000000000000000062 /* AvatarLibrary.swift in Sources */,
+				A7A400000000000000000072 /* AvatarTraits.swift in Sources */,
+				A7A400000000000000000082 /* AvatarCreator.swift in Sources */,
 				A7A400000000000000000042 /* AvatarStatus.swift in Sources */,
 				7EFA00000000000000000102 /* SettingsPage.swift in Sources */,
 				7EFA00000000000000000112 /* ChatPrivacySettings.swift in Sources */,
@@ -1234,6 +1254,10 @@
 				A7A400000000000000000013 /* AvatarFace.swift in Sources */,
 				A7A400000000000000000023 /* NexAvatar.swift in Sources */,
 				A7A400000000000000000033 /* AvatarSettings.swift in Sources */,
+				A7A400000000000000000053 /* AvatarCharacter.swift in Sources */,
+				A7A400000000000000000063 /* AvatarLibrary.swift in Sources */,
+				A7A400000000000000000073 /* AvatarTraits.swift in Sources */,
+				A7A400000000000000000083 /* AvatarCreator.swift in Sources */,
 				A7A400000000000000000043 /* AvatarStatus.swift in Sources */,
 				7EFA00000000000000000103 /* SettingsPage.swift in Sources */,
 				7EFA00000000000000000113 /* ChatPrivacySettings.swift in Sources */,
