@@ -73,7 +73,9 @@ def generate(store, identifier, prompt):
 def generated(store, identifier):
     with store.privacy.transaction() as db:
         row = db.execute("SELECT png FROM generated_images JOIN requests ON id=request_id "
-                         "WHERE request_id=? AND state IN ('ready','failed')", (identifier,)).fetchone()
+                         "WHERE request_id=? AND state IN ('ready','failed') "
+                         "UNION ALL SELECT png FROM retained_images WHERE request_id=?",
+                         (identifier, identifier)).fetchone()
     if row is None:
         raise LookupError("This image is no longer available.")
     return {"image": base64.b64encode(row[0]).decode("ascii")}

@@ -11,6 +11,7 @@ from pathlib import Path
 from .activities.schema import attach_device_context, attach_screen
 from .activities.schema import initialize as initialize_activities
 from .audio_archive import AudioArchive
+from .chat_threads import SCHEMA as CHAT_SCHEMA
 from .daybook_schedule import schedule_recordings
 from .mcp.connections import SCHEMA as MCP_SCHEMA
 from .privacy.state import PrivacyState
@@ -18,7 +19,7 @@ from .workspace_features import SCHEMA as FEATURES_SCHEMA
 from .workspace_features import snapshot as feature_snapshot
 from .workspace_schema import WORKSPACE_SCHEMA, migrate_workspace
 
-SCHEMA = """
+SCHEMA = CHAT_SCHEMA + """
 CREATE TABLE IF NOT EXISTS public_chat(id TEXT PRIMARY KEY, device TEXT, question TEXT, result TEXT);
 CREATE TABLE IF NOT EXISTS recordings (
     id TEXT PRIMARY KEY, device TEXT NOT NULL, started TEXT NOT NULL,
@@ -197,8 +198,13 @@ class Store:
                 db.execute("ALTER TABLE recordings ADD COLUMN live_thinking_mode TEXT")
             db.execute("CREATE INDEX IF NOT EXISTS watch_turns ON recordings(watch_conversation, started) "
                        "WHERE watch_conversation IS NOT NULL")
-            if "recall_cursor" not in {column["name"] for column in db.execute("PRAGMA table_info(memory)")}:
+            memory_columns = {column["name"] for column in db.execute("PRAGMA table_info(memory)")}
+            if "recall_cursor" not in memory_columns:
                 db.execute("ALTER TABLE memory ADD COLUMN recall_cursor TEXT")
+            if "chat_id" not in memory_columns:
+                db.execute("ALTER TABLE memory ADD COLUMN chat_id TEXT NOT NULL DEFAULT 'main'")
+            db.execute("CREATE INDEX IF NOT EXISTS chat_timeline ON memory(chat_id,kind,started DESC,id DESC) "
+                       "WHERE kind='question' OR kind='answer'")
             self.archive.initialize(db, quota)
         with self.connect() as db:
             db.executescript(LIVE_SCHEMA + DAYBOOK_SCHEMA + PERSONAL_SCHEMA + WORKSPACE_SCHEMA + FEATURES_SCHEMA + MCP_SCHEMA)
@@ -335,14 +341,18 @@ class Store:
             row = db.execute("SELECT * FROM recordings WHERE id=?", (identifier,)).fetchone()
             return self.transcript_snapshot(db, row)
 
-    def add_memory(self, db, identifier, started, kind, device, body, sources=(), engine=None, *, recall_cursor=None):
+    def add_memory(self, db, identifier, started, kind, device, body, sources=(), engine=None, *,
+                   recall_cursor=None, chat_id="main"):
+        if kind in ("question", "answer") and db.execute(
+                "SELECT 1 FROM retired_exchanges WHERE id=?", (identifier[2:],)).fetchone():
+            return
         db.execute(
-            """INSERT INTO memory(id,started,kind,device,body,indexed,sources,engine,recall_cursor)
-               VALUES(?,?,?,?,?,?,?,?,?)
+            """INSERT INTO memory(id,started,kind,device,body,indexed,sources,engine,recall_cursor,chat_id)
+               VALUES(?,?,?,?,?,?,?,?,?,?)
                ON CONFLICT(id) DO UPDATE SET body=excluded.body,indexed=excluded.indexed,
                    sources=excluded.sources,engine=excluded.engine,recall_cursor=excluded.recall_cursor""",
             (identifier, started, kind, device, body, normalized(body), json.dumps(sources), engine,
-             json.dumps(recall_cursor) if recall_cursor else None),
+             json.dumps(recall_cursor) if recall_cursor else None, chat_id),
         )
 
     @staticmethod
@@ -374,7 +384,7 @@ class Store:
                         "audio_available": clip["audio_state"] == "available"}
             return None
 
-    def search(self, query, limit=24, day=None, *, evidence_only=False, exclude=None, bounds=None):
+    def search(self, query, limit=24, day=None, *, evidence_only=False, exclude=None, bounds=None, chat_id="main"):
         terms = search_prefixes(query)
         if query and not terms:
             terms = re.findall(r"[^\W_]+", normalized(query), re.UNICODE)[:8]
@@ -385,9 +395,9 @@ class Store:
             filters.extend(("m.started>=?", "m.started<?"))
             params += bounds
         if evidence_only:
-            filters.extend(("m.kind IN ('recording','question','answer')",
+            filters.extend(("m.kind IN ('recording','question','answer')", "(m.kind='recording' OR m.chat_id=?)",
                             "(m.kind <> 'question' OR m.indexed <> ?)", CURRENT_EVIDENCE))
-            params += (normalized(query),)
+            params += (chat_id, normalized(query))
         where = " AND ".join(filters)
         params += (limit,)
         with self.connect() as db:

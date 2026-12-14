@@ -4,7 +4,10 @@ import SwiftUI
 struct PhoneWorkspaceView<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: Controller
+    @ObservedObject var chats: WorkspaceChats
+    @State private var showingTray = false
     let selection: WorkspaceTab
     let availableTabs: [WorkspaceTab]
     let select: (WorkspaceTab) -> Void
@@ -12,6 +15,56 @@ struct PhoneWorkspaceView<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        GeometryReader { bounds in
+            let width = min(380, bounds.size.width * 0.82)
+            ZStack(alignment: .leading) {
+                workspace
+                    .allowsHitTesting(!showingTray)
+                    .accessibilityHidden(showingTray)
+                    .overlay {
+                        if showingTray {
+                            Color.black.opacity(0.28)
+                                .ignoresSafeArea()
+                                .onTapGesture { showTray(false) }
+                                .gesture(DragGesture().onEnded { drag in
+                                    if drag.translation.width < -24 { showTray(false) }
+                                })
+                        }
+                    }
+                    .offset(x: showingTray ? width : 0)
+                if showingTray {
+                    PhoneChatTray(model: model, chats: chats, inChat: selection == .chat) { item in
+                        showTray(false)
+                        tool = item
+                    } open: { thread in
+                        chats.select(thread)
+                        select(.chat)
+                        showTray(false)
+                    } close: { showTray(false) }
+                    .frame(width: width)
+                    .transition(.move(edge: .leading))
+                }
+            }
+            .simultaneousGesture(openGesture)
+        }
+    }
+
+    private var openGesture: some Gesture {
+        DragGesture(minimumDistance: 20).onEnded { drag in
+            guard !showingTray, drag.startLocation.x < 28,
+                  drag.translation.width > 48, drag.translation.width > abs(drag.translation.height) else { return }
+            showTray(true)
+        }
+    }
+
+    private func showTray(_ visible: Bool) {
+        if visible {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.28)) { showingTray = visible }
+    }
+
+    private var workspace: some View {
         VStack(spacing: 0) {
             if selection != .chat {
                 VStack(spacing: 0) {
@@ -55,12 +108,14 @@ struct PhoneWorkspaceView<Content: View>: View {
                     chatActions
                 }
                 if verticalSizeClass == .compact {
-                    PictureButton(model: model, size: 30)
+                    PictureButton(model: model, size: 30, title: chats.headerTitle)
                         .padding(.horizontal, 12)
                         .frame(height: 44)
                         .chatGlass()
+                        .padding(.horizontal, 104)
                 } else {
-                    PictureButton(model: model, size: 64, stacked: true)
+                    PictureButton(model: model, size: 64, stacked: true, title: chats.headerTitle)
+                        .padding(.horizontal, 90)
                 }
             }
             .foregroundStyle(.primary)
@@ -110,17 +165,13 @@ struct PhoneWorkspaceView<Content: View>: View {
     }
 
     private var workspaceMenu: some View {
-        Menu {
-            ForEach([WorkspaceTool.capture, .memory, .archive, .settings()]) { item in
-                Button(item.title, systemImage: item.symbol) { tool = item }
-            }
-        } label: {
+        Button { showTray(true) } label: {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 19, weight: .medium))
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
-        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
         .fixedSize()
         .accessibilityLabel("Workspace menu")
     }

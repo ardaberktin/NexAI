@@ -3,6 +3,12 @@ import SwiftUI
 
 struct MacWorkspaceView<Content: View>: View {
     @ObservedObject var model: Controller
+    @ObservedObject var chats: WorkspaceChats
+    @State private var dialogs = ChatDialogs()
+    private enum Destination: Hashable {
+        case tab(WorkspaceTab)
+        case chat(ChatThread)
+    }
     @Binding var selection: WorkspaceTab
     let availableTabs: [WorkspaceTab]
     @ViewBuilder var content: () -> Content
@@ -25,7 +31,8 @@ struct MacWorkspaceView<Content: View>: View {
                 .toolbar {
                     if selection == .chat {
                         ToolbarItem(placement: .principal) {
-                            PictureButton(model: model, size: 26)
+                            PictureButton(model: model, size: 26, title: chats.headerTitle)
+                                .frame(maxWidth: 260)
                         }
                     }
                     ToolbarItem(placement: .automatic) {
@@ -50,6 +57,29 @@ struct MacWorkspaceView<Content: View>: View {
         }
     }
 
+    private var destination: Binding<Destination?> {
+        Binding(get: { selection == .chat ? .chat(chats.selected) : .tab(selection) }, set: { item in
+            switch item {
+            case .tab(let tab): selection = tab
+            case .chat(let thread): open(thread)
+            case nil: break
+            }
+        })
+    }
+
+    private func open(_ thread: ChatThread) {
+        chats.select(thread)
+        selection = .chat
+    }
+
+    private func chatRow(_ thread: ChatThread) -> some View {
+        Label(thread.title, systemImage: thread.isMain ? WorkspaceTab.chat.symbol : "bubble.left")
+            .lineLimit(1)
+            .padding(.vertical, 3)
+            .tag(Destination.chat(thread))
+            .chatActions(for: thread, dialogs: $dialogs, enabled: chats.directory != nil)
+    }
+
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             PictureButton(model: model, size: 38)
@@ -57,16 +87,22 @@ struct MacWorkspaceView<Content: View>: View {
             .padding(.top, 8)
             .padding(.bottom, 14)
 
-            List(
-                selection: Binding<WorkspaceTab?>(
-                    get: { selection },
-                    set: { tab in
-                        if let tab { selection = tab }
-                    })
-            ) {
-                Section("Workspace") { rows([.chat, .daybook, .activities, .feed, .ideas, .goals]) }
+            List(selection: destination) {
+                Section("Workspace") {
+                    chatRow(.main)
+                    rows([.daybook, .activities, .feed, .ideas, .goals])
+                }
                 Section("Library") { rows([.files, .memory, .archive]) }
+                Section("Side chats") {
+                    Button("New side chat", systemImage: "square.and.pencil") { dialogs.creating = true }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(WorkspaceStyle.accent)
+                        .disabled(chats.directory == nil || dialogs.working)
+                        .padding(.vertical, 3)
+                    ForEach(chats.directory?.sides ?? []) { chatRow($0) }
+                }
             }
+            .modifier(ChatManagement(model: model, chats: chats, dialogs: $dialogs, open: open))
             .listStyle(.sidebar)
             .accessibilityLabel("Workspace navigation")
 
@@ -94,7 +130,7 @@ struct MacWorkspaceView<Content: View>: View {
         ForEach(tabs.filter(availableTabs.contains), id: \.self) { tab in
             Label(tab.title, systemImage: tab.symbol)
                 .padding(.vertical, 3)
-                .tag(tab)
+                .tag(Destination.tab(tab))
         }
     }
 

@@ -12,15 +12,22 @@ final class Controller {
     var requestedText = ""
     var requestedAttachments: [String] = []
 
-    func workspaceHistory(cursor: String?, wait: Bool) async throws -> WorkspaceHistory { snapshot }
+    var requestedChatID = ""
 
-    func olderWorkspaceHistory(before: String) async throws -> WorkspaceHistoryPage {
+    func workspaceHistory(chatID: String, cursor: String?, wait: Bool) async throws -> WorkspaceHistory {
+        requestedChatID = chatID
+        return snapshot
+    }
+
+    func olderWorkspaceHistory(chatID: String, before: String) async throws -> WorkspaceHistoryPage {
+        requestedChatID = chatID
         guard let page = pages[before] else { throw URLError(.notConnectedToInternet) }
         return page
     }
 
     func ask(_ question: String, id: String, publishReply: Bool, access: ChatAccess,
-             thinking: ThinkingMode, afterGoalUpdate: String?, attachments: [String] = []) async throws -> Reply {
+             thinking: ThinkingMode, afterGoalUpdate: String?, attachments: [String] = [], chatID: String) async throws -> Reply {
+        requestedChatID = chatID
         requestedThinking = thinking
         requestedUpdate = afterGoalUpdate
         requestedAccess = access
@@ -100,6 +107,7 @@ enum WorkspaceChatSyncCheck {
         await checkVoiceQuestionSync()
         let privateAnswer = checkPrivateTimeline()
         await checkHistoryPages()
+        await checkThreads()
         await checkReplyActions(privateAnswer)
         checkSpeechChunks()
         checkStudio()
@@ -372,6 +380,53 @@ enum WorkspaceChatSyncCheck {
         let answer = try? decoder.decode(PrivateAnswer.self, from: data)
         precondition(answer?.chatMessages.last?.privateRequest?.hasImage == true)
         precondition(answer?.chatMessages.first?.privateRequest == nil)
+    }
+
+    @MainActor
+    static func checkThreads() async {
+        let chats = WorkspaceChats()
+        let model = Controller()
+        let side = ChatThread(id: "side", title: "Sketches")
+        let created = ChatDirectory(revision: 1, cleared: 0, sides: [side])
+        chats.apply(created)
+        chats.main.draft = "Main draft"
+        chats.select(side)
+        let chat = chats.active
+        precondition(chat.draft.isEmpty && chats.selected == side)
+        model.snapshot = WorkspaceHistory(items: [], cursor: "side", watch: true, directory: created, nextBefore: "older")
+        model.pages["older"] = WorkspaceHistoryPage(items: pair("older"), nextBefore: nil)
+        await chat.load(model)
+        precondition(model.requestedChatID == side.id && chat.directory == created)
+        await chat.loadOlder(model)
+        precondition(model.requestedChatID == side.id && chat.messages.count == 2)
+        var item = PrivateAnswer(id: "private", device: "iphone", question: "Private", subject: "fixture",
+                                 speaker: "unverified", state: "ready", answer: "Answer", needsLocation: false,
+                                 sources: [], askedAt: NexDate.wire(), updatedAt: nil)
+        let legacy = item
+        item.chatId = side.id
+        chats.reconcilePrivate([item])
+        precondition(chat.timeline(unlockedInbox: [item]).count == 4 && chat.timeline(unlockedInbox: nil).count == 2)
+        precondition(chats.main.timeline(unlockedInbox: [item]).isEmpty)
+        precondition(chats.main.timeline(unlockedInbox: [legacy]).count == 2)
+        chat.draft = "Side message"
+        model.answer = { _ in
+            chats.select(.main)
+            precondition(chats.active.draft == "Main draft")
+            return reply
+        }
+        await chat.send(model)
+        precondition(model.requestedChatID == side.id && chats.active.messages.isEmpty)
+        chats.select(side)
+        precondition(chats.active === chat && chat.messages.count == 4)
+        chat.draft = "Unsent"
+        chats.select(.main)
+        chats.apply(ChatDirectory(revision: 2, cleared: 1, sides: [side]))
+        precondition(chats.active === chats.main && chats.main.draft.isEmpty)
+        chats.select(side)
+        precondition(chats.active.draft == "Unsent")
+        chats.apply(ChatDirectory(revision: 3, cleared: 1, sides: []))
+        chats.apply(created)
+        precondition(chats.selected.isMain && chats.active === chats.main && chats.directory?.sides == [])
     }
 
     static func checkSpeechChunks() {

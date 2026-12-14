@@ -18,6 +18,7 @@ RETENTION_SECONDS = 7 * 86400
 
 
 def prune(db, now):
+    db.execute("DELETE FROM retained_images WHERE created<?", (now - RETENTION_SECONDS,))
     db.execute("DELETE FROM requests WHERE created<? OR (state='pending' AND created<?)",
                (now - RETENTION_SECONDS, now - PENDING_SECONDS))
     db.execute("UPDATE requests SET state='failed' WHERE state IN ('working','screen') AND updated<?", (now - 300,))
@@ -27,10 +28,12 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
           speaker="unverified", asked_at=None, exclude=None, mail=None, session=None, coordinates=None,
           assistant=None, action=None, plan=None, history=(), defer=False, device_clock=None,
           recalled_chat=None, spoken=False, typed_chat=False, attachments=(), agent_loop=False, thinking=None,
-          thinking_mode=None, goal_update=None):
+          thinking_mode=None, goal_update=None, chat_id="main"):
     data = {"text": text, "language": language, "zone": zone, "screen": screen,
             "needs_location": bool(plan and plan.location and not journal), "exclude": exclude,
             "asked_at": asked_at, "journal": asdict(journal) if journal else None}
+    if chat_id != "main":
+        data["chat_id"] = chat_id
     if thinking is not None:
         data["thinking"] = thinking
     if typed_chat:
@@ -91,14 +94,15 @@ def request_notice(data, status="private_request"):
     return {"text": "", "language": data["language"], "sources": [], "engine": status}
 
 
-def inbox(state, store=None):
+def inbox(state, store=None, *, threads=True):
     with state.transaction(write=True) as db:
         prune(db, time())
         rows = db.execute("SELECT requests.*,citations.sources,request_goals.goal_id, "
                           "EXISTS(SELECT 1 FROM generated_images WHERE request_id=requests.id) AS has_image FROM requests "
                           "LEFT JOIN citations ON citations.request_id=requests.id "
                           "LEFT JOIN request_goals ON request_goals.request_id=requests.id "
-                          "ORDER BY created DESC LIMIT 100").fetchall()
+                          "WHERE ? OR json_extract(payload,'$.chat_id') IS NULL "
+                          "ORDER BY created DESC LIMIT 100", (threads,)).fetchall()
         items = [inbox_item(row) for row in rows]
         for row, item in zip(rows, items, strict=True):
             if row["has_image"] and row["state"] in {"ready", "failed"}:
@@ -137,6 +141,7 @@ def question_time(data, created):
 def inbox_item(row):
     data = json.loads(row["payload"])
     return {"id": row["id"], "device": row["device"], "question": data["text"], "speaker": row["speaker"],
+            "chat_id": data.get("chat_id", "main"),
             "state": row["state"], "answer": row["answer"], "subject": approval_subject(row),
             "asked_at": question_time(data, row["created"]).isoformat(timespec="milliseconds"),
             "updated_at": datetime.fromtimestamp(row["updated"], UTC).isoformat(timespec="milliseconds"),

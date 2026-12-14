@@ -122,6 +122,7 @@ class Turn:
     clock_timing: "ClockEvidence | None" = field(default=None, init=False, repr=False, compare=False)
     thinking_mode: str | None = None
     goal_update: dict | None = None
+    chat_id: str = "main"
 
     @property
     def language(self):

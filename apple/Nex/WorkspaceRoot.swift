@@ -5,7 +5,7 @@ struct NexRoot: View {
 
     var body: some View {
         WorkspaceRoot(model: model, privacy: model.privacy)
-            .id(model.serverProfile?.url)
+            .id(model.serverProfile?.workspaceScope)
             .tint(WorkspaceStyle.accent)
     }
 }
@@ -15,7 +15,8 @@ private struct WorkspaceRoot: View {
     @ObservedObject var model: Controller
     @ObservedObject var privacy: AppPrivacy
     @StateObject private var picture = NexPicture()
-    @StateObject private var chat = WorkspaceChat()
+    @StateObject private var chats = WorkspaceChats()
+    private var chat: WorkspaceChat { chats.active }
     @State private var tab = WorkspaceTab.chat
     @State private var activityDate = Calendar.current.startOfDay(for: .now)
     #if os(macOS)
@@ -55,24 +56,31 @@ private struct WorkspaceRoot: View {
                     selectedGoal = nil
                 }
             }
-            .onReceive(model.voiceChatMessages) { chat.receiveVoiceMessage($0) }
-            .onReceive(privacy.$items) { chat.reconcilePrivate($0) }
+            .onReceive(model.voiceChatMessages) { chats.main.receiveVoiceMessage($0) }
+            .onReceive(chat.$directory) { if let snapshot = $0 { chats.apply(snapshot) } }
+            .onChange(of: chats.directory, refreshRemovedChats)
+            .onChange(of: ObjectIdentifier(chat)) {
+                if model.chatSpeechID != nil { model.stopPlayback() }
+            }
+            .onReceive(privacy.$items) { chats.reconcilePrivate($0) }
             .onChange(of: privacy.generation) {
                 picture.clear()
-                chat.clearPrivateReply()
+                chats.clearPrivateReplies()
                 model.stopPrivateChatSpeech()
             }
             .onReceive(NotificationCenter.default.publisher(for: .nexInboxChanged)) { _ in
                 if privacy.connected { Task { await chat.load(model) } }
             }
             .onReceive(NotificationCenter.default.publisher(for: .nexOpenInbox)) { _ in
+                chats.select(.main)
                 tab = .chat
                 if privacy.connected { Task { await chat.load(model) } }
             }
             .task(id: privacy.connected) { await privacy.observeInbox(model) }
-            .task(id: scene != .background && privacy.connected) {
+            .task(id: scene != .background && privacy.connected ? ObjectIdentifier(chat) : nil) {
                 guard scene != .background, privacy.connected else { return }
-                await chat.observe(model)
+                let observed = chats.active
+                await observed.observe(model)
             }
             .task(id: scene != .background && model.workspaceFeatureEnabled(.goals)) {
                 guard scene != .background else { return }
@@ -87,14 +95,15 @@ private struct WorkspaceRoot: View {
 
     @ViewBuilder private var windowContent: some View {
         #if os(macOS)
-        MacWorkspaceView(model: model, selection: Binding(get: { selection }, set: selectTab), availableTabs: availableTabs) {
+        MacWorkspaceView(model: model, chats: chats, selection: Binding(get: { selection }, set: selectTab), availableTabs: availableTabs) {
             VStack(spacing: 0) {
                 privateInbox
                 content.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         #else
-        PhoneWorkspaceView(model: model, selection: selection, availableTabs: availableTabs, select: selectTab, tool: $tool) { content }
+        PhoneWorkspaceView(model: model, chats: chats, selection: selection, availableTabs: availableTabs,
+                           select: selectTab, tool: $tool) { content }
         #endif
     }
 
@@ -102,6 +111,16 @@ private struct WorkspaceRoot: View {
         if selection == .chat {
             PrivateInbox(model: model, privacy: privacy)
         }
+    }
+
+    private func refreshRemovedChats(_ previous: ChatDirectory?, _ updated: ChatDirectory?) {
+        guard let previous, let updated else { return }
+        let retained = Set(updated.sides.map(\.id))
+        let cleared = previous.cleared != updated.cleared
+        guard cleared || previous.sides.contains(where: { !retained.contains($0.id) }) else { return }
+        privacy.inboxFetch += 1
+        privacy.items.removeAll { $0.threadID == ChatThread.main.id ? cleared : !retained.contains($0.threadID) }
+        Task { try? await privacy.refresh(model) }
     }
 
     private func syncGoalAlerts() async {
@@ -143,7 +162,9 @@ private struct WorkspaceRoot: View {
         switch selection {
         case .chat:
             WorkspaceChatView(model: model, chat: chat, privacy: privacy,
-                              openGoal: openGoal, openActivities: openActivities, pair: openSettings)
+                              openGoal: openGoal, openActivities: openActivities, pair: openSettings,
+                              openMainChat: { chats.select(.main) })
+                .id(ObjectIdentifier(chat))
         case .daybook:
             DaybookView(model: model, openSettings: openSettings)
                 .id(model.workspaceFeatureEnabled(.activities))

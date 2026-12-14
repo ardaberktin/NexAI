@@ -86,6 +86,7 @@ struct PictureButton: View {
     @ObservedObject var model: Controller
     let size: CGFloat
     var stacked = false
+    var title = "Nex"
     @State private var picker: PhotosPickerItem?
     @State private var files = false
     @State private var photos = false
@@ -106,7 +107,7 @@ struct PictureButton: View {
             if stacked {
                 VStack(spacing: -5) {
                     portrait.zIndex(1)
-                    Text("Nex")
+                    Text(verbatim: title).lineLimit(1)
                         .font(.system(.subheadline, design: .rounded, weight: .semibold))
                         .padding(.horizontal, 15)
                         .padding(.top, 9)
@@ -122,8 +123,9 @@ struct PictureButton: View {
         }
         .menuIndicator(.hidden)
         .buttonStyle(.plain)
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityLabel("Change Nex’s picture")
+        .accessibilityValue(Text(verbatim: title))
         .disabled(busy || !model.privacy.connected)
         .photosPicker(isPresented: $photos, selection: $picker, matching: .images)
         .onChange(of: picker) {
@@ -156,7 +158,7 @@ struct PictureButton: View {
     private var inlineLabel: some View {
         HStack(spacing: 8) {
             portrait
-            Text("Nex").font(.system(.headline, design: .rounded, weight: .bold))
+            Text(verbatim: title).lineLimit(1).font(.system(.headline, design: .rounded, weight: .bold))
             Image(systemName: "chevron.down").font(.caption2.bold()).foregroundStyle(.secondary)
         }
     }

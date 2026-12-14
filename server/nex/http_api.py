@@ -334,7 +334,8 @@ class API(BaseHTTPRequestHandler):
             path = "/v1/" + path.removeprefix("/v2/")
         store = self.app.store
         if path.startswith("/v1/privacy/") and device != "console":
-            self.send(routes.route(self, method, path.removeprefix("/v1/privacy/"), device, Problem))
+            self.send(routes.route(self, method, path.removeprefix("/v1/privacy/"), device, Problem,
+                                   threads=query.get("threads") == "1"))
             return
         if device != "console" and not recorder_operation(method, path):
             require_session(self.privacy, self.client_identity, self.headers.get("X-Nex-Workspace", ""))
@@ -502,7 +503,7 @@ class API(BaseHTTPRequestHandler):
                                   private_reply=access == "private" and data.get("private_reply") is True,
                                   lookup_only=lookup_only, thinking=data.get("thinking"),
                                   thinking_mode=data.get("thinking_mode"),
-                                  after_goal_update=data.get("after_goal_update"),
+                                  after_goal_update=data.get("after_goal_update"), chat_id=data.get("chat_id", "main"),
                                   followups=self.chat_followups, location=data.get("weather_location"),
                                   ask_location=data.get("weather_location_supported") is True,
                                   device_clock=data.get("device_clock"),

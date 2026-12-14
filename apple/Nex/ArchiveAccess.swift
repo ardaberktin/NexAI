@@ -2,6 +2,7 @@ import Foundation
 
 private struct ChatQuestion: Encodable {
     let id: String
+    let chat_id: String?
     let text: String
     let language: String
     let time_zone: String
@@ -41,10 +42,11 @@ extension Controller {
              access: ChatAccess = .automatic, thinking: ThinkingMode? = nil, afterGoalUpdate: String? = nil,
              languageOverride: NexLanguage? = nil,
              timeZoneOverride: String? = nil, clock: DeviceClockReading? = .current,
-             attachments: [String] = []) async throws -> Reply {
+             attachments: [String] = [], chatID: String = ChatThread.main.id) async throws -> Reply {
         let api = try connection()
         let opening = privacy.generation
-        var request = ChatQuestion(id: id, text: question, language: (languageOverride ?? language).rawValue,
+        var request = ChatQuestion(id: id, chat_id: chatID == ChatThread.main.id ? nil : chatID,
+                                   text: question, language: (languageOverride ?? language).rawValue,
                                    time_zone: context?.timeZone ?? timeZoneOverride ?? NexDate.timeZone,
                                    daybook_day: context?.day, daybook_source: context?.source,
                                    daybook_focus: context?.focus, access: access.requestValue,

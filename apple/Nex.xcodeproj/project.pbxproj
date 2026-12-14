@@ -235,7 +235,12 @@
 		7EF100000000000000000402 /* WorkspaceKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000401; };
 		7EF100000000000000000403 /* WorkspaceKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000401; };
 		7EF100000000000000000502 /* WorkspaceChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000501; };
+		BCE320010000000000000002 /* WorkspaceChats.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320010000000000000001; };
+		BCE320020000000000000002 /* ChatManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320020000000000000001; };
+		BCE320030000000000000002 /* PhoneChatTray.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320030000000000000001; };
 		7EF100000000000000000503 /* WorkspaceChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000501; };
+		BCE320010000000000000003 /* WorkspaceChats.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320010000000000000001; };
+		BCE320020000000000000003 /* ChatManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE320020000000000000001; };
 		7EF100000000000000000602 /* WorkspaceChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EF100000000000000000601; };
 		75DE00000000000000000002 /* ChatDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000001; };
 		75DE00000000000000000012 /* ChatImageCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000011; };
@@ -507,6 +512,9 @@
 		7EF100000000000000000301 /* WorkspaceAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceAccess.swift; sourceTree = "<group>"; };
 		7EF100000000000000000401 /* WorkspaceKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceKit.swift; sourceTree = "<group>"; };
 		7EF100000000000000000501 /* WorkspaceChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChat.swift; sourceTree = "<group>"; };
+		BCE320010000000000000001 /* WorkspaceChats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChats.swift; sourceTree = "<group>"; };
+		BCE320020000000000000001 /* ChatManagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatManagement.swift; sourceTree = "<group>"; };
+		BCE320030000000000000001 /* PhoneChatTray.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneChatTray.swift; sourceTree = "<group>"; };
 		7EF100000000000000000601 /* WorkspaceChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChatView.swift; sourceTree = "<group>"; };
 		75DE00000000000000000001 /* ChatDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDay.swift; sourceTree = "<group>"; };
 		75DE00000000000000000011 /* ChatImageCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatImageCard.swift; sourceTree = "<group>"; };
@@ -708,6 +716,9 @@
 				7EF100000000000000000301 /* WorkspaceAccess.swift */,
 				7EF100000000000000000401 /* WorkspaceKit.swift */,
 				7EF100000000000000000501 /* WorkspaceChat.swift */,
+				BCE320010000000000000001 /* WorkspaceChats.swift */,
+				BCE320020000000000000001 /* ChatManagement.swift */,
+				BCE320030000000000000001 /* PhoneChatTray.swift */,
 				7EF100000000000000000601 /* WorkspaceChatView.swift */,
 				75DE00000000000000000001 /* ChatDay.swift */,
 				75DE00000000000000000011 /* ChatImageCard.swift */,
@@ -1090,6 +1101,9 @@
 				7EF100000000000000000302 /* WorkspaceAccess.swift */,
 				7EF100000000000000000402 /* WorkspaceKit.swift */,
 				7EF100000000000000000502 /* WorkspaceChat.swift */,
+				BCE320010000000000000002 /* WorkspaceChats.swift */,
+				BCE320020000000000000002 /* ChatManagement.swift */,
+				BCE320030000000000000002 /* PhoneChatTray.swift */,
 				7EF100000000000000000602 /* WorkspaceChatView.swift */,
 				75DE00000000000000000002 /* ChatDay.swift */,
 				75DE00000000000000000012 /* ChatImageCard.swift */,
@@ -1229,6 +1243,8 @@
 				7EF100000000000000000303 /* WorkspaceAccess.swift */,
 				7EF100000000000000000403 /* WorkspaceKit.swift */,
 				7EF100000000000000000503 /* WorkspaceChat.swift */,
+				BCE320010000000000000003 /* WorkspaceChats.swift */,
+				BCE320020000000000000003 /* ChatManagement.swift */,
 				7EF100000000000000000603 /* WorkspaceChatView.swift */,
 				75DE00000000000000000003 /* ChatDay.swift */,
 				75DE00000000000000000013 /* ChatImageCard.swift */,

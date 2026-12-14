@@ -1,5 +1,6 @@
 """Short, conditional waits for shared chat and recording status."""
 
+from functools import partial
 from math import isfinite
 from threading import Condition
 from time import monotonic, sleep, time
@@ -13,12 +14,12 @@ RECORDING_LEASE = 30
 RECORDERS = ("mac", "iphone", "watch")
 
 
-def watch_chat(store, cursor, *, paged=False):
+def watch_chat(store, cursor, *, paged=False, chat_id=None):
     # The live voice service commits from a different process. data_version
     # observes those commits too, without holding a read transaction while idle.
     deadline = monotonic() + MAX_WAIT
     version = None
-    read_snapshot = paged_chat_snapshot if paged else chat_snapshot
+    read_snapshot = partial(paged_chat_snapshot, chat_id=chat_id) if paged else chat_snapshot
     with store.connect() as observer:
         while True:
             current = observer.execute("PRAGMA data_version").fetchone()[0]

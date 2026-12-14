@@ -13,7 +13,8 @@ TURN_ID = "CASE q.kind WHEN 'question' THEN substr(q.id,3) ELSE q.id END"
 SHARED_QUESTION = """(
     (q.kind='question' AND q.id LIKE 'q-%' AND q.engine IS NULL
      AND NOT EXISTS (SELECT 1 FROM memory a WHERE a.id='a-'||substr(q.id,3) AND a.engine='private_request')) OR
-    (q.kind='recording' AND EXISTS (SELECT 1 FROM recordings r WHERE r.id=q.id
+    (q.kind='recording' AND NOT EXISTS (SELECT 1 FROM retired_exchanges WHERE id=q.id)
+     AND EXISTS (SELECT 1 FROM recordings r WHERE r.id=q.id
      AND r.mode='voice' AND r.live_handled=0 AND r.reply IS NOT NULL
      AND (CASE WHEN json_valid(r.reply) THEN json_extract(r.reply,'$.engine') END) IS NOT 'private_request')
      AND NOT EXISTS (SELECT 1 FROM memory p WHERE p.id='q-'||q.id))
@@ -40,7 +41,7 @@ def saved_chat_reply(db, identifier, query, device, scope, language):
     return None
 
 
-def recent_dialogue(store, before=None, *, after=None):
+def recent_dialogue(store, before=None, *, after=None, chat_id="main"):
     comparison = "<" if before else "<="
     before = before or datetime.now(UTC)
     lower, since = ">=", before - RESUME_WINDOW
@@ -51,9 +52,9 @@ def recent_dialogue(store, before=None, *, after=None):
             f"""SELECT q.id,q.started,q.body AS question,m.body AS answer,m.engine,m.sources,m.recall_cursor
                 FROM memory q JOIN memory m ON m.id='a-'||{TURN_ID}
                 WHERE q.started{lower}? AND q.started{comparison}? AND m.started<=? AND m.kind='answer'
-                AND {SHARED_QUESTION} AND {CURRENT_EVIDENCE}
+                AND q.chat_id=? AND {SHARED_QUESTION} AND {CURRENT_EVIDENCE}
                 ORDER BY q.started DESC,q.number DESC LIMIT ?""",
-            (time_key(since), time_key(before), time_key(before), MAX_EXCHANGES),
+            (time_key(since), time_key(before), time_key(before), chat_id, MAX_EXCHANGES),
         ).fetchall()
     history = []
     for row in reversed(rows):
@@ -71,7 +72,8 @@ def watch_dialogue(store, turn):
     with store.connect() as db:
         rows = db.execute(
             """SELECT transcript, reply FROM recordings WHERE device='watch' AND watch_conversation=?
-               AND started<? AND state='ready' ORDER BY started DESC LIMIT ?""",
+               AND started<? AND state='ready' AND id NOT IN (SELECT id FROM retired_exchanges)
+               ORDER BY started DESC LIMIT ?""",
             (turn["watch_conversation"], turn["started"], MAX_EXCHANGES),
         ).fetchall()
     history = []

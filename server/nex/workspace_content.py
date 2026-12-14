@@ -21,12 +21,12 @@ def chat_history(store):
             f"""SELECT {TURN_ID} AS id,q.body AS question,q.started AS asked,
                        m.body AS answer,m.started AS answered,m.sources
                 FROM memory q LEFT JOIN memory m ON m.id='a-'||{TURN_ID} AND m.kind='answer'
-                WHERE {SHARED_QUESTION} AND {CURRENT_EVIDENCE}
+                WHERE q.chat_id='main' AND {SHARED_QUESTION} AND {CURRENT_EVIDENCE}
                 ORDER BY q.started DESC,q.number DESC LIMIT 30""",
         ).fetchall()
         updates = db.execute(
             f"SELECT * FROM ({GOAL_UPDATES} UNION ALL {GOAL_NOTICES}) ORDER BY date DESC,id DESC LIMIT 30",
-            {"date": "9999"},
+            {"date": "9999", "chat_id": "main"},
         ).fetchall()
         update_ids = [row["id"] for row in updates]
         follow_ups = for_messages(db, update_ids)

@@ -8,7 +8,7 @@ from .requests import approve, finish, inbox, resolve
 from .state import AccessDenied, digest
 
 
-def route(api, method, path, device, problem):
+def route(api, method, path, device, problem, *, threads=False):
     state = api.privacy
     client = api.client_identity
     token = api.headers.get("X-Nex-Workspace", "")
@@ -30,7 +30,7 @@ def route(api, method, path, device, problem):
                        (time() + SESSION_SECONDS, digest(token)))
         return {"ok": True}
     if method == "GET" and path == "inbox":
-        return inbox(state, api.app.store)
+        return inbox(state, api.app.store, threads=threads)
     if method == "POST" and path in {"approve", "resolve"}:
         data = api.object(2500)
         if not api.app.chat_slot.acquire(blocking=False):

@@ -215,14 +215,15 @@ def archive_result(store, turn, tool):
     selection = date_selection(tool)
     bounds = tuple(map(time_key, local_bounds(selection, turn.zone))) if selection else None
     if name == "past_questions":
-        rows = recent_dialogue(store, turn.started)
+        rows = recent_dialogue(store, turn.started, chat_id=turn.chat_id)
         candidates = selected_questions(store, tool.get("count", 1), bounds, turn.history or rows,
-                                        turn.started, turn.exclude, before="before" in tool, zone=turn.zone)
+                                        turn.started, turn.exclude, before="before" in tool, zone=turn.zone,
+                                        chat_id=turn.chat_id)
         return Evidence(candidates, engine="archive_search")
     elif name == "archive":
         scope = recall_dates(tool.get("date", ""), turn.zone, turn.started)
         filters = {"limit": 5, "bounds": bounds or (scope.bounds if scope else None),
-                   "evidence_only": True, "exclude": turn.exclude}
+                   "evidence_only": True, "exclude": turn.exclude, "chat_id": turn.chat_id}
         rows = store.search(query, **filters)
         if not rows and query:
             # FTS uses prefixes. Retry long inflected terms on their common root.

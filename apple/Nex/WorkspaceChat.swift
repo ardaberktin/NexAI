@@ -2,6 +2,15 @@ import SwiftUI
 
 @MainActor
 final class WorkspaceChat: ObservableObject {
+    let chatID: String
+    @Published private(set) var directory: ChatDirectory?
+
+    init(chatID: String = ChatThread.main.id) {
+        self.chatID = chatID
+    }
+
+    var hasLocalWork: Bool { sending || pending != nil || !draft.isEmpty || !attachments.isEmpty }
+
     @Published var draft = "" {
         didSet { if draft.isEmpty { privateDraftBackup = nil } }
     }
@@ -41,7 +50,7 @@ final class WorkspaceChat: ObservableObject {
 
     func timeline(unlockedInbox: [PrivateAnswer]?) -> [WorkspaceMessage] {
         guard let unlockedInbox else { return messages.filter { !$0.privateQuestion } }
-        let timeline = WorkspaceMessage.timeline(messages, privateItems: unlockedInbox)
+        let timeline = WorkspaceMessage.timeline(messages, privateItems: unlockedInbox.filter { $0.threadID == chatID })
         guard let sendingMessage, !isPrivateEcho(sendingMessage),
               !timeline.contains(where: { $0.id == sendingMessage.id }) else { return timeline }
         return (timeline + [sendingMessage]).sorted(by: WorkspaceMessage.chronological)
@@ -96,7 +105,7 @@ final class WorkspaceChat: ObservableObject {
         olderError = nil
         defer { loadingOlder = false }
         do {
-            let page = try await model.olderWorkspaceHistory(before: before)
+            let page = try await model.olderWorkspaceHistory(chatID: chatID, before: before)
             guard !Task.isCancelled, nextBefore == before else { return }
             oldestArchived = page.items.first ?? oldestArchived
             nextBefore = page.nextBefore
@@ -111,8 +120,9 @@ final class WorkspaceChat: ObservableObject {
     private func refresh(_ model: Controller, wait: Bool) async -> Bool {
         let previous = cursor
         do {
-            let snapshot = try await model.workspaceHistory(cursor: previous, wait: wait)
+            let snapshot = try await model.workspaceHistory(chatID: chatID, cursor: previous, wait: wait)
             guard !Task.isCancelled, cursor == previous else { return snapshot.watch == true }
+            if let updated = snapshot.directory, directory != updated { directory = updated }
             if let items = snapshot.items {
                 let page = try await catchUp(items, before: snapshot.nextBefore, using: model)
                 guard !Task.isCancelled, cursor == previous else { return snapshot.watch == true }
@@ -139,7 +149,7 @@ final class WorkspaceChat: ObservableObject {
         while let next = page.nextBefore, let first = page.items.first,
               WorkspaceMessage.chronological(newestArchived, first) {
             try Task.checkCancellation()
-            page = try await model.olderWorkspaceHistory(before: next)
+            page = try await model.olderWorkspaceHistory(chatID: chatID, before: next)
             pages.append(page.items)
         }
         return WorkspaceHistoryPage(items: pages.reversed().flatMap { $0 }, nextBefore: page.nextBefore)
@@ -175,7 +185,7 @@ final class WorkspaceChat: ObservableObject {
     }
 
     func reconcilePrivate(_ items: [PrivateAnswer]) {
-        let ids = items.compactMap { $0.askedAt == nil ? nil : $0.id }
+        let ids = items.compactMap { $0.askedAt != nil && $0.threadID == chatID ? $0.id : nil }
         guard !ids.isEmpty else { return }
         privateExchangeIDs.formUnion(ids)
         // Private text is rendered directly from the unlocked inbox. Drop device-local echoes
@@ -230,7 +240,7 @@ final class WorkspaceChat: ObservableObject {
         do {
             let reply = try await model.ask(text, id: id, publishReply: false, access: requestAccess,
                                             thinking: request.thinking, afterGoalUpdate: request.afterGoalUpdate,
-                                            attachments: attached)
+                                            attachments: attached, chatID: chatID)
             guard generation == privateDraftGeneration else { return }
             if !requestAccess.requiresPrivateReply && reply.engine != "private_request" {
                 question.privateQuestion = false

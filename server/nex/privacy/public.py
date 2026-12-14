@@ -5,6 +5,7 @@ from dataclasses import asdict, replace
 from datetime import datetime
 from functools import partial
 
+from .. import chat_threads
 from ..conversation.access import can_preflight, needs_unlock
 from ..conversation.clock import DeviceClock
 from ..conversation.goal_context import routing_titles, with_goal_state
@@ -32,7 +33,7 @@ def handoff(assistant, turn, plan, **options):
                  journal=turn.journal, screen=plan.screen, plan=plan, history=turn.history, assistant=assistant,
                  exclude=turn.exclude, device_clock=turn.device_clock, recalled_chat=turn.recalled_chat,
                  attachments=turn.attachments, agent_loop=turn.agent_loop, thinking=turn.thinking,
-                 thinking_mode=turn.thinking_mode, goal_update=turn.goal_update, **options)
+                 thinking_mode=turn.thinking_mode, goal_update=turn.goal_update, chat_id=turn.chat_id, **options)
 
 
 def answer(assistant, state, identifier, device, text, preference, zone, *, journal=None, force=False, spoken=False,
@@ -75,7 +76,8 @@ def previous_private(store, turn, session, location, ask_location, lookup_only):
     if row is None:
         return None
     data = json.loads(row["payload"])
-    if (row["device"], data["text"], data.get("asked_at")) != (turn.device, turn.text, None):
+    if (row["device"], data["text"], data.get("asked_at"), data.get("chat_id", "main")) != (
+            turn.device, turn.text, None, turn.chat_id):
         raise ValueError("This question ID belongs to another exchange.")
     if data.get("journal") != (asdict(turn.journal) if turn.journal else None):
         raise ValueError("This question ID belongs to a different Daybook selection.")
@@ -90,9 +92,12 @@ def previous_private(store, turn, session, location, ask_location, lookup_only):
 
 def cached_public(store, turn):
     with store.connect() as db:
-        row = db.execute("SELECT * FROM public_chat WHERE id=?", (turn.id,)).fetchone()
+        if db.execute("SELECT 1 FROM retired_exchanges WHERE id=?", (turn.id,)).fetchone():
+            raise ValueError("This exchange was removed.")
+        row = db.execute("SELECT p.*,q.chat_id FROM public_chat p JOIN memory q ON q.id='q-'||p.id "
+                         "WHERE p.id=?", (turn.id,)).fetchone()
         if row:
-            if (row["device"], row["question"]) != (turn.device, turn.text):
+            if (row["device"], row["question"], row["chat_id"]) != (turn.device, turn.text, turn.chat_id):
                 raise ValueError("This question ID belongs to another exchange.")
             return json.loads(row["result"]) if row["result"] else None
         if db.execute("SELECT 1 FROM memory WHERE id IN (?,?)", ("q-" + turn.id, "a-" + turn.id)).fetchone():
@@ -105,10 +110,10 @@ def save_public(store, turn, result, *, pending=False, learn=False):
         db.execute("BEGIN IMMEDIATE")
         db.execute("INSERT INTO public_chat VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET result=excluded.result",
                    (turn.id, turn.device, turn.text, json.dumps(result)))
-        store.add_memory(db, "q-" + turn.id, now(), "question", turn.device, turn.text)
+        store.add_memory(db, "q-" + turn.id, now(), "question", turn.device, turn.text, chat_id=turn.chat_id)
         if not pending:
             store.add_memory(db, "a-" + turn.id, now(), "answer", turn.device, result["text"],
-                             result["sources"], result["engine"])
+                             result["sources"], result["engine"], chat_id=turn.chat_id)
             if learn:
                 enqueue_context(db, "q-" + turn.id, "dialogue", turn.text, now())
 
@@ -157,7 +162,7 @@ def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
 def chat(assistant, identifier, device, text, preference, zone, *, journal=None, force=False, lookup_only=False,
          followups=None, session=None, ask_location=False, location=None, device_clock=None,
          standard=False, private_reply=False, attachments=(), agent_loop=False, thinking=None,
-         thinking_mode=None, after_goal_update=None):
+         thinking_mode=None, after_goal_update=None, chat_id="main"):
     if thinking is not None and not isinstance(thinking, bool):
         raise ValueError("Chat thinking must be a boolean.")
     if thinking_mode not in (None, "auto", "on", "off"):
@@ -165,18 +170,20 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
     if after_goal_update is not None and (not isinstance(after_goal_update, str) or not 1 <= len(after_goal_update) <= 128):
         raise ValueError("Invalid goal update ID.")
     store = assistant.store
-    history = followups.previous(device, session) if followups else ()
+    chat_threads.validate_destination(store, chat_id, session, journal, after_goal_update)
+    history = followups.previous(device, session, chat_id) if followups else ()
     clock = DeviceClock.read(device_clock)
     turn = make_turn(identifier, device, text, preference, zone, history=history, journal=journal,
                      device_clock=clock, attachments=tuple(attachments or ()), agent_loop=bool(agent_loop),
-                     thinking=thinking, thinking_mode=thinking_mode)
+                     thinking=thinking, thinking_mode=thinking_mode, chat_id=chat_id)
     existing = previous_private(store, turn, session, location, ask_location, lookup_only)
     if existing is not None:
         if isinstance(existing, tuple):
             coordinates, data = existing
             goal = resolve(store.privacy, device, session, identifier, assistant, coordinates)
             if followups:
-                followups.remember_private(store.privacy, device, session, identifier, text, data.get("tools", []))
+                followups.remember_private(store.privacy, device, session, identifier, text,
+                                           data.get("tools", []), chat_id=chat_id)
             notice = request_notice(data)
             return notice | {"goal_id": goal} if goal else notice
         return None if lookup_only else existing
@@ -208,7 +215,7 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
         if ask and session:
             return location_request(turn)
         if followups:
-            followups.remember_private(store.privacy, device, session, identifier, text, plan.tools)
+            followups.remember_private(store.privacy, device, session, identifier, text, plan.tools, chat_id=chat_id)
         return result
     if not saved and not lookup_only:
         pending = {"pending_tools": plan.tools, "started": turn.started.isoformat(), "language": turn.language}
@@ -232,5 +239,5 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
         return result
     save_public(store, turn, result, learn=bool(session and not lookup_only))
     if followups:
-        followups.remember(device, session, identifier, text, result, tools=plan.tools)
+        followups.remember(device, session, identifier, text, result, tools=plan.tools, chat_id=chat_id)
     return result
