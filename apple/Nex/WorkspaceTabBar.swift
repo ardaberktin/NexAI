@@ -6,6 +6,9 @@ enum WorkspaceTab: Int, CaseIterable {
     case memory, archive
     #endif
 
+    // Pages use the tray and sidebar instead of a numbered shortcut or a tab button.
+    case pages = 10
+
     var feature: WorkspaceFeature? {
         switch self {
         case .daybook: .daybook
@@ -13,6 +16,7 @@ enum WorkspaceTab: Int, CaseIterable {
         case .feed: .feed
         case .ideas: .ideas
         case .goals: .goals
+        case .pages: .pages
         default: nil
         }
     }
@@ -30,6 +34,7 @@ enum WorkspaceTab: Int, CaseIterable {
         case .feed: "Feed"
         case .ideas: "Ideas"
         case .goals: "Goals"
+        case .pages: "Pages"
         case .files: "Files"
         #if os(macOS)
         case .memory: "Memory"
@@ -46,6 +51,7 @@ enum WorkspaceTab: Int, CaseIterable {
         case .feed: "newspaper"
         case .ideas: "lightbulb"
         case .goals: "checkmark.square"
+        case .pages: "rectangle.grid.2x2"
         case .files: "folder"
         #if os(macOS)
         case .memory: "person.text.rectangle"

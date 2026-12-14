@@ -10,7 +10,9 @@ from .routing_prompt import VOICE_ROUTE, WEB_GUIDANCE
 CLARITY = VOICE_ROUTE
 
 CATALOG = {
-    "nex_help": "Read product information for questions about using Nex goals, reminders, app locking, Private Chat or Chat thinking.",
+    "nex_help": "Read product information about Nex Pages, goals, reminders, app locking, Private Chat or Chat thinking.",
+    "pages": "Create or revise a private interactive Nex Page draft, or find, inspect or refresh a personal Page. "
+             "The Pages workflow handles its data and actions. No arguments.",
     "mail_reminder": "Search existing Gmail now and set a single personal reminder based on that lookup. Use alone.",
     "unavailable_account_action": "Report an explicitly requested account write that is unavailable. Use alone.",
     "clock": CLOCK_DESCRIPTION,

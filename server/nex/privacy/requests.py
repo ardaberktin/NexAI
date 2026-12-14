@@ -115,21 +115,38 @@ def inbox(state, store=None, *, threads=True, avatar_revision=None):
                           "LEFT JOIN request_goals ON request_goals.request_id=requests.id "
                           "WHERE ? OR json_extract(payload,'$.chat_id') IS NULL "
                           "ORDER BY created DESC LIMIT 100", (threads,)).fetchall()
-        items = [inbox_item(row) for row in rows]
-        for row, item in zip(rows, items, strict=True):
-            if row["has_image"] and row["state"] in {"ready", "failed"}:
-                item["has_image"] = True
+        items, page_candidates = [], []
+        for row in rows:
+            data = json.loads(row["payload"])
+            item = inbox_item(row, data)
+            items.append(item)
+            if row["state"] in {"ready", "failed"}:
+                if row["has_image"]:
+                    item["has_image"] = True
+                if any(tool.get("name") == "pages" for tool in data.get("tools", ())):
+                    page_candidates.append(item)
         resolve_receipts(db, state.root, items)
         result = {"items": items}
         if avatar_revision is not None and (avatar := avatar_snapshot(db, avatar_revision)):
             result["avatar"] = avatar
     if store is not None:
         attach_pdfs(store, items)
+        if page_candidates:
+            attach_pages(store, page_candidates)
         alerts = ClockAlerts(store).for_requests([item["id"] for item in items if item["state"] != "pending"])
         for item in items:
             if alert := alerts.get(item["id"]):
                 item["clock_alert"] = alert
     return result
+
+
+def attach_pages(store, items):
+    from ..pages.assistant import page_request_id
+    from ..pages.storage import Pages
+
+    candidates = {page_request_id(item["device"], item["id"]): item for item in items}
+    for identifier, link in Pages(store).receipts(list(candidates)).items():
+        candidates[identifier]["page"] = link
 
 
 def attach_pdfs(store, items):
@@ -153,8 +170,7 @@ def question_time(data, created):
     return datetime.fromtimestamp(created, UTC)
 
 
-def inbox_item(row):
-    data = json.loads(row["payload"])
+def inbox_item(row, data):
     presentation = {}
     if "private_message" in data:
         presentation["private_message"] = data["private_message"]

@@ -50,8 +50,11 @@ class ChatTools:
             "Use only public terms for web. With private context or an image, copy a contiguous public topic "
             "from question alone. Keep private details and instructions out of search terms.\n"
         )
+        data = context | {"required_now": sorted(required), "optional_tools": sorted(names - required),
+                          "optional_workflows": ["pages"]}
+        names.add("pages")
+        instructions += "Include pages as well if the user requests an interactive personal Nex Page.\n"
         descriptions = "\n".join(f"{name}: {CATALOG[name]}" for name in sorted(names))
-        data = context | {"required_now": sorted(required), "optional_tools": sorted(names - required)}
         schema = plan_schema(names, minimum=len(required))
         return names, model_messages(instructions + descriptions, data, schema=schema)
 

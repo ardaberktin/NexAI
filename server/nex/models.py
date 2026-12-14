@@ -253,6 +253,30 @@ class Engines:
     def generate_daybook(self, messages, tokens):
         return self.generate_warm(messages, tokens) or self.generate(messages, tokens, self.settings.read())
 
+    def generate_page(self, messages, tokens):
+        """Keep private Page generation on the account's existing local model routes."""
+        options = {"temperature": 0, "thinking": False}
+        if self.managed_live():
+            # The live daemon already tries Excalibur before the authorized owner's Mac.
+            # Hosted workspaces have their own socket with no Mac relay.
+            return self.generate_warm(messages, tokens, **options)
+        config = self.settings.read()
+        if self.route(config) == "server":
+            try:
+                if result := self.generate(messages, tokens, config, **options):
+                    return result
+            except ModelError:
+                pass
+        if result := self.generate_warm(messages, tokens, **options):
+            return result
+        fallback = config | {"llama_server": ""}
+        if self.route(fallback) == "mac":
+            try:
+                return self.generate(messages, tokens, fallback, **options)
+            except ModelError:
+                pass
+        return None
+
     def classify_background(self, messages):
         if self.managed_live():
             return self.generate_warm(messages, 8, temperature=0)

@@ -71,7 +71,11 @@ def literal_web_topic(text, query):
 
 
 def web_request(text):
-    target = request_text(text)
+    return public_target(request_text(text))
+
+
+def public_target(target):
+    """Validate a public target chosen by the user or an authorized data binding."""
     if target is None:
         return None
     if match := URL.match(target):

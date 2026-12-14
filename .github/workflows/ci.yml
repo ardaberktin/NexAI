@@ -68,6 +68,18 @@ jobs:
           xcrun swiftc -warnings-as-errors -o .build/workspace-launch-check \
             apple/tests/WorkspaceLaunchCheck.swift apple/Nex/{AppAutoLock,AppPrivacy,OwnerKey}.swift
           .build/workspace-launch-check
+      - name: Check Pages editing and offline WebKit runtime
+        if: matrix.scheme == 'Nex macOS'
+        run: |
+          xcrun swiftc -warnings-as-errors -o .build/page-client-check \
+            apple/tests/PageClientCheck.swift apple/Nex/PageModels.swift
+          .build/page-client-check
+          xcrun swiftc -warnings-as-errors -o .build/page-approval-check \
+            apple/tests/PageApprovalCheck.swift apple/Nex/{PageModels,PageApproval,Types}.swift
+          .build/page-approval-check
+          xcrun swiftc -warnings-as-errors -o .build/page-runtime-check \
+            apple/tests/{PageRuntimeCheck,PageExamples}.swift apple/Nex/PageRuntimeView.swift apple/Nex/PageWeb*.swift
+          .build/page-runtime-check
       - name: Check microphone selection and active input
         if: matrix.scheme == 'Nex macOS'
         run: |

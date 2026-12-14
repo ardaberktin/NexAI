@@ -1,5 +1,6 @@
 """Persistent state for Nex's daily feed and ongoing goals."""
 
+from .pages.schema import SCHEMA as PAGES_SCHEMA
 from .sentinel_schema import SENTINEL_SCHEMA
 
 GOALS_TABLE = """
@@ -119,7 +120,7 @@ CREATE TABLE IF NOT EXISTS shared_weather_locations (
     device TEXT PRIMARY KEY, consent TEXT NOT NULL,
     latitude REAL, longitude REAL, observed REAL
 );
-""" + SENTINEL_SCHEMA + """
+""" + SENTINEL_SCHEMA + PAGES_SCHEMA + """
 CREATE TABLE IF NOT EXISTS memory_facts (
     id TEXT PRIMARY KEY,
     fact_key TEXT UNIQUE NOT NULL,

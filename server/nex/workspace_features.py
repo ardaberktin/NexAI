@@ -2,7 +2,9 @@
 
 from datetime import UTC, datetime
 
-FEATURES = ("daybook", "activities", "feed", "ideas", "goals")
+from .pages import visibility
+
+FEATURES = ("daybook", "activities", "feed", "ideas", "goals", "pages")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS workspace_features (
@@ -48,6 +50,8 @@ def update(store, feature, value):
                 "INSERT INTO workspace_features VALUES(?,?,1) "
                 "ON CONFLICT(name) DO UPDATE SET enabled=excluded.enabled,revision=revision+1", (feature, value),
             )
+            if not value:
+                visibility.disable(db, feature)
             if feature in {"daybook", "activities"}:
                 due = datetime.now(UTC).isoformat(timespec="milliseconds")
                 db.execute("UPDATE daybook_reports SET version=version+1,due=? "

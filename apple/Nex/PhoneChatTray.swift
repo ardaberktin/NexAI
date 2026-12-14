@@ -23,8 +23,12 @@ struct PhoneChatTray: View {
             header
             List {
                 if search.isEmpty && !searching { shortcuts }
+                if model.workspaceFeatures?[.pages] == true, model.privacy.connected {
+                    PageDirectory(search: $search, close: close)
+                }
                 sideChats
             }
+            .modifier(PageDirectorySync(model: model, search: search))
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -131,7 +135,7 @@ struct PhoneChatTray: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search side chats", text: $search)
+                TextField(model.workspaceFeatures?[.pages] == true ? "Search Pages and chats" : "Search side chats", text: $search)
                     .textFieldStyle(.plain)
                     .focused($searching)
                     .submitLabel(.search)

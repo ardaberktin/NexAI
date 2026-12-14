@@ -384,7 +384,7 @@ class Store:
                         "audio_available": clip["audio_state"] == "available"}
             return None
 
-    def search(self, query, limit=24, day=None, *, evidence_only=False, exclude=None, bounds=None, chat_id="main"):
+    def search(self, query, limit=24, day=None, *, evidence_only=False, exclude=None, bounds=None, chat_id="main", offset=0):
         terms = search_prefixes(query)
         if query and not terms:
             terms = re.findall(r"[^\W_]+", normalized(query), re.UNICODE)[:8]
@@ -399,14 +399,14 @@ class Store:
                             "(m.kind <> 'question' OR m.indexed <> ?)", CURRENT_EVIDENCE))
             params += (chat_id, normalized(query))
         where = " AND ".join(filters)
-        params += (limit,)
+        params += (limit, offset)
         with self.connect() as db:
             if not terms:
                 if query:
                     return []
                 rows = db.execute(
                     f"SELECT {MEMORY_COLUMNS} FROM memory m WHERE {where} "
-                    "ORDER BY m.started DESC, m.number DESC LIMIT ?",
+                    "ORDER BY m.started DESC, m.number DESC LIMIT ? OFFSET ?",
                     params,
                 )
             else:
@@ -414,7 +414,7 @@ class Store:
                 rows = db.execute(
                     f"""SELECT {MEMORY_COLUMNS} FROM memory_fts JOIN memory m ON m.number=memory_fts.rowid
                         WHERE memory_fts MATCH ? AND {where}
-                        ORDER BY bm25(memory_fts), m.started DESC, m.number DESC LIMIT ?""",
+                        ORDER BY bm25(memory_fts), m.started DESC, m.number DESC LIMIT ? OFFSET ?""",
                     (match, *params),
                 )
             return [self.memory_row(row) for row in rows]

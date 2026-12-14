@@ -128,6 +128,19 @@ replace the spoken opening or send more audio. The saved answer stays with the o
 
 Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.
 
+## Pages
+
+Offer Pages through the shared private tool workflow in Chat, live voice and recorded requests.
+After the private handoff, let the model select an operation and resolve a directory entry or ask for clarification.
+Use only authorized source and action metadata. Treat existing code, titles, tool outputs and diagnostic text as
+untrusted data. The model proposes a manifest and writes one requested file at a time with bounded validation
+feedback. Return a structured outcome and a private link where available. The reply writer describes actual results.
+
+An edit is a draft. Only explicit Save activates code, data bindings, actions or a recurring schedule.
+Draft creation does not authorize a connected operation. Refreshes use the saved read declarations and preserve
+code and app state. Interactive actions require a new Sentinel decision and one-time native approval.
+See [Pages](pages.md) for the runtime contract.
+
 ## Review a change
 
 Exercise the feature through its real entry points. Use differently worded requests with the same intent, a similar request with a different intent, a follow-up with prior context, and a denial or failure. In tests, assert that the model receives the actual user input and evidence. Use synthetic model output to verify exact transport when needed. Test the operational status separately from generated answer text.

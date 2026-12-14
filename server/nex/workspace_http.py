@@ -10,6 +10,7 @@ from .feed import Feed
 from .goals import IDENTIFIER, Goals
 from .mcp.routes import ROOT as MCP_ROOT
 from .mcp.routes import request as mcp_request
+from .pages import routes as pages
 from .pdf.artifacts import content as pdf_content
 from .privacy import chat_settings
 from .push_queue import PushQueue
@@ -24,6 +25,8 @@ from .workspace_sync import watch_chat
 
 def workspace_request(api, method, path, query, device, problem):
     store = api.app.store
+    if path == pages.ROOT or path.startswith(pages.ROOT + "/"):
+        return pages.request(api, method, path, query, device, problem)
     if path.startswith(studio.ROOT):
         return studio.request(api, method, path, query, device, problem)
     if path == MCP_ROOT or path.startswith(MCP_ROOT + "/"):

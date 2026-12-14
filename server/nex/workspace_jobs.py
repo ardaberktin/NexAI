@@ -12,6 +12,7 @@ from .goal_follow_up_pdfs import deliver_pdfs
 from .goal_update_pdfs import deliver_update_pdfs
 from .goals import Goals
 from .memory_encoder import model_folder
+from .pages.refresh import PageRefresh
 from .push_queue import PushQueue
 from .workspace_ideas import WorkspaceIdeas
 
@@ -46,6 +47,7 @@ def start_workspace_jobs(store, engines, settings, stop, *, enabled=lambda: True
         feed.run(curate)
 
     jobs = (
+        (PageRefresh(store, engines.generate_page).run, "page refresh", 1),
         (build_edition, "daily feed", 5),
         (lambda: ideas.run(engines.generate_background), "workspace ideas", 2),
         (goals.run, "scheduled goals", 5),

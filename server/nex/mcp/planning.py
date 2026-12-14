@@ -41,7 +41,7 @@ def selected(raw, batch, catalog):
     return {name: catalog[name] for name in names[:4] if isinstance(name, str) and name in batch}
 
 
-WORKFLOWS = ("other", "general", "mixed", "schedule", "recurring", "document")
+WORKFLOWS = ("other", "general", "mixed", "schedule", "recurring", "document", "pages")
 CHOOSE_CONNECTED = """Does the latest message require account data or an action that a tool in
 mcp_candidates can supply? Decide this before choosing tool numbers. A shared topic is insufficient.
 For one requested change, choose only the tool whose operation matches. Creating a new item and completing
@@ -62,6 +62,8 @@ or the date of a calendar event describes the saved object. It can be created no
 Nex should check a condition and act is a deferred execution. Copy the words scheduling execution.
 Identify a separate required source when the user asks for evidence from that source to inform the write.
 document = make or schedule a PDF that requires connected data.
+pages = build or edit a private Nex Page or mini-app with connected data or controls. Selecting its
+tools is only a proposal. A button in an application is never a request to execute its action now.
 For a candidate numbered 2 that reads supplier invoices:
 "What is a supplier invoice?" -> {"workflow":"other","tools":[],"language":"en"}
 "Write an order draft so I can submit it myself" -> {"workflow":"other","tools":[],"language":"en"}
