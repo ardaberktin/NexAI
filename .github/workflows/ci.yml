@@ -60,7 +60,7 @@ jobs:
             apple/tests/ChatImageCheck.swift apple/Nex/{ImagePlacement,PictureSource}.swift
           .build/chat-image-check
           xcrun swiftc -warnings-as-errors -o .build/avatar-check \
-            apple/tests/AvatarCheck.swift apple/Nex/{AvatarMotion,AvatarFace,NexAvatar,NexPicture}.swift
+            apple/tests/AvatarCheck.swift apple/Nex/{AvatarMotion,AvatarCharacter,AvatarLibrary,AvatarFace,AvatarTraits,NexAvatar,NexPicture}.swift
           .build/avatar-check
           xcrun swiftc -warnings-as-errors -o .build/app-lock-check \
             apple/tests/AppAutoLockCheck.swift apple/Nex/AppAutoLock.swift apple/NexWatch/WatchWorkspaceLock.swift

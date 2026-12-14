@@ -9,6 +9,7 @@ from ..clock_alerts import ClockAlerts
 from ..goal_chat_receipts import resolve_receipts
 from ..live.weather_location import Coordinates
 from ..pdf import artifacts as pdf_artifacts
+from ..studio.avatars import snapshot as avatar_snapshot
 from .keys import consume, validate_session
 from .planned import approved_reply
 from .state import AccessDenied, approval_subject
@@ -103,7 +104,7 @@ def request_notice(data, status="private_request"):
     return {"text": "", "language": data["language"], "sources": [], "engine": status}
 
 
-def inbox(state, store=None, *, threads=True):
+def inbox(state, store=None, *, threads=True, avatar_revision=None):
     with state.transaction(write=True) as db:
         prune(db, time())
         rows = db.execute("SELECT requests.*,citations.sources,request_goals.goal_id, "
@@ -117,13 +118,16 @@ def inbox(state, store=None, *, threads=True):
             if row["has_image"] and row["state"] in {"ready", "failed"}:
                 item["has_image"] = True
         resolve_receipts(db, state.root, items)
+        result = {"items": items}
+        if avatar_revision is not None and (avatar := avatar_snapshot(db, avatar_revision)):
+            result["avatar"] = avatar
     if store is not None:
         attach_pdfs(store, items)
         alerts = ClockAlerts(store).for_requests([item["id"] for item in items if item["state"] != "pending"])
         for item in items:
             if alert := alerts.get(item["id"]):
                 item["clock_alert"] = alert
-    return {"items": items}
+    return result
 
 
 def attach_pdfs(store, items):

@@ -52,19 +52,25 @@ extension AppPrivacy {
     }
 
     func refresh(_ model: Controller) async throws {
-        struct Inbox: Decodable { let items: [PrivateAnswer] }
+        struct Inbox: Decodable {
+            let items: [PrivateAnswer]
+            let avatar: AvatarSnapshot?
+        }
         let opening = generation
         guard unlocked, connected, let api = activeAPI else { return }
         inboxFetch += 1
         let fetch = inboxFetch
         let result: Inbox
-        do { result = try await api.get("/v1/privacy/inbox", query: [.init(name: "threads", value: "1")]) }
+        let query = [URLQueryItem(name: "threads", value: "1"),
+                     URLQueryItem(name: "avatar_revision", value: String(model.picture.revision))]
+        do { result = try await api.get("/v1/privacy/inbox", query: query) }
         catch {
             guard !Task.isCancelled, opening == generation, fetch == inboxFetch else { return }
             throw error
         }
         guard !Task.isCancelled, opening == generation, fetch == inboxFetch, unlocked else { return }
         if error != nil { error = nil }
+        if let avatar = result.avatar { model.picture.apply(avatar) }
         if items != result.items { items = result.items }
         #if os(macOS)
         if screenWork == nil, let work = items.first(where: { $0.state == "screen" }) {

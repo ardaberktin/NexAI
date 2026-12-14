@@ -335,7 +335,7 @@ class API(BaseHTTPRequestHandler):
         store = self.app.store
         if path.startswith("/v1/privacy/") and device != "console":
             self.send(routes.route(self, method, path.removeprefix("/v1/privacy/"), device, Problem,
-                                   threads=query.get("threads") == "1"))
+                                   threads=query.get("threads") == "1", avatar_revision=query.get("avatar_revision")))
             return
         if device != "console" and not recorder_operation(method, path):
             require_session(self.privacy, self.client_identity, self.headers.get("X-Nex-Workspace", ""))

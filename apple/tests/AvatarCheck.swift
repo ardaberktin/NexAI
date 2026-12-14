@@ -7,6 +7,7 @@ enum AvatarCheck {
         checkActivity()
         checkMotion()
         try await checkPictures()
+        try await checkCharacters()
     }
 
     private static func checkActivity() {
@@ -47,7 +48,8 @@ enum AvatarCheck {
         let picture = NexPicture(privacy: model.privacy, defaults: defaults)
         picture.bind(to: "first")
         precondition(picture.style == .image)
-        picture.style = .animation
+        defaults.set("animation", forKey: AvatarStyle.key(for: "first"))
+        picture.bind(to: "first")
         let restored = NexPicture(privacy: model.privacy, defaults: defaults)
         restored.bind(to: "first")
         precondition(restored.style == .animation)
@@ -57,6 +59,7 @@ enum AvatarCheck {
 
         let png = NSBitmapImageRep(cgImage: ImageRenderer(content: Color.green.frame(width: 8, height: 8)).cgImage!)
             .representation(using: .png, properties: [:])!
+        picture.apply(AvatarSnapshot(revision: 0, style: nil, image: nil, character: nil, history: [], more: false))
         model.reject = true
         do {
             try await picture.save(png, using: model)
@@ -64,18 +67,61 @@ enum AvatarCheck {
         } catch is CancellationError {}
         precondition(picture.style == .animation)
         model.reject = false
+        model.reply = ["image": png.base64EncodedString(), "style": "image", "revision": 2]
         try await picture.save(png, using: model)
         precondition(picture.style == .image && picture.image != nil)
-        picture.style = .animation
-        picture.style = .image
-        precondition(picture.image != nil && model.requests == 2)
+        model.reply = ["style": "animation", "revision": 1]
+        await picture.load(model)
+        precondition(picture.image != nil && model.requests == 3 && picture.style == .image)
+        model.reply = ["style": "image", "revision": 3,
+                       "history": [["id": "old", "image": png.base64EncodedString(), "saved": 100]]]
+        await picture.load(model)
+        precondition(picture.history.count == 1)
+        try await picture.change(.restore("old"), using: model)
+        precondition(model.sent["restore"] as? String == "old" && model.sent["revision"] as? Int == 3)
+        try await picture.change(.delete("old"), using: model)
+        precondition(model.sent["delete"] as? String == "old")
         model.privacy.connected = false
-        precondition(picture.image == nil)
+        precondition(picture.image == nil && picture.history.isEmpty && picture.revision == -1)
+    }
+
+    private static func checkCharacters() async throws {
+        let model = Controller()
+        let picture = NexPicture(privacy: model.privacy)
+        picture.apply(AvatarSnapshot(revision: 0, style: nil, image: nil, character: nil, history: [], more: false))
+        let character = ["form": "rabbit", "badge": "moon", "detail": "glasses", "outfit": "cape",
+                         "coat": "#C8A2C8", "accent": "#FFD700", "finish": "soft"]
+        model.reply = ["character": character]
+        let draft = try await picture.preview("A lilac rabbit", mode: .animation, using: model)
+        precondition(model.sent["character_prompt"] as? String == "A lilac rabbit")
+        precondition(draft.character?.form == .rabbit && picture.character == nil)
+        var edited = draft.character!
+        edited.finish = .glow
+        model.reply = ["character": character.merging(["finish": "glow"]) { _, new in new },
+                       "style": "animation", "revision": 4]
+        try await picture.change(.character(edited), using: model)
+        precondition(picture.style == .animation && picture.character == edited)
+        precondition((model.sent["character"] as? [String: String])?["finish"] == "glow")
+        try await picture.change(.character(nil), using: model)
+        precondition(model.sent["character"] is NSNull)
+        try await picture.change(.style(.image), using: model)
+        precondition(model.sent["style"] as? String == "image")
+        model.reply = ["previews": [["style": "original", "image": "AQID"]]]
+        let portraits = try await picture.preview("An otter", mode: .image, using: model)
+        precondition(model.sent["prompt"] as? String == "An otter" && portraits.previews?.count == 1)
+        precondition(picture.character == edited)
+        model.disconnect = true
+        do {
+            _ = try await picture.preview("A red fox", mode: .animation, using: model)
+            preconditionFailure("A draft returned after disconnect")
+        } catch is CancellationError {}
+        precondition(picture.character == nil && picture.revision == -1)
     }
 }
 
 // Match the existing picture transport without opening a real workspace.
 enum LiveConversation { enum State { case connecting, listening, thinking, speaking, unrecognized } }
+enum NexError: Error { case connection(String) }
 struct NexMark: View {
     let size: CGFloat
     var body: some View { EmptyView() }
@@ -96,15 +142,27 @@ final class Controller {
 
     func connection() -> Controller { self }
 
-    func get(_ path: String) async throws -> StudioImage {
+    var sent: [String: Any] = [:]
+    var reply: [String: Any] = [:]
+    var disconnect = false
+
+    func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
         requests += 1
-        return StudioImage(image: nil)
+        return try response()
     }
 
-    func send<T>(_ path: String, method: String, body: [String: T]) async throws -> StudioImage {
+    func send<T: Decodable, Body: Encodable>(_ path: String, method: String, body: Body,
+                                           timeout: Double = 12) async throws -> T {
         requests += 1
         precondition(path == "/v1/workspace/studio/picture" && method == "PUT")
         if reject { throw CancellationError() }
-        return StudioImage(image: body["image"] as? Data)
+        if disconnect { privacy.connected = false }
+        sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as! [String: Any]
+        return try response()
+    }
+
+    private func response<T: Decodable>() throws -> T {
+        let data = reply.merging(["history": [], "more": false] as [String: Any]) { original, _ in original }
+        return try JSONDecoder().decode(T.self, from: JSONSerialization.data(withJSONObject: data))
     }
 }

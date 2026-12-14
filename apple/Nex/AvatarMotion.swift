@@ -1,6 +1,6 @@
 import Foundation
 
-enum AvatarStyle: String {
+enum AvatarStyle: String, Codable {
     case image, animation
 
     static func key(for scope: String) -> String { "nex.avatarStyle." + scope }

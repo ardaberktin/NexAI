@@ -17,7 +17,11 @@ extension Image {
 @MainActor
 final class NexPicture: ObservableObject {
     @Published private(set) var image: Image?
-    @Published var style: AvatarStyle = .image {
+    @Published private(set) var character: AvatarCharacter?
+    @Published private(set) var history: [SavedAvatar] = []
+    @Published private(set) var more = false
+    @Published private(set) var revision = -1
+    @Published private(set) var style: AvatarStyle = .image {
         didSet {
             if let preferenceKey { defaults.set(style.rawValue, forKey: preferenceKey) }
         }
@@ -25,7 +29,7 @@ final class NexPicture: ObservableObject {
     private let defaults: UserDefaults
     private var preferenceKey: String?
     private var connection: AnyCancellable?
-    private var revision = UUID()
+    private var binding = UUID()
     private let path = "/v1/workspace/studio/picture"
 
     init(privacy: AppPrivacy, defaults: UserDefaults = .standard) {
@@ -40,30 +44,63 @@ final class NexPicture: ObservableObject {
     }
 
     func clear() {
-        revision = UUID()
+        binding = UUID()
         image = nil
+        character = nil
+        history = []
+        more = false
+        revision = -1
+    }
+
+    func apply(_ snapshot: AvatarSnapshot) {
+        guard snapshot.revision > revision else { return }
+        revision = snapshot.revision
+        image = snapshot.image.flatMap(Image.init(studioData:))
+        character = snapshot.character
+        history = snapshot.history
+        more = snapshot.more
+        if let selected = snapshot.style { style = selected }
     }
 
     func load(_ model: Controller) async {
-        let start = revision
-        guard let response: StudioImage = try? await model.connection().get(path),
-              start == revision, !Task.isCancelled, model.privacy.unlocked else { return }
-        image = response.image.flatMap(Image.init(studioData:))
+        let start = binding
+        guard let snapshot: AvatarSnapshot = try? await model.connection().get(path),
+              start == binding, !Task.isCancelled, model.privacy.unlocked, model.privacy.connected else { return }
+        apply(snapshot)
+    }
+
+    func earlier(_ model: Controller) async throws {
+        guard more, let cursor = history.last?.id else { return }
+        let start = binding
+        let page: AvatarSnapshot = try await model.connection().get(path, query: [.init(name: "before", value: cursor)])
+        guard start == binding, model.privacy.connected, !Task.isCancelled,
+              page.revision == revision, history.last?.id == cursor else { return }
+        history += page.history
+        more = page.more
+    }
+
+    func preview(_ prompt: String, mode: AvatarStyle, using model: Controller) async throws -> AvatarPreviews {
+        let start = binding
+        guard model.privacy.unlocked, model.privacy.connected else { throw CancellationError() }
+        let key = mode == .animation ? "character_prompt" : "prompt"
+        let result: AvatarPreviews = try await model.connection().send(
+            path, method: "PUT", body: [key: prompt], timeout: 185)
+        guard start == binding, model.privacy.connected, !Task.isCancelled else { throw CancellationError() }
+        return result
     }
 
     func save(_ data: Data?, using model: Controller) async throws {
-        let generation = model.privacy.generation
-        guard model.privacy.unlocked else { throw CancellationError() }
-        let response: StudioImage
-        if let data {
-            response = try await model.connection().send(path, method: "PUT", body: ["image": data])
-        } else {
-            response = try await model.connection().send(path, method: "PUT", body: ["reset": true])
-        }
-        guard model.privacy.generation == generation, model.privacy.unlocked else { throw CancellationError() }
-        revision = UUID()
-        image = response.image.flatMap(Image.init(studioData:))
-        if data != nil, image != nil { style = .image }
+        try await change(.image(data), using: model)
+    }
+
+    func change(_ edit: AvatarEdit, using model: Controller) async throws {
+        let start = binding
+        guard model.privacy.unlocked, model.privacy.connected else { throw CancellationError() }
+        guard revision >= 0 else { throw NexError.connection("Wait for your avatars to sync, then try again.") }
+        let request = AvatarEdit.Request(revision: revision, edit: edit)
+        let response: AvatarSnapshot = try await model.connection().send(path, method: "PUT", body: request)
+        guard start == binding, model.privacy.connected else { throw CancellationError() }
+        apply(response)
     }
 }
 
@@ -76,7 +113,7 @@ struct NexPortrait: View {
     var body: some View {
         Group {
             if picture.style == .animation {
-                NexAvatar(activity: animated ? activity : .idle, size: size, animated: animated)
+                NexAvatar(activity: animated ? activity : .idle, size: size, animated: animated, character: picture.character)
             } else if let image = picture.image {
                 image.resizable().scaledToFill()
             } else {

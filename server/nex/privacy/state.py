@@ -22,6 +22,13 @@ CREATE TABLE IF NOT EXISTS generated_images(
 );
 CREATE TABLE IF NOT EXISTS retained_images(request_id TEXT PRIMARY KEY, png BLOB NOT NULL, created REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS assistant_picture(id INTEGER PRIMARY KEY CHECK(id = 1), jpeg BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS avatar_preferences(
+    id INTEGER PRIMARY KEY CHECK(id = 1), revision INTEGER NOT NULL, style TEXT NOT NULL, character TEXT
+);
+CREATE TABLE IF NOT EXISTS avatar_history(
+    id TEXT PRIMARY KEY, jpeg BLOB, thumbnail BLOB, character TEXT, saved REAL NOT NULL,
+    CHECK((jpeg IS NULL) != (character IS NULL))
+);
 CREATE TABLE IF NOT EXISTS citations(
     request_id TEXT PRIMARY KEY REFERENCES requests(id) ON DELETE CASCADE, sources TEXT NOT NULL
 );
