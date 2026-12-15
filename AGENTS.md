@@ -1,5 +1,13 @@
 # Nex development instructions
 
+## Non-negotiable core requirements for all Nex work
+
+**Every change must satisfy all three rules. If you cannot verify compliance, stop and flag the conflict before proceeding.**
+
+1. **Keep all processing local.** Run all Nex processing, including AI inference and fallback paths, on the user's devices or self-hosted Nex server. Never offload processing to a cloud service.
+2. **No new external API calls.** The only exceptions are existing calls for **MCP connections, device location, Google, and TickTick**. Keep them within their current scope and permissions. Never add external calls through a dependency, telemetry, or a fallback.
+3. **Use only open-source libraries that are free to use and redistribute.** This applies to every direct and transitive dependency. Before adding or updating a library, verify its license, redistribution terms, and network behavior, including those of its dependencies.
+
 ## Nex owns assistant decisions and responses
 
 Nex is an AI assistant. In every assistant workflow, give the model the user's request, relevant conversation and context, and the available tools. Nex decides whether to respond, what information to seek, which tools to use, whether to ask for clarification, and what to say. Return relevant tool results to the model so it can decide what to do next and compose a grounded response.
