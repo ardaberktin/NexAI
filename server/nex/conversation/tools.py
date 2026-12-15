@@ -9,7 +9,8 @@ from ..accounts.http import AccountError
 from ..accounts.intent import AccountIntent, mail_variants, search_topic
 from ..accounts.read import prepare_account
 from ..active_memory import ActiveMemory
-from ..activities.recall import activity_evidence, selected_activity
+from ..activities.current import current_evidence
+from ..activities.recall import selected_activity
 from ..age_intent import AgeRequest, age_request, units_in
 from ..browser_tool import inspect_page
 from ..conversation_history import recent_dialogue
@@ -233,13 +234,12 @@ def archive_result(store, turn, tool):
                 rows = store.search(roots, **filters)
     elif name == "activities":
         require_enabled(store, "activities")
-        if "mode" in tool:
-            rows = selected_activity(store, tool, turn.zone, turn.started, turn.exclude)
-            if tool["mode"] == "current" and not rows:
-                return Evidence({"status": "no_recent_observation", "observations": []}, engine="archive_search")
-        else:
-            rows = activity_evidence(store, turn.text, turn.zone, turn.started, exclude=turn.exclude,
-                                     scope=recall_dates(tool.get("date", ""), turn.zone, turn.started))
+        if tool.get("mode") == "current":
+            data, sources = current_evidence(store, turn.started, exclude=turn.exclude, category=tool.get("category"))
+            return Evidence(data, sources, "archive_search")
+        if "mode" not in tool:
+            raise ValueError("Select an activity scope before reading observations.")
+        rows = selected_activity(store, tool, turn.zone, turn.started, turn.exclude)
     elif name == "daybook":
         require_enabled(store, "daybook")
         day = tool.get("date") or turn.started.astimezone(time_zone(turn.zone)).date().isoformat()

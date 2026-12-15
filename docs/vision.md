@@ -105,11 +105,14 @@ image encoding. For continuous use on Excalibur, use separate CPU inference.
    sampled resident sizes, not total host requirements. Check RAM and interactive
    latency on the intended hardware. The smaller model can miss indirect cues.
 
-A luminance grid detects scene changes. The clients
-sample up to 512 pixels on the long edge, about every eight seconds after motion or
-45 seconds while still. Presence can run once per second. Only the latest pending
-frame per source is kept in memory. A foreground request or voice activity can
-discard a visual job. Capture frequency is an upper bound on analysis frequency.
+A luminance grid detects scene changes. The clients sample up to 512 pixels on the
+long edge, about every eight seconds after motion or 45 seconds while still. Presence
+can run once per second. Only the latest pending frame per source is kept in memory.
+The activity model receives a 320-pixel preview, recent room evidence and a short
+history. This limit leaves saved video and presence checks unchanged. Dedicated CPU
+inference can finish during Chat or speech. On a shared model, foreground work can
+still discard a visual job. A stopped session cannot commit a late result.
+Capture frequency is an upper bound on analysis frequency.
 No image, caption or biometric is sent to a cloud vision provider.
 
 The v2 camera routes bind sessions to the authenticated device. Starting a session,

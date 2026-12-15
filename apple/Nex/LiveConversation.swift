@@ -41,7 +41,8 @@ final class LiveConversation {
     private var activeCheckIn: LiveCheckIn?
     private var awaitingCheckInReply: Bool { activeCheckIn != nil && !hasTurn }
     private var invitationPlaying = false
-    private var endAfterReply = false
+    private var delivery = Delivery()
+    var awaitingReplyID: String? { delivery.awaitingReplyID }
     private var currentTurnID: String?
     private var playbackFinished: Task<Void, Never>?
     private(set) var hasTurn = false
@@ -68,7 +69,7 @@ final class LiveConversation {
         self.socket = socket
         automaticSession = opening != nil || checkIn != nil
         activeCheckIn = checkIn
-        endAfterReply = opening?.namedOverMedia == true
+        delivery = Delivery(namedOverMedia: opening?.namedOverMedia == true)
         socket.resume()
         let timeout = Task {
             try? await Task.sleep(for: .seconds(5))
@@ -115,7 +116,7 @@ final class LiveConversation {
         pump = Task { await self.stageAudio(microphone.stream, to: network.continuation) }
         let initialMode = ready.thinkingModeSupported == true ? hello.thinking_mode : nil
         let sender = Task { await sendAudio(network.stream, seed: seedAudio, socket: socket, initialMode: initialMode) }
-        let mediaMonitor = automaticSession && !endAfterReply ? Task { await closeForOtherAudio() } : nil
+        let mediaMonitor = automaticSession && !delivery.endAfterPlayback ? Task { await closeForOtherAudio() } : nil
         let invitationMonitor = checkIn == nil ? nil : Task { await monitorInvitation() }
         defer {
             sender.cancel()
@@ -148,7 +149,11 @@ final class LiveConversation {
             do { try await Task.sleep(for: .seconds(1)) }
             catch { return }
             if OtherAudio.isPlaying {
-                stop()
+                guard activeCheckIn == nil, delivery.finishPendingReply(playing: audio?.isAudible == true) else {
+                    stop()
+                    return
+                }
+                if delivery.awaitingReplyID == nil { showListeningAfterPlayback() }
                 return
             }
         }
@@ -181,7 +186,7 @@ final class LiveConversation {
                 guard activeCheckIn?.canContinue(accepted: hasTurn) != false else { stop(); return }
                 if let change = try updates.update(to: LiveThinkingPreference.shared.mode) { try await socket.send(change) }
                 receivedMicAudio = true
-                try await forward(frame, socket: socket)
+                try await forward(delivery.audioForServer(frame), socket: socket)
                 consecutiveRouteChanges = 0
             }
         } catch {
@@ -222,7 +227,9 @@ final class LiveConversation {
     }
 
     private func receive(_ data: Data, from socket: URLSessionWebSocketTask) async throws {
-        let event = try JSONDecoder().decode(Event.self, from: data)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let event = try decoder.decode(Event.self, from: data)
         switch event.kind {
         case "check_in_start":
             guard awaitingCheckInReply else { return }
@@ -235,6 +242,7 @@ final class LiveConversation {
         case "check_in_unavailable":
             fail(NexError.capture("Live check-in voice is unavailable."))
         case "turn":
+            delivery.delivered(currentTurnID)
             invitationPlaying = false
             weatherLocation.cancel()
             playbackFinished?.cancel()
@@ -251,6 +259,7 @@ final class LiveConversation {
         case "turn_end":
             awaitingTurnEnd = false
             if let id = event.id, let transcript = event.transcript, !transcript.isEmpty {
+                delivery.accept(id)
                 openingChimed = false
                 onTranscript?(id, transcript)
             }
@@ -288,9 +297,11 @@ final class LiveConversation {
             audio?.interrupt()
             onState?(.listening)
         case "speech_end":
+            delivery.delivered(event.id)
             if event.id == currentTurnID { showListeningAfterPlayback() }
         case "reply", "background":
             guard let id = event.id, id == currentTurnID else { return }
+            delivery.delivered(id)
             if let reply = event.reply { onReply?(id, reply) }
             showListeningAfterPlayback()
         default:
@@ -306,7 +317,7 @@ final class LiveConversation {
                 catch { return }
             }
             guard !Task.isCancelled, let self, !ended else { return }
-            if endAfterReply { stop(); return }
+            if delivery.endAfterPlayback { stop(); return }
             onState?(.listening)
         }
     }

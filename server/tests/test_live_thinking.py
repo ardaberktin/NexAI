@@ -123,7 +123,8 @@ class LiveThinkingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
         spoken.assert_not_called()
         reopened = Store(self.store.root, 0, 2**20)
-        self.assertEqual(chat_page(reopened)["items"], history)
+        self.assertNotIn("failure_code", history[0])
+        self.assertEqual(chat_page(reopened)["items"], [history[0] | {"failure_code": "model_unavailable"}])
 
     async def test_unclassified_question_stays_out_of_shared_chat(self):
         self.dialogue.complete = AsyncMock(return_value="")

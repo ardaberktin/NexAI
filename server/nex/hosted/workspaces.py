@@ -53,6 +53,7 @@ class HostedWorkspaces:
         )
 
         app.cameras = Cameras(app)
+        store.camera_observer = app.cameras.observer
         return app
 
     def start_jobs(self, app):

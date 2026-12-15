@@ -44,7 +44,11 @@ from nex.conversation.reply import (
     WRITE_GOAL,
     WRITE_MAIL_WATCH,
 )
-from nex.conversation.reply_instructions import WEB_ONLY, WRITE_UNEXECUTED_PYTHON
+from nex.conversation.reply_instructions import (
+    WEB_ONLY,
+    WRITE_CURRENT_ACTIVITY,
+    WRITE_UNEXECUTED_PYTHON,
+)
 from nex.conversation.routing_prompt import CHECK_PUBLIC_SUMMARY, ROUTE_HEADER
 from nex.conversation.schedule_pattern import READ_PATTERN, REVIEW_READ_TIME
 from nex.conversation.verify_tool_reply import VERIFY_TOOL_REPLY
@@ -196,7 +200,8 @@ def model(plan, *, compose=None, code=None, language="en", web_verdict="YES", re
             remember_clock_timing(calls, payload)
             return tools(*calls)
         if prompt.startswith((PUBLIC, SPOKEN, FOLLOW_UP, SPOKEN_CLARIFY, SPOKEN_WEATHER,
-                WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON, WEB_ONLY, WRITE)):
+                WRITE_GOAL, WRITE_WATCH, WRITE_MAIL_WATCH, WRITE_CLOCK, WRITE_UNEXECUTED_PYTHON,
+                WEB_ONLY, WRITE_CURRENT_ACTIVITY, WRITE)):
             payload = json.loads(messages[1]["content"])
             current_tools = payload.get("tools", {})
             if compose:

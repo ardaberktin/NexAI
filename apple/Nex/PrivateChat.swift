@@ -45,8 +45,13 @@ struct PrivateAnswer: Decodable, Identifiable, Equatable {
     var privacyRule: String? = nil
     var page: PageLink? = nil
     var pdfAttachment: NexArtifact? = nil
+    var failureCode: String? = nil
 
     var isCreatingImage: Bool { state == "working" && imageRequest == true }
+    var failure: ReplyFailure? {
+        guard state == "failed" else { return nil }
+        return failureCode.flatMap(ReplyFailure.init(rawValue:)) ?? .failed
+    }
 
     func showsPrivateBadge(settings: ChatPrivacy?) -> Bool {
         // A protected attachment alone doesn't imply that the sender chose Private Chat.
@@ -77,6 +82,11 @@ extension WorkspaceMessage {
 
     var isPrivate: Bool { privateQuestion || privateRequest != nil || privateNotice }
     var goalUpdateID: String? { role == .update && goalId != nil ? id : nil }
+    var failure: ReplyFailure? {
+        if let privateRequest { return privateRequest.failure }
+        guard role == .user, let failureCode else { return nil }
+        return ReplyFailure(rawValue: failureCode) ?? .failed
+    }
 
     var copyableText: String? {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }
@@ -97,6 +107,9 @@ extension WorkspaceMessage {
         guard !privateItems.isEmpty else { return ordinary }
         var rows = Dictionary(uniqueKeysWithValues: ordinary.map { ($0.id, $0) })
         for item in privateItems {
+            // The inbox and shared history refresh independently. A retry can finish
+            // routing before the provisional, protected failure leaves the inbox.
+            if item.failure == .routing, let question = rows["q-" + item.id], !question.isPrivate { continue }
             for message in item.chatMessages { rows[message.id] = message }
         }
         return rows.values.sorted(by: chronological)

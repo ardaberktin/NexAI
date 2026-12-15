@@ -1,6 +1,35 @@
 import Foundation
 
 extension LiveConversation {
+    /// A media player starting should end automatic follow-ups without cancelling
+    /// the accepted question already being answered on the socket.
+    struct Delivery {
+        private(set) var awaitingReplyID: String?
+        private(set) var endAfterPlayback: Bool
+
+        init(namedOverMedia: Bool = false) {
+            endAfterPlayback = namedOverMedia
+        }
+
+        mutating func accept(_ id: String) { awaitingReplyID = id }
+
+        mutating func delivered(_ id: String?) {
+            if awaitingReplyID == id { awaitingReplyID = nil }
+        }
+
+        mutating func finishPendingReply(playing: Bool) -> Bool {
+            guard awaitingReplyID != nil || playing else { return false }
+            endAfterPlayback = true
+            return true
+        }
+
+        func audioForServer(_ frame: Data) -> Data {
+            // Keep the sample clock aligned with the ambient archive. No new
+            // microphone content goes to the live recognizer during playback.
+            endAfterPlayback ? Data(count: frame.count) : frame
+        }
+    }
+
     struct Event: Decodable {
         let kind: String
         let id: String?

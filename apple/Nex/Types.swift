@@ -94,6 +94,28 @@ struct Gap: Codable, Identifiable {
     let text: String
 }
 
+enum ReplyFailure: String, Sendable {
+    case modelUnavailable = "model_unavailable"
+    case webVerification = "web_verification_failed"
+    case inboxFull = "private_queue_full"
+    case privateDisabled = "private_chat_disabled"
+    case routing = "routing_failed"
+    case interrupted
+    case failed = "reply_failed"
+
+    var message: String {
+        switch self {
+        case .modelUnavailable: "A response from the local model is unavailable."
+        case .webVerification: "Web sources could not verify a response."
+        case .inboxFull: "The private inbox is full. Review pending questions to free up space."
+        case .privateDisabled: "Private Chat is turned off. Check your Chat privacy settings."
+        case .routing: "Nex couldn’t determine how to handle this question. It was kept private."
+        case .interrupted: "The reply was interrupted."
+        case .failed: "No reply was received."
+        }
+    }
+}
+
 struct Reply: Codable, Sendable {
     let text: String
     let language: String
@@ -106,18 +128,18 @@ struct Reply: Codable, Sendable {
     var spokenText: String? = nil
 
     var voiceText: String {
+        guard failure == nil else { return "" }
         if engine == "private_request" { return approvalNotice ?? "" }
         return spokenText ?? text
     }
 
-    var statusMessage: String? {
-        switch engine {
-        case "model_unavailable": "A response from the local model is unavailable."
-        case "web_verification_failed": "Web sources could not verify a response."
-        case "private_queue_full": "The private inbox is full. Review pending questions to free up space."
-        default: nil
-        }
+    var failure: ReplyFailure? {
+        if let reason = ReplyFailure(rawValue: engine) { return reason }
+        guard engine != "private_request", text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return .failed
     }
+
+    var statusMessage: String? { failure?.message }
 }
 
 struct VoiceStreamEvent: Decodable {

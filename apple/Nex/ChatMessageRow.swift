@@ -130,6 +130,10 @@ struct ChatMessageRow: View {
     }
 
     @ViewBuilder private var footer: some View {
+        if outgoing, let failure = message.failure {
+            ChatReplyIssue(failure: failure)
+                .multilineTextAlignment(.trailing)
+        }
         if message.privateRequest?.state != "working" {
             ChatMessageFooter(message: message, playing: model.chatSpeechID == message.id,
                               canRead: model.canStartChatSpeech, readAloud: readAloud, copy: copy, reply: reply)

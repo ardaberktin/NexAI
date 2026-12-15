@@ -9,7 +9,7 @@ from .recognition import TITLES
 from .timeline import timeline
 
 
-def _span(db, bounds):
+def _span(db, bounds, *, as_of=None):
     lower, upper = map(datetime.fromisoformat, bounds)
     rows = db.execute(
         """SELECT a.started,r.duration,NULL AS ended,a.category,a.title
@@ -23,7 +23,7 @@ def _span(db, bounds):
     for row in rows:
         start = datetime.fromisoformat(row["started"])
         end = datetime.fromisoformat(row["ended"]) if row["ended"] else start + timedelta(seconds=row["duration"])
-        if end > lower:
+        if end > lower and (as_of is None or end <= as_of):
             title = TITLES.get(row["category"]) if row["category"] != "other" else row["title"]
             yield title or "Activity", max(lower, start), min(upper, end)
 
@@ -96,7 +96,7 @@ def private_context(store, zone, at=None):
         db.execute("BEGIN")
         if not enabled(db, "activities"):
             return {}
-        coverage, totals = durations(_span(db, bounds))
+        coverage, totals = durations(_span(db, bounds, as_of=at))
         previous = db.execute("SELECT last_delivery,last_text,revision FROM activity_policy").fetchone()
         revision = previous["revision"]
     periods = timeline(store, (time_key(at - timedelta(minutes=15)), time_key(at)), as_of=at)["items"]

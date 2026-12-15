@@ -1,6 +1,7 @@
 import asyncio
 import importlib.util
 import unittest
+from tempfile import TemporaryDirectory
 from time import monotonic
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -96,6 +97,43 @@ class LiveInterruptionTests(unittest.IsolatedAsyncioTestCase):
         for public in (True, False):
             with self.subTest(public=public):
                 await self.check_history(public)
+
+    async def test_disconnect_during_speaker_check_keeps_the_accepted_question_private(self):
+        from nex.privacy.requests import inbox
+        from nex.store import Store
+
+        session = self.make_session()
+        store = self.dialogue.memory = Store(self.enterContext(TemporaryDirectory()), 0, 2**20)
+        started = asyncio.Event()
+
+        async def send(event):
+            if event["kind"] == "speaker":
+                started.set()
+                await asyncio.Event().wait()
+
+        self.socket.send_json.side_effect = send
+        await session.begin_with_question("What do you notice nearby?")
+        await asyncio.wait_for(started.wait(), 2)
+        await session.interrupt()
+        self.dialogue.live_reply.assert_not_awaited()
+        [item] = inbox(store.privacy, failures=True)["items"]
+        self.assertEqual(item["question"], "What do you notice nearby?")
+        self.assertEqual(item["failure_code"], "routing_failed")
+        self.assertIsNone(item["answer"])
+        with store.connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM memory").fetchone()[0], 0)
+
+    async def test_unexpected_response_failure_is_an_operational_event(self):
+        session = self.make_session()
+        self.dialogue.live_reply.side_effect = RuntimeError("Synthetic model details")
+        with self.assertLogs("nex.live.session", level="WARNING") as captured:
+            await session.begin_with_question("Can you hear that?")
+            await session.playback
+        self.assertNotIn("Synthetic model details", str(captured.output))
+        event = self.socket.send_json.await_args.args[0]
+        self.assertEqual((event["kind"], event["reply"]["engine"], event["reply"]["text"]),
+                         ("reply", "reply_failed", ""))
+        self.socket.send_bytes.assert_not_awaited()
 
     async def check_history(self, public):
         session = self.make_session()

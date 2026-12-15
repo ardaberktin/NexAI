@@ -266,7 +266,9 @@ struct WorkspaceHistoryPage: Decodable {
 
 struct WorkspaceMessage: Decodable, Identifiable {
     enum Role: String, Decodable { case user, assistant, update }
-    enum CodingKeys: String, CodingKey { case id, role, text, date, sources, title, goalId, language, followUp, pdfAttachment }
+    enum CodingKeys: String, CodingKey {
+        case id, role, text, date, sources, title, goalId, language, followUp, pdfAttachment, failureCode
+    }
     let id: String
     let role: Role
     let text: String
@@ -277,6 +279,7 @@ struct WorkspaceMessage: Decodable, Identifiable {
     var language: String?
     var followUp: GoalFollowUp?
     var pdfAttachment: NexArtifact?
+    var failureCode: String?
     var privateRequest: PrivateAnswer?
     var privateNotice = false
     var privateQuestion = false

@@ -41,6 +41,7 @@ final class WorkspaceChat: ObservableObject {
         let thinking: ThinkingMode
         let tools: ChatToolModes
         let afterGoalUpdate: String?
+        var protectedUntilRetry = false
     }
     private var pending: PendingSend?
     private var privateDraftBackup: String?
@@ -53,12 +54,28 @@ final class WorkspaceChat: ObservableObject {
     var replyingPrivately: Bool { privateDraftBackup != nil }
     var sendingPrivately: Bool { replyingPrivately || access.requiresPrivateReply }
     var awaitingReplyRow: Bool { sending && sendingMessage.map { !isPrivateEcho($0) } == true }
+    private var requestAccess: ChatAccess { replyingPrivately ? .privateReply : access }
+    var canRetryDraft: Bool {
+        guard !sending, let pending else { return false }
+        return pending.access == requestAccess && pending.tools == tools && pending.attachments == attachments
+            && pending.text == draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func sendIssue(in timeline: [WorkspaceMessage]) -> String? {
+        guard let sendError, let pending else { return nil }
+        return timeline.contains { $0.exchangeID == pending.id && $0.failure != nil } ? nil : sendError
+    }
 
     func timeline(unlockedInbox: [PrivateAnswer]?) -> [WorkspaceMessage] {
         guard let unlockedInbox else { return messages.filter { !$0.privateQuestion } }
-        let timeline = WorkspaceMessage.timeline(messages, privateItems: unlockedInbox.filter { $0.threadID == chatID })
-        guard let sendingMessage, !isPrivateEcho(sendingMessage),
-              !timeline.contains(where: { $0.id == sendingMessage.id }) else { return timeline }
+        var timeline = WorkspaceMessage.timeline(messages, privateItems: unlockedInbox.filter {
+            $0.threadID == chatID && !($0.failure == .routing && $0.id == sendingMessage?.exchangeID)
+        })
+        guard let sendingMessage, !isPrivateEcho(sendingMessage) else { return timeline }
+        if let index = timeline.firstIndex(where: { $0.id == sendingMessage.id }) {
+            timeline[index].failureCode = nil
+            return timeline
+        }
         return (timeline + [sendingMessage]).sorted(by: WorkspaceMessage.chronological)
     }
 
@@ -81,8 +98,10 @@ final class WorkspaceChat: ObservableObject {
         publish()
         if access.requiresPrivateReply { draft = "" }
         else if let backup = privateDraftBackup { draft = backup }
+        else if pending?.protectedUntilRetry == true, draft == pending?.text { draft = "" }
         privateDraftBackup = nil
         pending = nil
+        sendError = nil
         access = .automatic
         tools = tools.afterSending
     }
@@ -196,12 +215,16 @@ final class WorkspaceChat: ObservableObject {
     }
 
     func reconcilePrivate(_ items: [PrivateAnswer]) {
-        let ids = items.compactMap { $0.askedAt != nil && $0.threadID == chatID ? $0.id : nil }
-        guard !ids.isEmpty else { return }
-        privateExchangeIDs.formUnion(ids)
+        let items = items.filter { $0.askedAt != nil && $0.threadID == chatID }
+        guard !items.isEmpty else { return }
+        // A routing failure protects the text until an explicit retry can choose storage.
+        // It must not permanently suppress a later shared exchange with the same ID.
+        let provisional = Set(items.filter { $0.failure == .routing }.map(\.id))
+        if let id = pending?.id, provisional.contains(id) { pending?.protectedUntilRetry = true }
+        privateExchangeIDs.formUnion(items.filter { $0.failure != .routing }.map(\.id))
         // Private text is rendered directly from the unlocked inbox. Drop device-local echoes
         // so dismissing or expiring the private request also removes it from Chat.
-        current.removeAll { isPrivateEcho($0) }
+        current.removeAll { isPrivateEcho($0) || ($0.privateQuestion && provisional.contains($0.exchangeID ?? "")) }
         archived.removeAll { isPrivateEcho($0) }
         if !sending, let pending, privateExchangeIDs.contains(pending.id) {
             clearRecoveredSend()
@@ -230,10 +253,8 @@ final class WorkspaceChat: ObservableObject {
         let backup = privateDraftBackup
         let generation = privateDraftGeneration
         let attached = attachments
-        let requestAccess: ChatAccess = replyingPrivately ? .privateReply : access
-        let retry = pending.flatMap {
-            $0.text == value && $0.access == requestAccess && $0.attachments == attached && $0.tools == tools ? $0 : nil
-        }
+        let requestAccess = self.requestAccess
+        let retry = canRetryDraft ? pending : nil
         let request = retry ?? PendingSend(text: value, id: nexID(), access: requestAccess, attachments: attached,
                                            thinking: thinking, tools: tools, afterGoalUpdate: afterGoalUpdate)
         let id = request.id
@@ -289,6 +310,14 @@ final class WorkspaceChat: ObservableObject {
         add(preview)
     }
 
+    func receiveVoiceFailure(id: String, reason: ReplyFailure) {
+        // Only annotate a preview already received from this device. A failure
+        // carries no transcript and cannot authorize a new row in shared history.
+        guard let index = current.firstIndex(where: { $0.id == "q-" + id && $0.privateQuestion }) else { return }
+        current[index].failureCode = reason.rawValue
+        publish()
+    }
+
     private func add(_ message: WorkspaceMessage) {
         guard !isPrivateEcho(message), !archived.contains(where: { $0.id == message.id }) else { return }
         current.removeAll { $0.id == message.id }
@@ -301,6 +330,9 @@ final class WorkspaceChat: ObservableObject {
         var unique: [String: WorkspaceMessage] = [:]
         archived.forEach { unique[$0.id] = $0 }
         current.forEach { unique[$0.id] = $0 }
+        for message in unique.values where message.failureCode != nil {
+            if let id = message.exchangeID, unique["a-" + id] != nil { unique[message.id]?.failureCode = nil }
+        }
         messages = unique.values.sorted(by: WorkspaceMessage.chronological)
     }
 }

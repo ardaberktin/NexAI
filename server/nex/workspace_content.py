@@ -3,6 +3,7 @@
 import hashlib
 import json
 
+from .chat_delivery import annotate_questions
 from .conversation_history import SHARED_QUESTION, TURN_ID
 from .goal_follow_ups import for_messages
 from .goals import Goals
@@ -31,6 +32,13 @@ def chat_history(store):
         update_ids = [row["id"] for row in updates]
         follow_ups = for_messages(db, update_ids)
         attachments = pdf_artifacts.by_ids(db, update_ids)
+        messages = exchange_messages(exchanges)
+        annotate_questions(db, messages)
+    messages.extend(chat_message(row, follow_ups.get(row["id"]), attachments.get(row["id"])) for row in updates)
+    return sorted(messages, key=lambda item: (item["date"], item["role"] != "user", item["id"]))
+
+
+def exchange_messages(exchanges):
     messages = []
     for row in exchanges:
         identifier = row["id"]
@@ -40,8 +48,7 @@ def chat_history(store):
             messages.append({"id": "a-" + identifier, "role": "assistant", "text": row["answer"],
                              "date": max(row["asked"], row["answered"]),
                              "sources": [source for source in json.loads(row["sources"]) if source != identifier]})
-    messages.extend(chat_message(row, follow_ups.get(row["id"]), attachments.get(row["id"])) for row in updates)
-    return sorted(messages, key=lambda item: (item["date"], item["role"] != "user", item["id"]))
+    return messages
 
 
 def chat_snapshot(store, cursor):

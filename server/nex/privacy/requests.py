@@ -5,6 +5,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from time import time
 
+from ..chat_delivery import failure_code
 from ..clock_alerts import ClockAlerts
 from ..goal_chat_receipts import resolve_receipts
 from ..live.weather_location import Coordinates
@@ -106,15 +107,19 @@ def request_notice(data, status="private_request"):
     return {"text": "", "language": data["language"], "sources": [], "engine": status}
 
 
-def inbox(state, store=None, *, threads=True, avatar_revision=None):
+def inbox(state, store=None, *, threads=True, failures=False, avatar_revision=None):
     with state.transaction(write=True) as db:
         prune(db, time())
-        rows = db.execute("SELECT requests.*,citations.sources,request_goals.goal_id, "
+        # Older clients permanently hide a shared exchange once its ID appears in
+        # the inbox. Only clients supporting re-routing can reconcile a retry.
+        rows = db.execute("SELECT requests.*,citations.sources,request_goals.goal_id,f.code, "
                           "EXISTS(SELECT 1 FROM generated_images WHERE request_id=requests.id) AS has_image FROM requests "
                           "LEFT JOIN citations ON citations.request_id=requests.id "
                           "LEFT JOIN request_goals ON request_goals.request_id=requests.id "
-                          "WHERE ? OR json_extract(payload,'$.chat_id') IS NULL "
-                          "ORDER BY created DESC LIMIT 100", (threads,)).fetchall()
+                          "LEFT JOIN request_failures f ON f.request_id=requests.id "
+                          "WHERE (? OR json_extract(payload,'$.chat_id') IS NULL) "
+                          "AND (? OR f.code IS NOT 'routing_failed') "
+                          "ORDER BY created DESC LIMIT 100", (threads, failures)).fetchall()
         items, page_candidates = [], []
         for row in rows:
             data = json.loads(row["payload"])
@@ -126,6 +131,9 @@ def inbox(state, store=None, *, threads=True, avatar_revision=None):
                 if any(tool.get("name") == "pages" for tool in data.get("tools", ())):
                     page_candidates.append(item)
         resolve_receipts(db, state.root, items)
+        for item, row in zip(items, rows, strict=True):
+            if item["state"] == "failed":
+                item["failure_code"] = row["code"] or "reply_failed"
         result = {"items": items}
         if avatar_revision is not None and (avatar := avatar_snapshot(db, avatar_revision)):
             result["avatar"] = avatar
@@ -231,7 +239,7 @@ def complete(state, identifier, work, assistant, coordinates):
         result = approved_reply(assistant, identifier, device, data, question_time(data, created), coordinates)
         goal = result.get("goal_id")
         if not result["text"]:
-            fail(state, identifier, goal=goal)
+            fail(state, identifier, goal=goal, engine=result.get("engine"))
             return goal
         finish(state, identifier, result["text"], "working", result.get("sources", []), goal=goal,
                recall=result.get("recall_cursor"), goal_choices=result.get("goal_choices"))
@@ -241,10 +249,14 @@ def complete(state, identifier, work, assistant, coordinates):
         raise
 
 
-def fail(state, identifier, *, goal=None):
+def fail(state, identifier, *, goal=None, engine=None):
     with state.transaction(write=True) as db:
-        updated = db.execute("UPDATE requests SET state='failed' WHERE id=? AND state='working'", (identifier,))
-        if updated.rowcount and goal:
+        updated = db.execute("UPDATE requests SET state='failed',updated=? WHERE id=? AND state='working'",
+                             (time(), identifier))
+        if not updated.rowcount:
+            return
+        db.execute("INSERT INTO request_failures VALUES(?,?)", (identifier, failure_code(engine)))
+        if goal:
             db.execute("INSERT INTO request_goals VALUES(?,?)", (identifier, goal))
 
 

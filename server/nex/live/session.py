@@ -1,6 +1,8 @@
 """A bounded duplex conversation and its relationship to archived turns."""
 
 import asyncio
+import logging
+import sqlite3
 from datetime import UTC, datetime
 from time import monotonic
 from uuid import uuid4
@@ -11,6 +13,7 @@ from ..conversation_history import MAX_EXCHANGES, prompt_history, time_key
 from ..conversation_intent import check_earlier_audio, earlier_question
 from ..conversation_recall import last_recall
 from ..model_context import validated_thinking_mode
+from ..privacy.failed_routing import save_unrouted
 from ..transcription import has_spoken_text
 from ..voice_chime import CHIME_PCM
 from ..wake import next_wake_body, spoken_wake_body
@@ -24,6 +27,8 @@ from .pickup_preview import PickupPreview
 from .reply_audio import ReplyAudio
 from .turn_audio import TurnAudio
 from .weather_location import WeatherLocationTurn
+
+LOG = logging.getLogger(__name__)
 
 
 class Session:
@@ -281,6 +286,18 @@ class Session:
         self.history.append({"kind": "answer", "id": "a-" + turn.id, **result})
         self.history = self.history[-2 * MAX_EXCHANGES:]
 
+    async def announce_speaker(self, turn, audio):
+        """The transcript is already visible, but the planner does not yet own this turn."""
+        try:
+            if self.voices and audio:
+                turn.speaker = await asyncio.to_thread(self.voices.identify, bytes(audio))
+            await self.event("speaker", id=turn.id, speaker=turn.speaker)
+        except (asyncio.CancelledError, Exception):
+            if not self.check_in and not turn.journal:
+                await asyncio.to_thread(save_unrouted, self.dialogue.memory.privacy, turn.id, turn.device,
+                                        turn.text, turn.started.isoformat(), speaker=turn.speaker)
+            raise
+
     async def respond(self, turn, audio):
         output = ReplyAudio(self.speech, self.send_audio)
         answer = self.check_in.answer if self.check_in and self.check_in.response else live_answer
@@ -300,9 +317,7 @@ class Session:
             return await clock if identifier == turn.id else None
 
         try:
-            if self.voices and audio:
-                turn.speaker = await asyncio.to_thread(self.voices.identify, bytes(audio))
-            await self.event("speaker", id=turn.id, speaker=turn.speaker)
+            await self.announce_speaker(turn, audio)
             history = self.history.copy()
             locate = self.locate_weather if self.weather_location_supported else None
             try:
@@ -323,11 +338,15 @@ class Session:
             output.finish()
             await speaking
             await self.event("reply", id=turn.id, reply=result)
-        except (httpx.HTTPError, KeyError, ValueError):
-            result = reply("", turn.language, engine="model_unavailable")
+        except (httpx.HTTPError, LookupError, ValueError, TypeError, RuntimeError, OSError, sqlite3.Error) as error:
+            # A detached playback task has no HTTP handler to report its errors.
+            # Never log transcripts, model output or exception messages.
+            LOG.warning("Live reply failed (%s)", type(error).__name__)
+            engine = "model_unavailable" if isinstance(error, (httpx.HTTPError, KeyError, ValueError)) else "reply_failed"
+            result = reply("", turn.language, engine=engine)
             if not speaking.done():
                 output.finish()
-                await speaking
+                await asyncio.gather(speaking, return_exceptions=True)
             await self.event("reply", id=turn.id, reply=result)
         finally:
             self.dialogue.priority.audio(output, False)

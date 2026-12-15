@@ -12,7 +12,7 @@ struct CaptureWorkspaceControls: View {
                 #if os(macOS)
                 ScreenSharingControls(sharing: model.screenSharing)
                 #endif
-                if let message = model.liveError ?? model.message {
+                if let message = model.liveError ?? model.voiceReplyIssue?.failure.message ?? model.message {
                     WorkspaceIssue(message: message)
                 }
             }

@@ -258,6 +258,9 @@ async def select_tools(turn, generate, data, *, recall=None, mcp_route=None):
     if route is None:
         return Plan((), "invalid_goal_plan")
     label = route.label
+    if label == "current_activity":
+        # The router already selected the scope. No date or category inference is needed.
+        return validated([{"name": "activities", "mode": "current"}])
     if label == "pages":
         # Page names, content and capabilities become available only after the private handoff.
         return Plan(({"name": "pages"},))

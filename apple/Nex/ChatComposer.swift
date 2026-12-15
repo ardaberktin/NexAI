@@ -167,7 +167,12 @@ struct ChatComposer: View {
     }
 
     @ViewBuilder private var trailingButton: some View {
-        if canSend {
+        if canSend && chat.canRetryDraft {
+            Button("Retry", systemImage: "arrow.clockwise") { submit() }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.return, modifiers: .command)
+                .accessibilityLabel(chat.sendingPrivately ? "Retry privately" : "Retry message")
+        } else if canSend {
             Button(chat.sendingPrivately ? "Send privately" : "Send message",
                    systemImage: chat.sendingPrivately ? "lock.fill" : "arrow.up") { submit() }
                 .labelStyle(.iconOnly)

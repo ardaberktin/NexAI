@@ -82,6 +82,9 @@ private struct WorkspaceRoot: View {
                 }
             }
             .onReceive(model.voiceChatMessages) { chats.main.receiveVoiceMessage($0) }
+            .onReceive(model.$voiceReplyIssue) { issue in
+                if let issue, let id = issue.id { chats.main.receiveVoiceFailure(id: id, reason: issue.failure) }
+            }
             .onReceive(chat.$directory) { if let snapshot = $0 { chats.apply(snapshot) } }
             .onChange(of: chats.directory, refreshRemovedChats)
             .onChange(of: ObjectIdentifier(chat)) {
