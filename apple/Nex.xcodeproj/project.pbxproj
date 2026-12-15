@@ -88,6 +88,7 @@
 		CADE00000000000000000202 /* CameraCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000201 /* CameraCoordinator.swift */; };
 		CADE00000000000000000302 /* CameraLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000301 /* CameraLibrary.swift */; };
 		CADE00000000000000000902 /* CameraMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000901 /* CameraMovie.swift */; };
+		CADE00000000000000001002 /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000001001 /* CameraPreview.swift */; };
 		CADE00000000000000000402 /* CameraProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000401 /* CameraProtocol.swift */; };
 		CADE00000000000000000502 /* CameraQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000501 /* CameraQueue.swift */; };
 		CADE00000000000000000602 /* CameraStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000601 /* CameraStream.swift */; };
@@ -133,6 +134,7 @@
 		CADE00000000000000000203 /* CameraCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000201 /* CameraCoordinator.swift */; };
 		CADE00000000000000000303 /* CameraLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000301 /* CameraLibrary.swift */; };
 		CADE00000000000000000903 /* CameraMovie.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000901 /* CameraMovie.swift */; };
+		CADE00000000000000001003 /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000001001 /* CameraPreview.swift */; };
 		CADE00000000000000000403 /* CameraProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000401 /* CameraProtocol.swift */; };
 		CADE00000000000000000503 /* CameraQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000501 /* CameraQueue.swift */; };
 		CADE00000000000000000603 /* CameraStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = CADE00000000000000000601 /* CameraStream.swift */; };
@@ -581,6 +583,7 @@
 		CADE00000000000000000201 /* CameraCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCoordinator.swift; sourceTree = "<group>"; };
 		CADE00000000000000000301 /* CameraLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLibrary.swift; sourceTree = "<group>"; };
 		CADE00000000000000000901 /* CameraMovie.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMovie.swift; sourceTree = "<group>"; };
+		CADE00000000000000001001 /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
 		CADE00000000000000000401 /* CameraProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraProtocol.swift; sourceTree = "<group>"; };
 		CADE00000000000000000501 /* CameraQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraQueue.swift; sourceTree = "<group>"; };
 		CADE00000000000000000601 /* CameraStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStream.swift; sourceTree = "<group>"; };
@@ -887,6 +890,7 @@
 				CADE00000000000000000201 /* CameraCoordinator.swift */,
 				CADE00000000000000000301 /* CameraLibrary.swift */,
 				CADE00000000000000000901 /* CameraMovie.swift */,
+				CADE00000000000000001001 /* CameraPreview.swift */,
 				CADE00000000000000000401 /* CameraProtocol.swift */,
 				CADE00000000000000000501 /* CameraQueue.swift */,
 				CADE00000000000000000601 /* CameraStream.swift */,
@@ -1318,6 +1322,7 @@
 				CADE00000000000000000202 /* CameraCoordinator.swift in Sources */,
 				CADE00000000000000000302 /* CameraLibrary.swift in Sources */,
 				CADE00000000000000000902 /* CameraMovie.swift in Sources */,
+				CADE00000000000000001002 /* CameraPreview.swift in Sources */,
 				CADE00000000000000000402 /* CameraProtocol.swift in Sources */,
 				CADE00000000000000000502 /* CameraQueue.swift in Sources */,
 				CADE00000000000000000602 /* CameraStream.swift in Sources */,
@@ -1521,6 +1526,7 @@
 				CADE00000000000000000203 /* CameraCoordinator.swift in Sources */,
 				CADE00000000000000000303 /* CameraLibrary.swift in Sources */,
 				CADE00000000000000000903 /* CameraMovie.swift in Sources */,
+				CADE00000000000000001003 /* CameraPreview.swift in Sources */,
 				CADE00000000000000000403 /* CameraProtocol.swift in Sources */,
 				CADE00000000000000000503 /* CameraQueue.swift in Sources */,
 				CADE00000000000000000603 /* CameraStream.swift in Sources */,
