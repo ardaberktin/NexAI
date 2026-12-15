@@ -37,7 +37,8 @@ For clarification or advice supply just mode and message. Unsupported operations
 A draft needs explicit Save to apply. No data was fetched or action run by this step.
 For a self-contained Page, use empty arrays for bindings and actions. Implement local controls such as
 adding, editing, filtering and removing entries in JavaScript with nex.state and await nex.saveState(value).
-These controls need no declarations. Bindings read data from the listed sources into nex.data.
+These controls need no declarations. Include visible inline input fields in the HTML for any user entry.
+The sandbox blocks browser dialogs. Bindings read data from the listed sources into nex.data.
 An action is {id,tool} only for an explicitly requested write to another service. Use only tools listed
 in action_tools. If a requested integration is missing, explain or clarify. Never invent a capability.
 Copy exact menu keys, including mcp_ identifiers.
@@ -90,27 +91,40 @@ Label partial results. Show research citations as source text. Render immediatel
 nex.onData(callback), which returns an unsubscribe function. Use nex.state or a default, and await
 nex.saveState(jsonValue) for user changes (256 KiB max). Call nex.requestAction(action.id, inputObject)
 synchronously inside a genuine click handler only. It returns a Promise and requires native approval.
+Use inline inputs and status elements. The sandbox disables prompt(), alert() and confirm().
 Preview state is temporary and actions are disabled. Handle failures visibly. No Markdown fences."""
 
-JS_GUIDANCE = """Write readable JavaScript only for the existing related_files.html. Use its actual IDs. No script tags.
-The DOM is ALREADY ready. Start now at top level. Never wait for DOMContentLoaded, load, or a first data event.
-The host API nex is available synchronously. No libraries, network, browser storage or navigation.
-nex.state initially equals {}. Create missing arrays before use. Define a render function that reads
-current state each time. Render saved entries immediately, also after successful saves and on data changes.
-Construct a new JSON object for each update. A safe generic state pattern is:
+JS_GUIDANCE = """Return JavaScript only. Implement the brief using the actual related_files.html controls and IDs.
+The DOM and window.nex are ready. Start immediately without DOMContentLoaded, load or a first data event.
+Use inline fields, buttons and status text. The sandbox blocks prompt(), alert() and confirm(). No libraries,
+network, browser storage, navigation or script tags. Never insert user data with innerHTML.
+
+For persistent entries adapt this pattern to the actual form, fields, display and state keys:
 function render() {
-  const rows = nex.state?.rows ?? [];
-  // rebuild visible elements using document.createElement and textContent
+  const rows = nex.state.rows ?? [];
+  const list = document.getElementById('list');
+  list.replaceChildren();
+  for (const row of rows) {
+    const item = document.createElement('li');
+    item.textContent = row.name;
+    list.append(item);
+  }
 }
-async function add(row) {
-  const rows = nex.state?.rows ?? [];
+const form = document.querySelector('form');
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const row = {name: document.getElementById('name').value.trim()};
+  const rows = nex.state.rows ?? [];
   await nex.saveState({...nex.state, rows: [...rows, row]});
+  form.reset();
   render();
-}
+});
 nex.onData(render);
 render();
-Adapt the pattern and keys to this specific application. Implement the whole UI logic, no placeholders.
-Use addEventListener directly on controls. Prevent form navigation. Never use innerHTML for data.
+
+Read nex.state INSIDE render and INSIDE each edit. Every save replaces the state object. Never cache rows
+at startup. Register handlers once OUTSIDE render. Initial state is {}. Await saves before rerendering.
+Implement all requested behavior, including visible errors. Adapt the example to this Page without placeholders.
 nex.data contains declared datasets keyed by binding ID. A missing dataset has no rows. Use dataset.items,
 check complete and status, show citations as text. When configuration.actions is empty, never use
 nex.requestAction. Otherwise invoke nex.requestAction(id, input) only in a click handler for a declared
@@ -120,7 +134,8 @@ Aim for under 55 lines."""
 FILE_TASK = {
     "html": (
         "Produce ONLY the HTML body fragment for the requested Page. Include content, accessible controls and "
-        "stable IDs for the other files. No document wrapper, style, scripts or event attributes. Aim for "
+        "stable IDs for the other files. For data entry, include a visible form with labeled input fields "
+        "and a submit button. Browser dialogs are disabled. No document wrapper, style, scripts or event attributes. Aim for "
         "under 25 lines."
     ),
     "css": (
