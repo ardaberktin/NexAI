@@ -66,6 +66,10 @@ as well as longer passages and must quote supporting text from each cited page.
 Discard invalid leads as whole entries. When a quoted repair has a supported lead but the scope
 note fails validation, Nex can rewrite that note once without the device clock or rejected prose.
 The full reply still requires an independent positive verdict.
+If no candidate passes, Nex may instead ask for an essential missing requirement. Generate and
+independently check that question from the conversation alone. Return only the approved
+clarification with no web claims or source IDs. Keep the failure status if asking cannot help
+or the question fails review. Missing model output remains a separate availability error.
 
 When an owner corrects or revises a private answer, the local model can recognize the continuation from the owner's two questions. Nex passes the preceding answer only to the authorized private workflow. The correction and its answer use the same inbox protection, including the owner's history setting. An independent public question can proceed without the private answer.
 
