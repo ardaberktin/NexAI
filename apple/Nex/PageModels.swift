@@ -11,6 +11,19 @@ struct PageSummary: Decodable, Identifiable, Equatable {
 
     var draftOnly: Bool { revision == 0 }
     var hasDraft: Bool { draftRevision > 0 }
+
+    var removalOptions: [PageRemovalKind] {
+        if draftOnly { return [.draft] }
+        return hasDraft ? [.draft, .page] : [.page]
+    }
+}
+
+enum PageRemovalKind: Hashable {
+    case draft, page
+
+    var operation: PageChange.Operation { self == .draft ? .discard : .delete }
+
+    func removesEntry(_ page: PageSummary) -> Bool { self == .page || page.draftOnly }
 }
 
 struct PageListing: Decodable {

@@ -325,6 +325,7 @@
 		D24D9CDCED2758C3AD1F18A2 /* PageAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = D24D9CDCED2758C3AD1F18A1; };
 		B2E1B99BED1102EDA1F2F6C2 /* WorkspacePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E1B99BED1102EDA1F2F6C1; };
 		036E8A478DA734EBB6F409D2 /* PageDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036E8A478DA734EBB6F409D1; };
+		5ABBD209814342AEBE05B012 /* PageDirectoryRemoval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ABBD209814342AEBE05B011; };
 		F7CDAF4096E152CE4F0CF4D2 /* PageDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CDAF4096E152CE4F0CF4D1; };
 		4D5F477F354028D3B43D0572 /* PageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5F477F354028D3B43D0571; };
 		8D388D94BE2915AE7C12E982 /* PageCodeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D388D94BE2915AE7C12E981; };
@@ -344,6 +345,7 @@
 		D24D9CDCED2758C3AD1F18A3 /* PageAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = D24D9CDCED2758C3AD1F18A1; };
 		B2E1B99BED1102EDA1F2F6C3 /* WorkspacePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2E1B99BED1102EDA1F2F6C1; };
 		036E8A478DA734EBB6F409D3 /* PageDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036E8A478DA734EBB6F409D1; };
+		5ABBD209814342AEBE05B013 /* PageDirectoryRemoval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ABBD209814342AEBE05B011; };
 		F7CDAF4096E152CE4F0CF4D3 /* PageDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7CDAF4096E152CE4F0CF4D1; };
 		4D5F477F354028D3B43D0573 /* PageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5F477F354028D3B43D0571; };
 		8D388D94BE2915AE7C12E983 /* PageCodeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D388D94BE2915AE7C12E981; };
@@ -692,6 +694,7 @@
 		D24D9CDCED2758C3AD1F18A1 /* PageAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageAccess.swift; sourceTree = "<group>"; };
 		B2E1B99BED1102EDA1F2F6C1 /* WorkspacePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspacePages.swift; sourceTree = "<group>"; };
 		036E8A478DA734EBB6F409D1 /* PageDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageDirectory.swift; sourceTree = "<group>"; };
+		5ABBD209814342AEBE05B011 /* PageDirectoryRemoval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageDirectoryRemoval.swift; sourceTree = "<group>"; };
 		F7CDAF4096E152CE4F0CF4D1 /* PageDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageDetailView.swift; sourceTree = "<group>"; };
 		4D5F477F354028D3B43D0571 /* PageEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageEditor.swift; sourceTree = "<group>"; };
 		8D388D94BE2915AE7C12E981 /* PageCodeEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageCodeEditor.swift; sourceTree = "<group>"; };
@@ -959,6 +962,7 @@
 				D24D9CDCED2758C3AD1F18A1 /* PageAccess.swift */,
 				B2E1B99BED1102EDA1F2F6C1 /* WorkspacePages.swift */,
 				036E8A478DA734EBB6F409D1 /* PageDirectory.swift */,
+				5ABBD209814342AEBE05B011 /* PageDirectoryRemoval.swift */,
 				F7CDAF4096E152CE4F0CF4D1 /* PageDetailView.swift */,
 				4D5F477F354028D3B43D0571 /* PageEditor.swift */,
 				8D388D94BE2915AE7C12E981 /* PageCodeEditor.swift */,
@@ -1413,6 +1417,7 @@
 				D24D9CDCED2758C3AD1F18A2 /* PageAccess.swift */,
 				B2E1B99BED1102EDA1F2F6C2 /* WorkspacePages.swift */,
 				036E8A478DA734EBB6F409D2 /* PageDirectory.swift */,
+				5ABBD209814342AEBE05B012 /* PageDirectoryRemoval.swift */,
 				F7CDAF4096E152CE4F0CF4D2 /* PageDetailView.swift */,
 				4D5F477F354028D3B43D0572 /* PageEditor.swift */,
 				8D388D94BE2915AE7C12E982 /* PageCodeEditor.swift */,
@@ -1621,6 +1626,7 @@
 				D24D9CDCED2758C3AD1F18A3 /* PageAccess.swift */,
 				B2E1B99BED1102EDA1F2F6C3 /* WorkspacePages.swift */,
 				036E8A478DA734EBB6F409D3 /* PageDirectory.swift */,
+				5ABBD209814342AEBE05B013 /* PageDirectoryRemoval.swift */,
 				F7CDAF4096E152CE4F0CF4D3 /* PageDetailView.swift */,
 				4D5F477F354028D3B43D0573 /* PageEditor.swift */,
 				8D388D94BE2915AE7C12E983 /* PageCodeEditor.swift */,

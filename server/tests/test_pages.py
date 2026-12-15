@@ -94,6 +94,28 @@ class PageRoutes(HostedAccountFixture):
         desktop("GET", status=404)
         self.call("PUT", self.path, draft, 404)
 
+    def test_discard_removes_draft_only_entry_and_preserves_saved_page(self):
+        draft = change("draft", document=BOOKS)
+        self.call("PUT", self.path, draft)
+        discard = change("discard", 0, 1)
+        self.call("POST", self.path, discard)
+        self.call("POST", self.path, discard)
+        self.assertEqual(self.call("GET")["items"], [])
+        self.call("GET", self.path, status=404)
+        self.call("PUT", self.path, draft, 404)
+
+        saved_path = "/" + str(uuid4())
+        original = self.call("PUT", saved_path, change("save", document=BOOKS))
+        self.call("PUT", saved_path, change("draft", 1, document=BOOKS | {"title": "Draft"}))
+        version = self.call("GET")["version"]
+        self.call("POST", saved_path, change("discard", 1), 409)
+        self.call("POST", saved_path, change("discard", 1, 1))
+        entries = self.call("GET", f"?version={version}")["items"]
+        self.assertEqual([(item["id"], item["draft_revision"]) for item in entries], [(saved_path[1:], 0)])
+        saved = self.call("GET", saved_path)
+        self.assertIsNone(saved["draft"])
+        self.assertEqual(saved["document"], original["document"])
+
     def test_editor_conversation_retry_and_model_outage(self):
         self.generate.side_effect = [json.dumps({"mode": "clarify", "message": "Choose a measurement."}),
                                      json.dumps({"mode": "draft", "files": ["css"], "message": "Edited.",

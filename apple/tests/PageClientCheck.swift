@@ -5,9 +5,30 @@ struct PageClientCheck {
     static func main() throws {
         try checkDirectory()
         try checkWireAndRetries()
+        try checkRemovalOptions()
         try checkSnapshots()
         checkEditor()
         print("Page client checks passed.")
+    }
+
+    static func checkRemovalOptions() throws {
+        for (revision, draftRevision, expected) in [
+            (0, 1, [PageRemovalKind.draft]),
+            (1, 0, [.page]),
+            (1, 2, [.draft, .page])
+        ] {
+            let page = PageSummary(id: "1", title: "Books", icon: "book", revision: revision,
+                                   draftRevision: draftRevision, updated: "", version: 1)
+            precondition(page.removalOptions == expected)
+            for kind in expected {
+                let command = PageChange(kind.operation, summary: page)
+                let data = try PageWire.encode(command)
+                let body = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+                precondition(body["operation"] as? String == (kind == .draft ? "discard" : "delete"))
+                precondition(body["revision"] as? Int == revision && body["draft_revision"] as? Int == draftRevision)
+                precondition(kind.removesEntry(page) == (revision == 0 || kind == .page))
+            }
+        }
     }
 
     static func summary(_ index: Int) -> PageSummary {
