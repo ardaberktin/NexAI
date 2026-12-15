@@ -117,16 +117,19 @@ An automatically opened live conversation can also request early pickup for idle
 alone never interrupts playback, publishes a transcript, or authorizes work. An ordinary public
 answer starts with a self-contained sentence for playback. The same writer can continue with details
 for Chat while the device speaks. A current weather answer can stream after receiving the weather
-result. Web answers still wait for citation verification. A private handoff can play only its public
-approval notice. Explicit read-aloud uses the selected message.
+result. Web answers still wait for citation verification. A voice request waiting for private approval
+can announce its status and review location once, when queued. Generate that notice without the request
+or conversation. The app may already be open. Approving the request in Main chat permits processing
+and on-screen delivery only. Explicit read-aloud uses the selected message.
 
-During a live reply, microphone activity starts a candidate turn. Mac and iPhone send
-`playback_pause: true` at startup. Sustained speech can then pause queued playback with
-`pause_audio` while Nex verifies the transcript and applies the usual follow-up checks.
-Rejected speech resumes the same queue with `resume_audio`. An accepted interruption clears
-it with `stop_audio` before the new turn opens. Older clients still receive only the final
-stop. On audio routes without system voice processing the client filters speaker echo against
-the outgoing reply before forwarding microphone samples to the live session and archive.
+Mac and iPhone filter speaker echo against the outgoing audio before forwarding microphone
+samples to the live session and archive, including on routes with system voice processing.
+During a live reply or invitation, microphone activity starts a candidate turn. Clients send
+`playback_pause: true` at startup. While speech is playing, Nex waits for a distinct partial
+transcript before pausing the queue with `pause_audio`. Short replies still receive final
+verification. Nex checks for playback copies against the speech sent during the overlap.
+Rejected speech resumes a paused queue with `resume_audio`. An accepted interruption clears
+it with `stop_audio` before the new turn opens. Older clients still receive only the final stop.
 
 A live question routed to shared Chat is saved before tools and answer generation run.
 Until routing completes, the transcript appears as a device-local preview in the unlocked
@@ -146,11 +149,11 @@ Answers and goal briefings explain the implications of relevant evidence and can
 
 After a change in observed activity, Nex weighs the current evidence, recent context and the cost of interrupting. The model chooses silence, waiting, a private display or speech. A wait requires a fresh decision. Elapsed time alone never authorizes a message. Timing preferences, privacy and device availability constrain delivery. The server compares the activity used for the decision with the latest evidence when publishing, claiming and authorizing speech. A stale decision cannot carry over to a new situation.
 
-Generate the general invitation in isolation from private evidence. Standalone playback confirms its single-use invitation through `/v1/privacy/check-in/confirm` after synthesis. Live Conversation sends the invitation ID and lock state in its opening packet. Wait for the server's capability acknowledgment before handing over the microphone. The server resolves the public question, prepares speech after the first microphone frame, and repeats the device, workspace, privacy and freshness checks immediately before playback. Never retry a consumed invitation through another playback path.
+Generate a brief public notice of the check-in card in isolation from private evidence. The device and microphone state are still unknown at generation time. Omit permission questions, offers of personal speech and directions to launch or unlock the app. Standalone playback confirms its single-use invitation through `/v1/privacy/check-in/confirm` after synthesis. Live Conversation sends the invitation ID and lock state in its opening packet. Wait for the server's capability acknowledgment before handing over the microphone. The server resolves the notice, prepares speech after the first microphone frame, and repeats the device, workspace, privacy and freshness checks immediately before playback. Never retry a consumed invitation through another playback path.
 
 While recording, route the general invitation through duplex live audio. Keep the ambient timeline and mark only accepted turns as handled voice clips. With recording off, listening requires a separate device and account preference. Discard idle audio in that mode. Ignore playback and surrounding conversation. Give the model the public invitation, recent public turns, room evidence and verified candidate. It decides whether the person is answering, declining, postponing or starting another request. Require no wake word. Silence ends the initial exchange after 12 seconds from the end of playback. An accepted public conversation allows 20 seconds between turns.
 
-Accepting a public invitation cannot authorize private speech. Ground spoken guidance in card availability alone. An explicit delay while unlocked may postpone activity review without overriding quiet hours or guaranteeing another interruption. Route independent requests through ordinary live planning and approval. Surface unavailable decisions through app status.
+Accepting a public invitation cannot authorize private speech. Ground spoken guidance in card availability alone. Distinguish an already visible card from a card awaiting an active, unlocked workspace or an expired card. On a locked or inactive device, hold the card for one minute after playback confirmation. Live acceptance renews that hold. Declining or deferring cancels it. Reveal it silently once, only after a valid workspace unlock on the same device with current settings and activity. An explicit delay while unlocked may postpone activity review without overriding quiet hours or guaranteeing another interruption. Route independent requests through ordinary live planning and approval. Surface unavailable decisions through app status.
 
 Authorized personal check-ins use a separate, short-lived private voice grant. Keep the opening and responses out of the archive and Chat. A participating device may resume a previously running recorder only after the same protected check-in ends. A manual pause, account change or separate private session cancels that automatic return.
 

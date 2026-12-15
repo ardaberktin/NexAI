@@ -16,6 +16,7 @@ DEFAULTS = {
     "quiet": True, "start": 22, "end": 8, "snooze": "", "cooldown": 30, "interval": 5,
     "interests": "", "address": "", "style": "", "retention": 90,
 }
+CARD_SECONDS = 60
 
 
 def preferences(db):
@@ -89,6 +90,31 @@ def delivered(db, at):
     db.execute("UPDATE activity_review SET revision=revision+1")
 
 
+def hold_card(db, client, at):
+    """Allow one silent reveal on this device after a normal workspace unlock."""
+    until = time_key(at + timedelta(seconds=CARD_SECONDS))
+    db.execute("UPDATE activity_review SET device=?,card_until=?", (client.id, until))
+
+
+def can_reveal_after_unlock(db, policy, review, at):
+    return (policy["locked"] and policy["spoken"] and allowed_now(policy, at)
+            and check_in_review.still_current(db, review, at))
+
+
+def _claim_held_card(db, store, client, policy, row, at):
+    review = check_in_review.previous(db, row)
+    if not review or review["device"] != client.id or (review["card_until"] or "") <= time_key(at):
+        return None
+    require_encrypted(store)
+    # Consume the hold even if the evidence changed. A later return to the same
+    # activity cannot resurrect a stale card. Keep the delivery state for a
+    # spoken response arriving just after the device became active.
+    reveal = (can_reveal_after_unlock(db, policy, review, at)
+              and not overlaps(store.privacy, at.timestamp(), at.timestamp()))
+    db.execute("UPDATE activity_review SET card_until=NULL,device=NULL,unlocked=?", (reveal,))
+    return {"message": row["last_text"]} if reveal else {}
+
+
 def _deliver(db, client, policy, row, review, at, unlocked, revalidate):
     speak = review["outcome"] == "speak" and policy["spoken"]
     if not unlocked and not (policy["locked"] and speak and row["prompt"]):
@@ -119,15 +145,10 @@ def claim(store, device, *, unlocked, client=None, at=None, revalidate=False):
         db.execute("BEGIN IMMEDIATE")
         anchor = at or datetime.now(UTC)
         policy, row = preferences(db)
-        # A spoken acceptance while locked can reveal the card once on the same
-        # device after a normal workspace unlock. Never repeat the sound.
-        if unlocked and client and row["last_text"] and enabled(db, "activities") and allowed_now(policy, anchor):
-            card = db.execute("UPDATE activity_review SET card_until=NULL,device=NULL "
-                              "WHERE revision=? AND device=? AND card_until>?",
-                              (row["revision"], client.id, time_key(anchor)))
-            if card.rowcount:
-                require_encrypted(store)
-                return {"message": row["last_text"]}
+        if unlocked and client and row["last_text"] and enabled(db, "activities"):
+            held = _claim_held_card(db, store, client, policy, row, anchor)
+            if held is not None:
+                return held
         if (not row["pending"] or row["expires"] <= time_key(anchor) or not enabled(db, "activities")
                 or not eligible(policy, row, anchor) or policy["device"] not in ("either", device)):
             return {}

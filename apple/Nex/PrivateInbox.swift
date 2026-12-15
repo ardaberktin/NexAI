@@ -95,7 +95,9 @@ struct PrivateAnswerActions: View {
             PageReceiptButton(link: page, presentDraft: presentDraft)
         }
         if item.state == "pending" && privacy.resolvingRequest != item.id {
-            Button("Show private answer") {
+            Text("Approval lets Nex process this request and show the result here. It stays silent.")
+                .font(.caption).foregroundStyle(.secondary)
+            Button("Approve request") {
                 Task { await privacy.resolve(item, model: model) }
             }
             .buttonStyle(.borderedProminent)

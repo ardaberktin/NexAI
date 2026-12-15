@@ -117,7 +117,26 @@ image encoding. For continuous use on Excalibur, use separate CPU inference.
 
 A luminance grid detects scene changes. The clients sample up to 512 pixels on the
 long edge, about every eight seconds after motion or 45 seconds while still. Presence
-can run once per second. Only the latest pending frame per source is kept in memory.
+can run once per second.
+
+During **Observe** or **Record**, the Mac and iPhone also use Apple Vision on the
+device to measure hand movement over two seconds. A moving hand can trigger a
+camera sample sooner, up to once per second. The device sends the frame and a
+summary of fingertip movement, direction changes and how many fingers were above
+the wrist. Individual landmarks stay on the device. Face enrollment previews and
+private voice presence checks do not start motion tracking.
+
+The private current-activity tool can use measurements from the eight seconds
+before the question while scene analysis is still running. The server keeps
+the summaries in memory for slow requests, with a limit of two model timeouts
+plus the eight-second capture window. It checks the camera session again before
+use. Stopping the camera clears its summaries. A delayed approval never moves
+the capture window forward.
+The local model interprets possible gestures. Poor lighting, a partly visible
+hand or camera movement can make a gesture ambiguous. Activity estimates and
+answers follow their existing retention settings.
+
+Only the latest pending frame per source is kept in memory.
 The activity model receives a 320-pixel preview, recent room evidence and a short
 history. This limit leaves saved video and presence checks unchanged. Dedicated CPU
 inference can finish during Chat or speech. On a shared model, foreground work can

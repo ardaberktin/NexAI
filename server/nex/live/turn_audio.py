@@ -92,11 +92,11 @@ class TurnAudio:
             return
 
         self.raw.extend(frame)
-        if self.on_sustained and self.voiced_samples < SUSTAINED_SAMPLES:
-            self.voiced_samples = self.voiced_samples + count if state is VADState.SPEAKING else 0
-            if self.voiced_samples >= SUSTAINED_SAMPLES:
-                await self.on_sustained()
         partial = await self.feed(frame)
+        if self.on_sustained and self.voiced_samples is not None:
+            self.voiced_samples = self.voiced_samples + count if state is VADState.SPEAKING else 0
+            if self.voiced_samples >= SUSTAINED_SAMPLES and await self.on_sustained(partial):
+                self.voiced_samples = None
         previous = self.silence
         self.silence = 0 if voiced else previous + count
         # A short thinking pause or self-correction belongs to the same speaker turn.

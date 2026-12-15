@@ -22,16 +22,24 @@ struct CheckInMicrophoneSetting: View {
     }
 
     var body: some View {
-        Toggle("Listen for replies when recording is off", isOn: $enabled)
-            .onChange(of: enabled) {
-                guard enabled else { return }
-                Task { @MainActor in
-                    denied = !(await AVCaptureDevice.requestAccess(for: .audio))
-                    if denied { enabled = false }
+        Section {
+            Toggle("Use the microphone when audio recording is off", isOn: $enabled)
+                .onChange(of: enabled) {
+                    guard enabled else { return }
+                    Task { @MainActor in
+                        denied = !(await AVCaptureDevice.requestAccess(for: .audio))
+                        if denied { enabled = false }
+                    }
                 }
+            if denied {
+                Text("Allow microphone access in system settings to reply by voice.").foregroundStyle(.secondary)
             }
-        if denied {
-            Text("Allow microphone access in system settings to reply by voice.").foregroundStyle(.secondary)
+        } header: {
+            Text("Voice replies on this device")
+        } footer: {
+            Text("With this off, check-ins use the microphone only if you’re already recording audio. Recording video alone doesn’t count.")
+            Text("Turn it on to briefly stream microphone audio to Excalibur during check-ins. Continuous recording stays off. Nex waits about 12 seconds after a public notice, saves accepted public replies as voice clips and discards idle audio.")
+            Text("Changes apply immediately to this account on this device.")
         }
     }
 }

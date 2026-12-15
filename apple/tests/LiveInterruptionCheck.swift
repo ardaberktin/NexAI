@@ -69,6 +69,7 @@ enum LiveInterruptionCheck {
         let speaker: [Int16] = stride(from: 0, to: reply.count, by: 3).flatMap {
             [reply[$0], (reply[$0 + 1] + reply[$0 + 2]) / 2]
         }
+        checkInvitation(reply: reply, speaker: speaker)
         var filter = LiveEchoFilter()
         let direct = pcm((0..<512).map { _ in next() })
         precondition(filter.process(direct) == direct)
@@ -97,5 +98,19 @@ enum LiveInterruptionCheck {
         precondition(filter.process(tail).isEmpty)
         filter.clear()
         precondition(filter.process(direct) == tail + direct)
+    }
+
+    static func checkInvitation(reply: [Int16], speaker: [Int16]) {
+        var filter = LiveEchoFilter()
+        let audio = pcm(reply)
+        for offset in stride(from: 0, to: audio.count, by: 8192) {
+            filter.append(audio.subdata(in: offset..<min(offset + 8192, audio.count)))
+        }
+        // A quiet residual plus a 10 ms reflection on a voice-processed route.
+        let direct = [Int16](repeating: 0, count: 960) + speaker.map { $0 / 9 }
+        let reflected = [Int16](repeating: 0, count: 160) + direct
+        let echo = zip(direct, reflected).map(+)
+        let packet = pcm(Array(echo.prefix(16_384)))
+        precondition(filter.process(packet) == Data(count: packet.count))
     }
 }

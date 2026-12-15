@@ -17,13 +17,14 @@ from ..privacy.failed_routing import save_unrouted
 from ..transcription import has_spoken_text
 from ..voice_chime import CHIME_PCM
 from ..wake import next_wake_body, spoken_wake_body
-from . import OUTPUT_RATE
+from . import CHECK_IN_FOLLOW_UP_SECONDS, CHECK_IN_REPLY_SECONDS, OUTPUT_RATE
 from .attention import confirm_wake_transcript, possible_request
 from .chat_writer import live_answer
 from .control import control_payload
 from .device_clock import DeviceClockTurn
 from .dialogue import Turn, reply
 from .pickup_preview import PickupPreview
+from .playback_echo import PlaybackEcho
 from .reply_audio import ReplyAudio
 from .turn_audio import TurnAudio
 from .weather_location import WeatherLocationTurn
@@ -48,6 +49,7 @@ class Session:
         self.device_clock = None
         self.journal = journal
         self.check_in = check_in
+        self.echo = PlaybackEcho(check_in.gate.invitation if check_in else None)
         self.gate = gate = check_in.gate if check_in else gate
         self.local_chime = local_chime
         self.opening_chimed = opening_chimed
@@ -81,7 +83,9 @@ class Session:
     def timed_out(self):
         delay = 45
         if self.check_in:
-            delay = 0.5 if self.check_in.ending else (20 if self.history else 12)
+            delay = 0.5 if self.check_in.ending else (
+                CHECK_IN_FOLLOW_UP_SECONDS if self.history else CHECK_IN_REPLY_SECONDS
+            )
         return (not self.input.turn_id and not self.responding()
                 and monotonic() - max(self.last_turn, self.audible_until) > delay)
 
@@ -114,11 +118,13 @@ class Session:
 
     async def start_turn(self, identifier, start):
         self.turn_thinking_mode = self.thinking_mode
+        now = monotonic()
+        overlap = self.echo.begin(now, self.audible_until)
         # An interruption must still be verified before it can affect a pending or audible reply.
-        if self.preview and not self.responding() and monotonic() >= self.audible_until:
+        if self.preview and not overlap and not self.responding() and now >= self.audible_until:
             self.preview_id = identifier
         # VAD activity alone cannot replace a question that Nex is answering.
-        if self.gate or self.responding() or monotonic() < self.audible_until:
+        if self.gate or overlap or self.responding() or now < self.audible_until:
             self.candidate_start = start
             return
         await self.accept_turn(identifier, start)
@@ -129,15 +135,18 @@ class Session:
         self.dialogue.enter()
         await self.event("turn", id=identifier, start=start)
 
-    async def pause_reply(self):
+    async def pause_reply(self, partial):
         # This is reversible. Do not publish a turn or cancel inference on acoustic evidence.
         if self.candidate_start is None or not self.playback or self.paused_at is not None:
-            return
+            return True
         if not self.responding() and monotonic() >= self.audible_until:
-            return
+            return True
+        if self.echo.defer_pause(partial):
+            return False
         self.paused_at = monotonic()
         self.output_ready.clear()
         await self.event("pause_audio")
+        return True
 
     async def resume_reply(self):
         if self.paused_at is None:
@@ -153,7 +162,9 @@ class Session:
             await self.preview.reset()
         candidate_start, self.candidate_start = self.candidate_start, None
         text = await self.verifier.check(audio, self.language, tentative)
-        if self.check_in:
+        if self.echo.finish(text):
+            text = transcript = ""
+        elif self.check_in:
             text = transcript = await self.check_in.resolve(self, text, audio)
         else:
             if self.gate:
@@ -272,6 +283,7 @@ class Session:
             task.cancel()
         # Join the speech sender before flushing so a late chunk cannot restart playback.
         await asyncio.gather(task, return_exceptions=True)
+        self.echo.sent = []
         self.paused_at = None
         self.output_ready.set()
         self.audible_until = monotonic()
@@ -300,6 +312,7 @@ class Session:
 
     async def respond(self, turn, audio):
         output = ReplyAudio(self.speech, self.send_audio)
+        self.echo.sent = output.sent
         answer = self.check_in.answer if self.check_in and self.check_in.response else live_answer
 
         async def drained():

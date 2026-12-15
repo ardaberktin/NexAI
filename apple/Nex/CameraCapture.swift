@@ -41,7 +41,7 @@ final class CameraCapture: @unchecked Sendable {
         }
     }
 
-    func start(_ recording: CameraSession, preview: CameraPreviewFeed? = nil,
+    func start(_ recording: CameraSession, preview: CameraPreviewFeed? = nil, trackMotion: Bool = false,
                save: CameraStream.Save? = nil, event: @escaping CameraStream.Notify) {
         queue.async { [self] in
             do {
@@ -49,7 +49,8 @@ final class CameraCapture: @unchecked Sendable {
                       device.isConnected else { throw NexError.capture("This camera is disconnected.") }
                 let session = try makeSession(for: device)
                 let stream = try CameraStream(session: session, recording: recording, device: device,
-                                              previewFeed: preview, finalizing: finalizing, save: save, event: event)
+                                              previewFeed: preview, trackMotion: trackMotion,
+                                              finalizing: finalizing, save: save, event: event)
                 try attach(stream, device: device)
                 streams[recording.id] = stream
                 if !session.isRunning { session.startRunning() }

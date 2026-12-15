@@ -16,6 +16,7 @@ final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
 
     private let recording: CameraSession
     private let previewFeed: CameraPreviewFeed?
+    private let hands: CameraHandTracker?
     private let event: Notify
     private let finalizing: DispatchGroup
     private let save: Save?
@@ -23,14 +24,17 @@ final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var sampling = CameraSampling()
     private var lastSample = -Double.infinity
+    private var lastMotion = -Double.infinity
     private var writer: CameraVideo?
     private var closed = false
 
     init(session: AVCaptureSession, recording: CameraSession, device: AVCaptureDevice,
-         previewFeed: CameraPreviewFeed?, finalizing: DispatchGroup, save: Save?, event: @escaping Notify) throws {
+         previewFeed: CameraPreviewFeed?, trackMotion: Bool, finalizing: DispatchGroup,
+         save: Save?, event: @escaping Notify) throws {
         guard recording.mode != .record || save != nil else { throw NexError.capture("Missing camera queue.") }
         self.session = session
         self.previewFeed = previewFeed
+        hands = trackMotion ? CameraHandTracker() : nil
         self.finalizing = finalizing
         self.save = save
         self.recording = recording
@@ -65,12 +69,17 @@ final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         previewFeed?.offer(image)
         let now = Date.now
         let seconds = sampleBuffer.presentationTimeStamp.seconds
+        hands?.offer(image, seconds: seconds)
         do {
-            if seconds - lastSample >= 1 {
+            // Let the first short movement through between regular camera ticks.
+            // Further motion reports still share the one-second sampling limit.
+            let motion = seconds - lastMotion >= 1 ? hands?.motion(at: seconds) : nil
+            if motion != nil || seconds - lastSample >= 1 {
                 lastSample = seconds
-                let send = sampling.sample(Self.luminance(image), seconds: seconds)
+                if motion != nil { lastMotion = seconds }
+                let send = sampling.sample(Self.luminance(image), seconds: seconds, handMotion: motion != nil)
                 let jpeg = try observationJPEG(image)
-                event(.frame(CameraFrame(observed: now, jpeg: jpeg, send: send)))
+                event(.frame(CameraFrame(observed: now, jpeg: jpeg, send: send, motion: motion)))
             }
             if recording.mode == .record {
                 if let writer, seconds - writer.startTime.seconds >= 15 { closeSegment() }

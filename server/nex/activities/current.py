@@ -62,20 +62,35 @@ def _camera_modes(store, at):
 def current_evidence(store, at, *, exclude=None, category=None):
     periods = recent_periods(store, at, exclude)
     observer = getattr(store, "camera_observer", None)
-    if observer and not any(period["basis"] == "Camera" for period in periods):
+    modes = _camera_modes(store, at)
+
+    def hand_observations():
+        if observer and modes and category in (None, "other"):
+            return observer.recent_motion(at)[:2]
+        return []
+
+    motion = hand_observations()
+    recent_scene = any(
+        period["basis"] == "Camera" and period["category"] != "unknown"
+        and (at - datetime.fromisoformat(period["ended"])).total_seconds() < 5 for period in periods
+    )
+    pending = False
+    if observer and not motion and not recent_scene:
         # Join only an already-authorized capture made before the question.
-        observer.wait_for_sample(at, timeout=3)
+        pending = observer.wait_for_sample(at, timeout=3)
         periods = recent_periods(store, at, exclude)
+        motion = hand_observations()
     if category:
         periods = [period for period in periods if period["category"] == category]
-    selected = _ordered(periods)
+    selected = _ordered(periods)[:MAX_OBSERVATIONS - len(motion)]
     data = {
         "mode": "current",
-        "status": "ok" if selected else "no_recent_observation",
-        "observations": [_observation(period, at) for period in selected],
+        "status": "ok" if selected or motion else "no_recent_observation",
+        "observations": [*motion, *(_observation(period, at) for period in selected)],
     }
-    modes = _camera_modes(store, at)
-    if modes and not any(item["basis"] == "Camera" for item in selected):
+    if pending and modes:
+        data["camera_analysis"] = "pending"
+    if modes and not any(item["basis"] == "Camera" for item in data["observations"]):
         data["camera_modes_at_request"] = modes
     if category:
         data["category_filter"] = category

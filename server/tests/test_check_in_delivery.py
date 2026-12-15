@@ -65,6 +65,19 @@ class CheckInDeliveryTests(unittest.TestCase):
         self.assertEqual(self.request(True), {"message": "Private", "habit": None})
         self.assertEqual(coaching.settings(self.store)["failure"], "model_unavailable")
 
+    def test_public_notice_offers_no_read_aloud_even_as_personal_playback_fallback(self):
+        for personal in (False, True):
+            with self.subTest(personal=personal):
+                self.policy["personal"] = personal
+                generate = self.evaluate()
+                messages = generate.call_args.args[0]
+                self.assertEqual(json.loads(messages[-1]["content"]), {})
+                self.assertIn("spoken statement", messages[0]["content"])
+                self.assertIn("No questions, requests for permission", messages[0]["content"])
+                self.assertIn("instructions to open or unlock", messages[0]["content"])
+                self.assertNotIn("Private", str(messages))
+                self.assertEqual(self.request(False)["prompt"], "Public")
+
     def test_lock_screen_confirmation_is_single_device_and_single_use(self):
         generate = self.evaluate()
         self.assertEqual(json.loads(generate.call_args.args[0][-1]["content"]), {})
@@ -78,9 +91,49 @@ class CheckInDeliveryTests(unittest.TestCase):
         self.assertFalse(playback.confirm(self.store, SimpleNamespace(id="other"), token, False))
         self.assertTrue(self.request(False, token))
         self.assertFalse(self.request(False, token))
+        self.assertFalse(self.request(False))
+        other = SimpleNamespace(id="other")
+        self.assertFalse(coaching.claim(self.store, "mac", unlocked=True, client=other))
+        self.session.reset_mock()
+        self.assertEqual(self.request(True), {"message": "Private"})
+        self.session.assert_called_once()
         self.assertFalse(self.request(True))
         with self.store.connect() as db:
             self.assertEqual(coaching.preferences(db)[1]["last_text"], "Private")
+
+    def test_standalone_hold_expires_even_when_activity_stays_fresh(self):
+        self.evaluate()
+        self.assertTrue(self.request(False, self.request(False)["invitation"]))
+        later = datetime.now(UTC) + timedelta(seconds=61)
+        self.assertFalse(coaching.claim(self.store, "mac", unlocked=True, client=self.client, at=later))
+
+    def test_unlock_after_activity_change_cannot_reveal_or_revive_the_card(self):
+        self.evaluate()
+        self.assertTrue(self.request(False, self.request(False)["invitation"]))
+        self.observe("call")
+        self.assertFalse(self.request(True))
+        self.observe("break")
+        self.assertFalse(self.request(True))
+
+    def test_revoking_locked_delivery_cancels_a_held_card(self):
+        self.evaluate()
+        self.assertTrue(self.request(False, self.request(False)["invitation"]))
+        coaching.settings(self.store, self.policy | {"locked": False})
+        self.assertFalse(self.request(True))
+
+    def test_disabling_activities_clears_a_held_card(self):
+        self.evaluate()
+        self.assertTrue(self.request(False, self.request(False)["invitation"]))
+        update(self.store, "activities", False)
+        self.assertFalse(self.request(True))
+        update(self.store, "activities", True)
+        self.assertFalse(self.request(True))
+
+    def test_private_voice_blocks_reveal_after_a_locked_notice(self):
+        self.evaluate()
+        self.assertTrue(self.request(False, self.request(False)["invitation"]))
+        private_voice.protect_speech(self.store.privacy)
+        self.assertFalse(self.request(True))
 
     def test_abandoned_locked_offer_can_be_reclaimed_without_waiting_for_cooldown(self):
         self.evaluate()

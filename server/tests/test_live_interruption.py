@@ -78,6 +78,78 @@ class LiveInterruptionTests(unittest.IsolatedAsyncioTestCase):
         self.dialogue.live_reply.assert_awaited_once()
         self.dialogue.memory.save_result.assert_not_called()
 
+    async def spoken_reply(self, gate=None):
+        session = self.make_session(gate=gate)
+
+        async def speak(turn, history, emit, **options):
+            emit(self.result["text"], "en")
+            return self.result | {"text": self.result["text"] + " Extra written detail."}, False
+
+        self.dialogue.live_reply.side_effect = speak
+        await session.begin_with_question("How do I cook rice?")
+        await session.playback
+        self.dialogue.live_reply.side_effect = None
+        self.socket.send_json.reset_mock()
+        return session
+
+    async def test_playback_fragments_cannot_pause_or_open_a_turn_even_when_verification_lags(self):
+        for automatic in (False, True):
+            gate = SimpleNamespace(resolve=AsyncMock()) if automatic else None
+            session = await self.spoken_reply(gate)
+            await session.input.receive(bytes(1024 * 5))
+            self.listener.feed.return_value = "Rinse the ri"
+            self.listener.finish.return_value = "Rinse the RICE!"
+            await session.input.receive(bytes(1024 * 4))
+            self.assertEqual(self.events(), [])
+            session.audible_until = monotonic() - 2
+            await session.input.flush()
+            self.assertEqual(self.events(), ["progress"])
+            self.dialogue.memory.save_result.assert_not_called()
+            self.dialogue.live_reply.assert_awaited_once()
+            if gate:
+                gate.resolve.assert_not_awaited()
+
+    async def test_distinct_speech_after_matching_partial_still_interrupts(self):
+        session = await self.spoken_reply()
+        self.listener.feed.return_value = "First"
+        await session.input.receive(bytes(1024 * 5))
+        self.assertEqual(self.events(), [])
+        self.listener.finish.return_value = self.listener.feed.return_value = "First, how much water?"
+        await session.input.receive(bytes(1024 * 2))
+        self.assertEqual(self.events(), ["pause_audio"])
+        await session.input.flush()
+        await session.playback
+        self.assertIn("stop_audio", self.events())
+        self.assertEqual(self.dialogue.live_reply.await_args.args[0].text, "First, how much water?")
+
+    async def test_unfinished_echo_with_no_verified_words_leaves_the_next_interruption_available(self):
+        session = await self.spoken_reply()
+        self.listener.feed.return_value = "the"
+        self.listener.finish.return_value = "..."
+        await session.input.receive(bytes(1024 * 5))
+        await session.input.flush()
+        self.assertEqual(self.events(), ["progress"])
+        self.listener.feed.return_value = self.listener.finish.return_value = "Wait!"
+        await session.input.receive(bytes(1024 * 5))
+        self.assertEqual(self.events(), ["progress", "pause_audio"])
+        await session.input.flush()
+        await session.playback
+        self.assertEqual(self.dialogue.live_reply.await_args.args[0].text, "Wait!")
+
+    async def test_only_recently_spoken_output_can_be_echo(self):
+        for seconds, words, rejected in (
+            (0.1, "First, rinse the rice.", True),
+            (1, "First, rinse the rice.", False),
+            (0, "Extra written detail.", False),
+        ):
+            session = await self.spoken_reply()
+            session.audible_until = monotonic() - seconds
+            self.listener.finish.return_value = words
+            await session.input.receive(bytes(1024))
+            await session.input.flush()
+            await session.playback
+            self.assertEqual("turn" in self.events(), not rejected)
+
     async def test_short_noise_idle_and_legacy_clients_never_pause(self):
         for enabled, audible, frames in ((True, True, 2), (True, False, 6), (False, True, 6)):
             with self.subTest(enabled=enabled, audible=audible, frames=frames):
@@ -179,6 +251,7 @@ class LiveInterruptionTests(unittest.IsolatedAsyncioTestCase):
         async with asyncio.timeout(3):
             await sent.wait()
             self.socket.send_json.reset_mock()
+            self.listener.feed.return_value = "Another speaker"
             await session.input.receive(bytes(1024 * 6))
             self.assertEqual(self.events(), ["pause_audio"])
             release.set()

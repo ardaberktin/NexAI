@@ -8,7 +8,7 @@ from ..recall_dates import time_key
 from ..vision.storage import require_encrypted
 from ..workspace_features import require
 from . import check_in_review
-from .coaching import allowed_now, delivered, preferences
+from .coaching import allowed_now, delivered, hold_card, preferences
 
 
 def reserve(db, client, issued, expires):
@@ -33,7 +33,7 @@ def _matches(review, client, identifier, unlocked, now):
 
 
 def invitation(store, client, identifier, unlocked):
-    """Read only the isolated public question. Confirmation is still required after TTS."""
+    """Read only the isolated public notice. Confirmation is still required after TTS."""
     require_encrypted(store)
     with store.connect() as db:
         require(db, "activities")
@@ -65,6 +65,9 @@ def confirm(store, client, identifier, unlocked, *, at=None):
             if not row["pending"] or not row["prompt"] or not policy["locked"]:
                 return False
             delivered(db, now)
+            # Standalone playback has no microphone. During Live Conversation,
+            # activating the workspace can cancel the session before a reply.
+            hold_card(db, client, now)
         db.execute("DELETE FROM activity_speech")
         return True
 

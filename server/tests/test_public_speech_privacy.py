@@ -37,10 +37,10 @@ class PublicSpeechPrivacyTests(unittest.IsolatedAsyncioTestCase):
         from nex.live.dialogue import Turn
         from nex.privacy.requests import inbox
 
-        notice = "Open Nex to approve your pending request."
+        notice = "Your request is waiting for review in Main chat."
 
         def speak_pending(status):
-            self.assertEqual(status, {"status": "pending_approval", "next_action": "open_nex_to_approve",
+            self.assertEqual(status, {"status": "pending_approval", "review_surface": "Main chat",
                                       "language": "en"})
             return notice
 
@@ -66,6 +66,11 @@ class PublicSpeechPrivacyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(handoff["approval_notice"], notice)
             speech.assert_called_once_with(notice, "en")
             self.assertIsNone(inbox(store.privacy)["items"][0]["answer"])
+
+            speech.reset_mock()
+            retry, _ = await dialogue.live_reply(private, historic, speech)
+            self.assertNotIn("approval_notice", retry)
+            speech.assert_not_called()
 
     async def test_notice_model_failure_preserves_pending_request_and_app_status(self):
         import httpx

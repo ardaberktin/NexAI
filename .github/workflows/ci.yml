@@ -100,14 +100,14 @@ jobs:
         if: matrix.scheme == 'Nex macOS'
         run: |
           xcrun swiftc -warnings-as-errors -o .build/camera-check apple/tests/CameraCheck.swift \
-            apple/Nex/{Types,Connection,HostedAccount,Spool,CameraProtocol,CameraPreview,CameraQueue,CameraVideo,CameraMovie}.swift
+            apple/Nex/{Types,Connection,HostedAccount,Spool,CameraProtocol,CameraHandMotion,CameraPreview,CameraQueue,CameraVideo,CameraMovie}.swift
           .build/camera-check
       - name: Check face enrollment camera ownership and frame freshness
         if: matrix.scheme == 'Nex macOS'
         run: |
           xcrun swiftc -warnings-as-errors -o .build/face-enrollment-camera-check \
             apple/tests/FaceEnrollmentCameraCheck.swift \
-            apple/Nex/{Types,Connection,HostedAccount,Spool,CameraProtocol,CameraPreview,CameraVideo,CameraStream,CameraCapture,FaceEnrollmentCamera}.swift
+            apple/Nex/{Types,Connection,HostedAccount,Spool,CameraProtocol,CameraHandMotion,CameraPreview,CameraVideo,CameraStream,CameraCapture,FaceEnrollmentCamera}.swift
           .build/face-enrollment-camera-check
       - name: Check Chat activity and check-in recording
         if: matrix.scheme == 'Nex macOS'

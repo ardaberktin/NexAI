@@ -180,7 +180,8 @@ final class CameraCoordinator: ObservableObject {
                 sessions[source.id] = session
                 renew(session, api: api)
                 if !source.server {
-                    capture.start(session, preview: previews.start(session), save: { [weak self, weak api] segment in
+                    capture.start(session, preview: previews.start(session), trackMotion: true,
+                                  save: { [weak self, weak api] segment in
                         guard let self, let api, self.api === api, !self.privatePause else { return }
                         if let failure = await self.uploads.enqueue(segment) {
                             self.fail(session, message: failure)

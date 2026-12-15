@@ -76,6 +76,7 @@ struct ChatPrivacySettings: View {
                 Text("In Message options, Private applies to one message. Chat history skips your optional rules. Automatic uses them.")
                 Text("Nex checks the chat, attached photos and planned tools. If needed, the model checks the text and relevant conversation against your selected topics. It can miss a match. Choose Private for anything sensitive.")
                 Text("Generated images, PDF creation, account tools, memory, recordings, Daybook, screen access, goals and replies quoting private answers always use the private inbox.")
+                Text("Voice requests that need protected information wait for approval in Main chat. Approving a request keeps the answer on screen. Use Read aloud to hear it.")
                 Text("Private Chat controls where messages are saved. Web and connected services still receive the details needed to run a tool. Files and scheduled actions have their own storage.")
             }
             .font(.callout).foregroundStyle(.secondary)

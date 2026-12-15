@@ -73,7 +73,7 @@ class ClockAlertTests(unittest.TestCase):
         self.assertEqual(len(self.alerts.overview()), 3)
 
     def test_voice_paths_announce_approval_and_save_only_after_it_is_granted(self):
-        notice = "Open Nex to approve your pending request."
+        notice = "Main chat has a request awaiting approval."
 
         def plan(payload):
             self.assertIn(payload["question"], {"Start a countdown for two hours", "Two-hour timer please"})
@@ -100,6 +100,11 @@ class ClockAlertTests(unittest.TestCase):
         self.assertEqual(recorded["approval_notice"], notice)
         self.assertEqual(recorded["engine"], "private_request")
         emit.assert_called_once_with(notice, "en")
+        emit.reset_mock()
+        retry = public.answer(self.assistant, self.store.privacy, identifier, "watch", "Two-hour timer please",
+                              "en", ZONE, spoken=True, asked_at=voice.started.isoformat(), emit=emit)
+        self.assertNotIn("approval_notice", retry)
+        emit.assert_not_called()
         self.assertEqual(self.alerts.overview(), [])
         for pending in (voice.id, identifier):
             requests.resolve(self.store.privacy, "mac", self.session, pending, self.assistant, None)

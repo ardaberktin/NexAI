@@ -98,8 +98,9 @@ def queue(state, identifier, device, text, language, zone, *, journal=None, scre
         goal = complete(state, identifier, work, assistant, coordinates)
         if goal:
             notice["goal_id"] = goal
-    if spoken and not session:
-        notice["approval_pending"] = row is None or row["state"] == "pending"
+    # Only the transaction that created the pending request may announce it.
+    if spoken and not session and row is None:
+        notice["approval_pending"] = True
     return notice
 
 

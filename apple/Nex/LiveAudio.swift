@@ -34,10 +34,9 @@ final class LivePCMEncoder: @unchecked Sendable {
     private let available = DispatchSemaphore(value: 8)
     private let gate = NSLock()
     private var stopped = false
-    private let filterEcho: Bool
     private var echo = LiveEchoFilter()
 
-    init(rate: Double, format: AVAudioCommonFormat = .pcmFormatFloat32, filterEcho: Bool = false,
+    init(rate: Double, format: AVAudioCommonFormat = .pcmFormatFloat32,
          output: AsyncThrowingStream<Data, Error>.Continuation) throws {
         guard let source = AVAudioFormat(commonFormat: format, sampleRate: rate, channels: 1,
                                          interleaved: format == .pcmFormatInt16),
@@ -50,21 +49,17 @@ final class LivePCMEncoder: @unchecked Sendable {
         self.target = target
         self.converter = converter
         self.output = output
-        self.filterEcho = filterEcho
     }
 
     func referencePlayback(_ data: Data) {
-        guard filterEcho else { return }
         queue.async { self.echo.append(data) }
     }
 
     func pauseReference(_ paused: Bool) {
-        guard filterEcho else { return }
         queue.async { self.echo.paused = paused }
     }
 
     func clearReference() {
-        guard filterEcho else { return }
         queue.async { self.echo.clear() }
     }
 
@@ -142,7 +137,9 @@ final class LivePCMEncoder: @unchecked Sendable {
         let count = Int(converted.frameLength) * MemoryLayout<Int16>.size
         guard let renderedData = rendered.mData, count > 0, rendered.mDataByteSize >= count else { return }
         let pcm = Data(bytes: renderedData, count: count)
-        let frame = filterEcho ? echo.process(pcm) : pcm
+        // System voice processing can leave audible speaker leakage. The filter passes
+        // microphone packets through unchanged when no playback reference is present.
+        let frame = echo.process(pcm)
         guard !frame.isEmpty else { return }
         gate.lock()
         defer { gate.unlock() }

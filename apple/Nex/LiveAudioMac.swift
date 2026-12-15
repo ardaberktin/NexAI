@@ -69,7 +69,7 @@ final class LiveAudio: ChimeOutput {
             try connect(cue)
             chimePlayer = cue
         }
-        let encoder = try LivePCMEncoder(rate: format.sampleRate, filterEcho: !voiceProcessing, output: output)
+        let encoder = try LivePCMEncoder(rate: format.sampleRate, output: output)
         self.encoder = encoder
         try MicrophoneTap.install(on: input, sampleRate: format.sampleRate,
                                   legacyBufferSeconds: 0.032) { list, frames, _ in
