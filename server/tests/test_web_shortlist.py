@@ -82,7 +82,7 @@ class WebShortlistTests(unittest.IsolatedAsyncioTestCase):
     async def test_unsupported_claims_never_reach_the_verifier(self):
         invalid = [
             draft(HARBOUR | {"sentence": "Harbour House is open December 21."}),
-            draft(HARBOUR | {"sentence": "Harbour House costs $180."}, GARDEN),
+            draft(HARBOUR | {"sentence": "Harbour House costs $180."}),
             draft(HARBOUR | {"sentence": "Harbour House has a balcony. [3]"}),
             draft(HARBOUR, follow_up="Which dates? [3]"),
             draft(HARBOUR, follow_up=""),
@@ -95,6 +95,39 @@ class WebShortlistTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(first=first):
                 result, _ = await self.lookup(first, draft(QUOTED | {"quotation": "Garden Loft lists"}))
                 self.assertEqual((result["engine"], result["text"]), ("web_verification_failed", ""))
+
+    async def test_drop_the_whole_unsupported_lead_and_verify_the_rest(self):
+        wrong = HARBOUR | {"sentence": "Harbour House costs $180."}
+        first = draft(wrong, GARDEN, GARDEN)
+        result, (_, _, review) = await self.lookup(first, "YES")
+        self.assertEqual(result["engine"], "web_lookup")
+        self.assertEqual(result["text"], GARDEN["sentence"] + " [3]\n\n" + FOLLOW_UP)
+        self.assertEqual(payload(review)["reply"], result["text"])
+        self.assertEqual([page["number"] for page in payload(review)["cited_pages"]], [3])
+        rejected, _ = await self.lookup(first, "NO", draft(QUOTED), "NO")
+        self.assertEqual(rejected["engine"], "web_verification_failed")
+
+    async def test_repair_invalid_scope_on_quoted_retry_and_verify_complete_answer(self):
+        dated = "Availability is unconfirmed for December 15 to 22. Which dates?"
+        result, (_, _, _, rewrite, review) = await self.lookup(
+            draft(HARBOUR, follow_up=dated), draft(QUOTED, follow_up=dated),
+            json.dumps({"follow_up": FOLLOW_UP}), "YES")
+        lead = HARBOUR["sentence"] + " [2]"
+        self.assertEqual(payload(rewrite), {"question": QUESTION, "language": "en", "leads": [lead]})
+        self.assertEqual(result["text"], lead + "\n\n" + FOLLOW_UP)
+        self.assertEqual(payload(review)["reply"], result["text"])
+        self.assertEqual(result["engine"], "web_lookup")
+
+    async def test_failed_note_repair_never_releases_an_unverified_lead(self):
+        retry = draft(QUOTED, follow_up="December 15?")
+        for repair, status in ((None, "model_unavailable"), ("", "model_unavailable"),
+                               ('{"follow_up":"See [1]"}', "web_verification_failed"),
+                               ('{"follow_up":"December 18?"}', "web_verification_failed")):
+            with self.subTest(repair=repair):
+                reply, _ = await self.lookup(None, retry, repair)
+                self.assertEqual((reply["text"], reply["engine"]), ("", status))
+        rejected, _ = await self.lookup(None, retry, '{"follow_up":"A pool is included."}', "NO")
+        self.assertEqual((rejected["text"], rejected["engine"]), ("", "web_verification_failed"))
 
     async def test_final_model_timeout_is_distinct_from_a_rejected_answer(self):
         result, _ = await self.lookup(None, None)
