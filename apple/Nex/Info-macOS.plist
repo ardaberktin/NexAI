@@ -45,7 +45,7 @@
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Nex uses the window or display you share to answer questions about what is on your screen.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Nex uses cameras you turn on to recognize activities on your private Nex server and save video only when you choose Record video.</string>
+	<string>Nex uses the camera to set up face recognition when you enroll. Enabled cameras help your private Nex server recognize you and your activities. Nex saves video only when you choose Record video.</string>
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>

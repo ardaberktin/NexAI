@@ -47,7 +47,7 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>When you turn on location sharing, Nex shares your approximate location with Excalibur so scheduled reports can include local weather.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Nex uses cameras you turn on to recognize activities on your private Nex server and save video only when you choose Record video.</string>
+	<string>Nex uses the camera to set up face recognition when you enroll. Enabled cameras help your private Nex server recognize you and your activities. Nex saves video only when you choose Record video.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nex uses the microphone for recordings, voice questions and voice enrollment.</string>
 	<key>NSFaceIDUsageDescription</key>

@@ -13,6 +13,7 @@ final class CameraCoordinator: ObservableObject {
     @Published private(set) var inventory: CameraInventory?
     @Published private(set) var starting = [String: UUID]()
     @Published private(set) var sessions = [String: CameraSession]()
+    @Published private(set) var presenceEnabled = false
     @Published private(set) var latency: Double?
     @Published private(set) var problem: String?
     @Published var continueLocked = false
@@ -21,7 +22,7 @@ final class CameraCoordinator: ObservableObject {
     }
 
     private let capture = CameraCapture()
-    private var frames = [String: CameraFrame]()
+    private(set) lazy var enrollment = FaceEnrollmentCamera(previews: previews, capture: capture)
     let uploads = CameraUploads()
     let previews = CameraPreviews()
     private var scope: String?
@@ -32,7 +33,6 @@ final class CameraCoordinator: ObservableObject {
     private var leases = [String: Task<Void, Never>]()
     private var checks = [String: Task<Void, Never>]()
     private var stops = [UUID: Task<Void, Never>]()
-    private var presence = false
     private var revision = UUID()
 
     #if os(macOS)
@@ -62,11 +62,6 @@ final class CameraCoordinator: ObservableObject {
 
     var active: Bool { !sessions.isEmpty || !starting.isEmpty }
     var recording: Bool { sessions.values.contains { $0.mode == .record } }
-    var latestPresenceJPEG: Data? {
-        guard privacy?.unlocked == true else { return nil }
-        return local.compactMap { frames[$0.id] }.first { Date.now.timeIntervalSince($0.observed) < 2 }?.jpeg
-    }
-
     var remote: [CameraSource] {
         inventory?.items.map { CameraSource(id: $0.source, name: $0.name, deviceID: nil) } ?? []
     }
@@ -77,7 +72,7 @@ final class CameraCoordinator: ObservableObject {
         local = []
         inventory = nil
         latency = nil
-        presence = false
+        presenceEnabled = false
         problem = nil
         continueLocked = false
         previews.setBlocked(true, by: .workspace)
@@ -101,10 +96,21 @@ final class CameraCoordinator: ObservableObject {
 
     private func lock() {
         revision = UUID()
-        frames = [:]
+        enrollment.interrupt()
         inventory = nil
         starting.removeAll()
         if !continueLocked { stopAll() }
+    }
+
+    func enrollmentSources() async throws -> [CameraSource] {
+        guard let scope else { throw CancellationError() }
+        let opening = revision
+        let sources = try await capture.enrollmentSources(in: scope)
+        try Task.checkCancellation()
+        guard opening == revision, privacy?.unlocked == true, privacy?.connected == true, !privatePause else {
+            throw CancellationError()
+        }
+        return sources
     }
 
     func discover() async {
@@ -123,7 +129,7 @@ final class CameraCoordinator: ObservableObject {
             guard opening == revision, privacy?.unlocked == true, !Task.isCancelled else { return }
             if inventory == nil { problem = nil }
             inventory = snapshot
-            presence = snapshot.presenceEnabled == true
+            presenceEnabled = snapshot.presenceEnabled == true
             uploads.retention = snapshot.videoHours
             if let ms = snapshot.latencyMs { latency = ms }
         } catch {
@@ -132,7 +138,8 @@ final class CameraCoordinator: ObservableObject {
     }
 
     func start(_ source: CameraSource, mode: CameraMode) {
-        guard let api, !privatePause, mode != .off, privacy?.connected == true, privacy?.unlocked == true,
+        guard let api, !privatePause, enrollment.feed == nil, mode != .off,
+              privacy?.connected == true, privacy?.unlocked == true,
               sessions[source.id] == nil, starting[source.id] == nil else { return }
         guard inventory != nil else {
             problem = "Refresh the camera list and check the server status before starting."
@@ -187,7 +194,7 @@ final class CameraCoordinator: ObservableObject {
             leases.removeValue(forKey: session.id)?.cancel()
             checks.removeValue(forKey: session.id)?.cancel()
             previews.stop(session)
-            frames[source.id] = nil
+            if enrollment.feed?.session.id == session.id { enrollment.interrupt() }
             if !source.server { capture.stop(session.id) }
         }
         guard let api, session != nil || remoteOverride else { return }
@@ -212,7 +219,7 @@ final class CameraCoordinator: ObservableObject {
         revision = UUID()
         starting.removeAll()
         for camera in Array(sessions.values) { stop(camera.source) }
-        frames = [:]
+        enrollment.interrupt()
     }
 
     func drainCapture() async {
@@ -228,12 +235,30 @@ final class CameraCoordinator: ObservableObject {
                     let response: CameraResponse = try await api.send("/v1/vision/heartbeat",
                                                                       body: ["session": session.id], timeout: 8)
                     try response.validate()
+                    if !session.source.server, !Task.isCancelled {
+                        await self?.refreshPresence(api)
+                    }
                 } catch {
                     if !Task.isCancelled { self?.fail(session, message: "Camera stopped. The server connection expired.") }
                     return
                 }
             }
         }
+    }
+
+    func profileChanged(_ profile: FaceProfile) {
+        revision = UUID()
+        presenceEnabled = profile.enrolled
+    }
+
+    // A different device may change enrollment while a camera is already
+    // running and neither Settings nor the camera controls are on screen.
+    private func refreshPresence(_ api: NexAPI) async {
+        let opening = revision
+        guard self.api === api, privacy?.unlocked == true, privacy?.connected == true,
+              let profile: FaceProfile = try? await api.get(FaceProfile.path, timeout: 3),
+              opening == revision, !Task.isCancelled else { return }
+        presenceEnabled = profile.enrolled
     }
 
     private func fail(_ session: CameraSession, message: String) {
@@ -243,13 +268,13 @@ final class CameraCoordinator: ObservableObject {
     }
 
     private func handle(_ event: CameraStream.Event, session: CameraSession, api: NexAPI) {
+        guard sessions[session.source.id]?.id == session.id else { return }
+        enrollment.receive(event, from: session)
         switch event {
         case .failure(let message):
             fail(session, message: message)
         case .frame(let frame):
-            guard sessions[session.source.id]?.id == session.id else { return }
-            if privacy?.unlocked == true { frames[session.source.id] = frame }
-            if presence, checks[session.id] == nil {
+            if presenceEnabled, checks[session.id] == nil {
                 checks[session.id] = Task {
                     defer { checks[session.id] = nil }
                     do { _ = try await api.observeCamera(frame, recording: session, presence: true) }

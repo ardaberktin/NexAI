@@ -1,4 +1,3 @@
-import CryptoKit
 import SwiftUI
 
 struct PrivateVoiceBanner: View {
@@ -61,13 +60,10 @@ struct PrivateVoiceSettings: View {
     @ObservedObject var voice: PrivateVoice
     @State private var settings = PrivateVoicePolicy()
     @State private var saved: PrivateVoicePolicy?
-    @State private var face: Face?
     @State private var working = false
     @State private var all = false
     @State private var issue: String?
     @State private var custom = false
-
-    private struct Face: Decodable { let available, enrolled: Bool }
 
     var body: some View {
         Section {
@@ -114,6 +110,8 @@ struct PrivateVoiceSettings: View {
         Toggle("Continue while device is locked", isOn: $settings.locked)
         Divider()
         Toggle("Require recognized face", isOn: $settings.face)
+        Text("Manage your face profile in Voice & Recording → Face recognition.")
+            .font(.footnote).foregroundStyle(.secondary)
         Toggle("Require recognized voice", isOn: $settings.voice)
         Toggle("Pause when another person appears", isOn: $settings.people)
         Toggle("Pause when another speaker is heard", isOn: $settings.speakers)
@@ -128,8 +126,6 @@ struct PrivateVoiceSettings: View {
         Toggle("Apply to other signed-in devices", isOn: $all)
         Button("Save private conversation settings") { Task { await save() } }
             .disabled((settings == saved && !all) || !(1...31_536_000).contains(settings.seconds))
-        Divider()
-        faceControls
     }
 
     @ViewBuilder private var duration: some View {
@@ -151,23 +147,6 @@ struct PrivateVoiceSettings: View {
         Toggle("Restart timer after each interaction", isOn: $settings.inactivity)
     }
 
-    @ViewBuilder private var faceControls: some View {
-        if let face {
-            if face.available {
-                Button(face.enrolled ? "Replace face profile" : "Enroll your face") {
-                    Task { await changeFace(removing: false) }
-                }
-                Text("Use the active local camera preview while alone. Nex stores an encrypted face template for your account. Enrolled faces are checked on enabled cameras. Voice profiles are managed in Voice & Recording.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            } else {
-                Text("Install the local presence models on Excalibur to use camera checks.")
-            }
-            if face.enrolled {
-                Button("Delete face profile", role: .destructive) { Task { await changeFace(removing: true) } }
-            }
-        }
-    }
-
     private func load() async {
         do {
             let api = try model.connection()
@@ -175,7 +154,6 @@ struct PrivateVoiceSettings: View {
             settings = policy
             saved = policy
             custom = !PrivateVoicePolicy.durations.contains(policy.seconds)
-            face = try await api.get(PrivateVoicePath.base + "face")
         } catch { issue = error.localizedDescription }
     }
 
@@ -187,31 +165,6 @@ struct PrivateVoiceSettings: View {
             let body = Change(policy: settings, all: all)
             saved = try await model.connection().send(PrivateVoicePath.base + "settings", method: "PUT", body: body)
             all = false
-            issue = nil
-        } catch { issue = error.localizedDescription }
-    }
-
-    private func changeFace(removing: Bool) async {
-        working = true
-        defer { working = false }
-        do {
-            let api = try model.connection()
-            guard removing || !model.cameras.recording else {
-                throw NexError.capture("Stop video recording before face enrollment.")
-            }
-            let jpeg = removing ? nil : model.cameras.latestPresenceJPEG
-            guard removing || jpeg != nil else {
-                throw NexError.capture("Start a local camera in Observe only and wait for the preview.")
-            }
-            let reason = removing ? "Remove your face profile" : "Enroll your face for private conversations"
-            face = try await model.privacy.withBiometrics(reason) { context in
-                let key = try OwnerKey.load(using: context, slot: api.biometricSlot)
-                let subject = jpeg.map { "enroll-" + SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() }
-                var proof = try await OwnerKey.proof(api, key: key, purpose: "face", subject: subject ?? "delete")
-                proof["action"] = removing ? "delete" : "enroll"
-                proof["jpeg"] = jpeg?.base64EncodedString()
-                return try await api.send(PrivateVoicePath.base + "face", body: proof)
-            }
             issue = nil
         } catch { issue = error.localizedDescription }
     }

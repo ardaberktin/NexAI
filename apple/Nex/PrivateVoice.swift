@@ -197,7 +197,7 @@ private final class PrivateVoiceStream {
         case .string(let welcome):
             let kind = try JSONDecoder().decode(Event.self, from: Data(welcome.utf8)).kind
             if kind == "face_unavailable" {
-                throw NexError.capture("Install presence models on Excalibur and check face enrollment in Privacy.")
+                throw NexError.capture("Install presence models on Excalibur and check face enrollment in Voice & Recording.")
             }
             if kind == "speaker_unavailable" {
                 throw NexError.capture("Install speaker separation models on Excalibur.")

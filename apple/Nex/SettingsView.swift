@@ -118,6 +118,11 @@ enum SettingsCategory: CaseIterable, Hashable {
 
     fileprivate func matches(_ query: String) -> Bool {
         if query.isEmpty || name.localizedStandardContains(query) { return true }
+        if self == .speech {
+            let topics = ["Face recognition", "Facial recognition", "Enroll your face", "Face profile", "Face enrollment",
+                          "Voice recognition", "Enroll your voice", "Voice enrollment", "Camera and private video"]
+            return topics.contains { $0.localizedStandardContains(query) }
+        }
         guard self == .privacy else { return false }
         return ChatPrivacy.Setting.allCases.contains { $0.title.localizedStandardContains(query) }
     }

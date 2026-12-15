@@ -329,7 +329,9 @@ final class Controller: ObservableObject {
         if pausedForCheckIn === paused, capture.ambient { saved.set(true, forKey: "resumeRecording") }
     }
 
-    var capturingPrivateContext: Bool { capture.recording || cameras.active || sharesScreen }
+    var capturingPrivateContext: Bool {
+        capture.recording || cameras.active || cameras.enrollment.feed != nil || sharesScreen
+    }
 
     func pauseCaptureForPrivacy(_ value: Bool) {
         cameras.privatePause = value

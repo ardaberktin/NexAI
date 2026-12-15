@@ -15,6 +15,7 @@ struct SettingsPage: View {
                 SpeechRecordingSettings(model: model)
                 if model.serverProfile != nil {
                     VoiceEnrollment(model: model, privacy: model.privacy)
+                    FaceEnrollment(model: model, privacy: model.privacy, cameras: model.cameras)
                 }
             case .proactive:
                 ProactiveSettings(model: model, privacy: model.privacy)
