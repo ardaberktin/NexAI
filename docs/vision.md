@@ -34,8 +34,18 @@ move off camera, or the model is busy. Missing evidence never confirms a habit.
 Private voice uses a separate, temporary, read-only session. Choose **Private
 Conversations** in Settings. The default uses a 30-minute biometric window with
 bystander checks. A required detector that cannot run will pause or block playback.
-Enroll a face and a voice only if desired. Enrolling a face also allows local owner
-matching on enabled cameras. The server saves an encrypted owner template, discards
+
+For optional face matching, open **Settings → Voice & Recording → Face recognition**
+below **Voice recognition** on a Mac or iPhone. Stop video recording and end private
+voice, then choose **Enroll your face**. The temporary preview uses the iPhone front
+camera or the default Mac camera. You can change cameras before choosing **Save
+face profile** and approving the biometric prompt. You can leave Activities off.
+Existing observations continue independently.
+
+All devices on the same account use one profile. Replacing or deleting it from
+either app changes matching on all enabled cameras. **Require recognized face**
+in **Privacy & Security → Private Conversations → Conversation settings** separately
+controls private voice. The server saves an encrypted owner template, discards
 the enrollment frame and never creates identities for other people. A camera or voice
 match cannot verify liveness or that the room is empty. A speaker change or a person
 outside the camera's view can be missed.

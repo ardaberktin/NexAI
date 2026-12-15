@@ -9,7 +9,17 @@ final class CameraCapture: @unchecked Sendable {
     private var streams: [String: CameraStream] = [:]
     private let finalizing = DispatchGroup()
 
-    func discover(in scope: String) async -> [CameraSource] {
+    func enrollmentSources(in scope: String) async throws -> [CameraSource] {
+        guard await AVCaptureDevice.requestAccess(for: .video) else {
+            throw NexError.capture("Allow camera access for Nex in Privacy & Security settings.")
+        }
+        try Task.checkCancellation()
+        let sources = await discover(in: scope, forEnrollment: true)
+        guard !sources.isEmpty else { throw NexError.capture("Connect a camera and try again.") }
+        return sources
+    }
+
+    func discover(in scope: String, forEnrollment: Bool = false) async -> [CameraSource] {
         await withCheckedContinuation { completion in
             queue.async {
                 var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera, .external]
@@ -20,7 +30,19 @@ final class CameraCapture: @unchecked Sendable {
                 #endif
                 let selection = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video,
                                                                    position: .unspecified)
-                completion.resume(returning: selection.devices.map { device in
+                var devices = selection.devices
+                if forEnrollment {
+                    #if os(iOS)
+                    let preferred = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
+                    #else
+                    let preferred = AVCaptureDevice.default(for: .video)
+                    #endif
+                    if let index = devices.firstIndex(where: { $0.uniqueID == preferred?.uniqueID }) {
+                        let device = devices.remove(at: index)
+                        devices.insert(device, at: 0)
+                    }
+                }
+                completion.resume(returning: devices.map { device in
                     let id = SHA256.hash(data: Data((scope + ":" + device.uniqueID).utf8))
                     return CameraSource(id: id.map { String(format: "%02x", $0) }.joined(),
                                         name: String(device.localizedName.prefix(80)), deviceID: device.uniqueID)

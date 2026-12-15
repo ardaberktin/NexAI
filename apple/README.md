@@ -132,9 +132,17 @@ Completed clips wait in an account-specific encrypted queue of up to 512 MB. Tem
 
 The camera queue uses a Keychain key and AES-GCM. If the server permanently rejects a clip, the queue sets it aside and continues with the next one. Set-aside clips stay encrypted and count toward the queue limit. Nex removes expired clips while signed in or on the next sign-in to that account. Audio recovery files use owner-only permissions and are excluded from device backups together with the camera queue. Keep FileVault enabled on the Mac to protect the audio queue at rest.
 
+### Face recognition
+
+1. In **Settings → Voice & Recording**, find **Face recognition** below **Voice recognition**. Stop video recording and end private voice if either is running.
+2. Choose **Enroll your face**. Allow camera access when prompted. Nex previews the iPhone front camera or the default Mac camera. If multiple cameras are available, use **Camera** to switch before saving.
+3. With just your face in view, choose **Save face profile** and approve Face ID or Touch ID. A temporary preview closes automatically. If you were already observing with that camera, observation continues.
+
+The optional presence models on your Nex server match enabled cameras against one encrypted profile for your account. **Replace face profile** and **Delete face profile** apply across your signed-in devices. Enrollment does not start video recording or activity tracking.
+
 ### Private voice
 
-1. Open **Settings → Privacy → Private Conversations**. Choose a preset or edit the individual checks and save. The default uses a 30-minute biometric grant with face-count and single-speaker checks. Enroll a voice under **Voice & Recording** if you want speaker matching. Face matching requires the optional presence models and a single, clear face in a local **Observe only** preview. Stop video recording first.
+1. Open **Settings → Privacy & Security → Private Conversations → Conversation settings**. Choose a preset or edit the individual checks and save. The default uses a 30-minute biometric grant with face-count and single-speaker checks. Manage both profiles under **Voice & Recording**. Turn on **Require recognized face** if you want to require a match for private voice.
 2. Select **Start private voice** on the recording page or the locked workspace. Wait for the active indicator. End the conversation with **End** or revoke the authorization with **Lock Private Conversations Now**. The microphone, camera recording and Mac screen sharing must be started again separately.
 3. Turning authentication off lets anyone with access to this signed-in device start another private voice session without unlocking the workspace, subject to the remaining checks. This can disclose private information. The separate workspace lock, connected accounts and change approvals retain their existing requirements.
 

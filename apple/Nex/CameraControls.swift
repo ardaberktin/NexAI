@@ -23,8 +23,8 @@ struct CameraControls: View {
             } else if !model.workspaceFeatureEnabled(.activities) {
                 Text("Enable Activities in Workspace settings before starting a camera.").font(.subheadline)
             } else if choosing || cameras.active {
-                if cameras.inventory?.presenceEnabled == true {
-                    Text("Your server also checks for your enrolled face about once per second. Remove the face profile in Private Conversations to stop matching.")
+                if cameras.presenceEnabled {
+                    Text("Your server also checks for your enrolled face about once per second. Manage your profile in Voice & Recording → Face recognition.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(cameras.local + cameras.remote) { source in

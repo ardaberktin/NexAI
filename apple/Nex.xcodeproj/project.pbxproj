@@ -27,6 +27,9 @@
 		B4DCA371BA464C3A98DCC012 /* PrivateVoicePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */; };
 		F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
 		D7805CAFAF6342731D691FDB /* VoiceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */; };
+		36CF8399EA8A4526A8C3D24C /* FaceEnrollmentPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09D97C8226744799ADA7BFF9 /* FaceEnrollmentPreview.swift */; };
+		87AF4B510B4142E083DA10D3 /* FaceEnrollmentCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF5398EE422F41F48D00F600 /* FaceEnrollmentCamera.swift */; };
+		2C7311CA3FEC43C0A8576EAD /* FaceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C60327472264B7EBF446391 /* FaceEnrollment.swift */; };
 		08C58772F05F901296AB8F37 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB17DEE0831E942DC796E9B /* Types.swift */; };
 		AEAC00000000000000000002 /* AppleModelRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAC00000000000000000001 /* AppleModelRecovery.swift */; };
 		0D562CC3FACD989833E65BCD /* MicrophoneStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE51C5927CC5C22F59BC7EE3 /* MicrophoneStream.swift */; };
@@ -160,6 +163,9 @@
 		B4DCA371BA464C3A98DCC022 /* PrivateVoicePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */; };
 		E9F21134F42FBE467EE168C8 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
 		EB29694B11850C77F66D2615 /* VoiceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */; };
+		F7BD507FE26E4D3796D009F0 /* FaceEnrollmentPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09D97C8226744799ADA7BFF9 /* FaceEnrollmentPreview.swift */; };
+		12A5279CAC0A4C838D1E80B8 /* FaceEnrollmentCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF5398EE422F41F48D00F600 /* FaceEnrollmentCamera.swift */; };
+		59CA8658F2784F52AB86616C /* FaceEnrollment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C60327472264B7EBF446391 /* FaceEnrollment.swift */; };
 		B1B5E79E41DF196244A0CA25 /* Spool.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD9889CB334F5C4EC02DDBF /* Spool.swift */; };
 		B36C417664366F7F2EC1440A /* AACSegmentEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BC18423FC5643A48CDD94D6 /* AACSegmentEncoder.swift */; };
 		B74E058883D431C8D53ABF58 /* Controller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B1E7F81B7C88D84BB1E5D24 /* Controller.swift */; };
@@ -530,6 +536,9 @@
 		B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoicePolicy.swift; sourceTree = "<group>"; };
 		8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivacyGate.swift; sourceTree = "<group>"; };
 		4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceEnrollment.swift; sourceTree = "<group>"; };
+		09D97C8226744799ADA7BFF9 /* FaceEnrollmentPreview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FaceEnrollmentPreview.swift; sourceTree = "<group>"; };
+		FF5398EE422F41F48D00F600 /* FaceEnrollmentCamera.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FaceEnrollmentCamera.swift; sourceTree = "<group>"; };
+		7C60327472264B7EBF446391 /* FaceEnrollment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FaceEnrollment.swift; sourceTree = "<group>"; };
 		194945B1FC7F61A0DEAAD833 /* Nex iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Nex iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		1BCBAFCB8B0863DF86DE52AD /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		1FCEDD24D94B779543662729 /* Info-iOS.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "Info-iOS.plist"; sourceTree = "<group>"; };
@@ -849,6 +858,9 @@
 				B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */,
 				8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */,
 				4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */,
+				09D97C8226744799ADA7BFF9 /* FaceEnrollmentPreview.swift */,
+				FF5398EE422F41F48D00F600 /* FaceEnrollmentCamera.swift */,
+				7C60327472264B7EBF446391 /* FaceEnrollment.swift */,
 				6B1E7F81B7C88D84BB1E5D24 /* Controller.swift */,
 				7A4EAAD35D71AB2FE0FAB8A0 /* DeviceSpeech.swift */,
 				CD4400E7AB25000000000200 /* OfflineRecognition.swift */,
@@ -1281,6 +1293,9 @@
 				B4DCA371BA464C3A98DCC012 /* PrivateVoicePolicy.swift in Sources */,
 				F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */,
 				D7805CAFAF6342731D691FDB /* VoiceEnrollment.swift in Sources */,
+				36CF8399EA8A4526A8C3D24C /* FaceEnrollmentPreview.swift in Sources */,
+				87AF4B510B4142E083DA10D3 /* FaceEnrollmentCamera.swift in Sources */,
+				2C7311CA3FEC43C0A8576EAD /* FaceEnrollment.swift in Sources */,
 				B74E058883D431C8D53ABF58 /* Controller.swift in Sources */,
 				3E3D68E892C272F44B6A91B9 /* DeviceSpeech.swift in Sources */,
 				CD4400E7AB25000000000201 /* OfflineRecognition.swift in Sources */,
@@ -1485,6 +1500,9 @@
 				7EF200000000000000000203 /* WeatherSharing.swift in Sources */,
 				E9F21134F42FBE467EE168C8 /* PrivacyGate.swift in Sources */,
 				EB29694B11850C77F66D2615 /* VoiceEnrollment.swift in Sources */,
+				F7BD507FE26E4D3796D009F0 /* FaceEnrollmentPreview.swift in Sources */,
+				12A5279CAC0A4C838D1E80B8 /* FaceEnrollmentCamera.swift in Sources */,
+				59CA8658F2784F52AB86616C /* FaceEnrollment.swift in Sources */,
 				26DBF2FB1C174F38A4481746 /* Controller.swift in Sources */,
 				752BAC1659C4D8CABD56568E /* DeviceSpeech.swift in Sources */,
 				CD4400E7AB25000000000202 /* OfflineRecognition.swift in Sources */,
