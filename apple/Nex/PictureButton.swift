@@ -9,6 +9,7 @@ struct PictureButton: View {
     var stacked = false
     var title = "Nex"
     var creatingImage = false
+    var showsRecording = true
     @State private var picker: PhotosPickerItem?
     @State private var files = false
     @State private var photos = false
@@ -112,10 +113,16 @@ struct PictureButton: View {
     }
 
     private var portrait: some View {
-        NexPortrait(size: size, animated: true)
-            .overlay { if creatingImage { GenerationRing() } }
-            .overlay { if busy { ProgressView().controlSize(.small) } }
-            .allowsHitTesting(false)
+        Group {
+            if showsRecording {
+                RecordingPortrait(previews: model.cameras.previews, size: size)
+            } else {
+                NexPortrait(size: size, animated: true)
+            }
+        }
+        .overlay { if creatingImage { GenerationRing() } }
+        .overlay { if busy { ProgressView().controlSize(.small) } }
+        .allowsHitTesting(false)
     }
 
     private var label: some View {
@@ -149,6 +156,22 @@ struct PictureButton: View {
             defer { busy = false }
             do { try await action() }
             catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+private struct RecordingPortrait: View {
+    @ObservedObject var previews: CameraPreviews
+    let size: CGFloat
+
+    var body: some View {
+        if let feed = previews.portrait {
+            LiveCameraPreview(feed: feed, fill: true)
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(.primary.opacity(0.08)))
+        } else {
+            NexPortrait(size: size, animated: true)
         }
     }
 }

@@ -28,7 +28,7 @@ struct AvatarSettings: View {
                     Button("Use original animation") { change(.character(nil)) }
                 }
             } else {
-                PictureButton(model: model, size: 84, title: "Change image")
+                PictureButton(model: model, size: 84, title: "Change image", showsRecording: false)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity)
             }

@@ -94,11 +94,11 @@ jobs:
           xcrun swiftc -warnings-as-errors -o .build/page-runtime-check \
             apple/tests/{PageRuntimeCheck,PageExamples}.swift apple/Nex/PageRuntimeView.swift apple/Nex/PageWeb*.swift
           .build/page-runtime-check
-      - name: Check encrypted camera queue, sampling and in-memory playback
+      - name: Check live camera previews, encrypted queue, sampling and playback
         if: matrix.scheme == 'Nex macOS'
         run: |
           xcrun swiftc -warnings-as-errors -o .build/camera-check apple/tests/CameraCheck.swift \
-            apple/Nex/{Types,Connection,HostedAccount,Spool,CameraProtocol,CameraQueue,CameraVideo,CameraMovie}.swift
+            apple/Nex/{Types,Connection,HostedAccount,Spool,CameraProtocol,CameraPreview,CameraQueue,CameraVideo,CameraMovie}.swift
           .build/camera-check
           xcrun swiftc -warnings-as-errors -o .build/chat-activity-check apple/tests/ChatActivityCheck.swift \
             apple/Nex/{ChatActivity,WorkspaceAPI,Types,PrivateChat,WebLookup,ClockAlert,ChatSpeech,ChatThinking,ChatDay,MemoryTransfer}.swift
