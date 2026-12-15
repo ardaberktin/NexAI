@@ -55,11 +55,14 @@ final class CameraVideo: NSObject, AVAssetWriterDelegate, @unchecked Sendable {
         writer.startSession(atSourceTime: startTime)
     }
 
-    func append(_ sample: CMSampleBuffer) throws {
+    /// Live capture may drop a frame when the encoder has no capacity.
+    @discardableResult
+    func append(_ sample: CMSampleBuffer) throws -> Bool {
         guard writer.status == .writing else { throw NexError.capture("Video encoding stopped.") }
-        guard sample.dataReadiness == .ready, try offer?(sample) == true else { return }
+        guard sample.dataReadiness == .ready, try offer?(sample) == true else { return false }
         let length = sample.duration.seconds
         duration = (sample.presentationTimeStamp - startTime).seconds + (length.isFinite && length > 0 ? length : 1 / 30)
+        return true
     }
 
     func finish(_ completion: @escaping @Sendable (Data?, Double) -> Void) {

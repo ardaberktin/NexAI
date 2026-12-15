@@ -2,10 +2,12 @@ import json
 import logging
 import threading
 
+from .chat_delivery import fail_reply
 from .conversation_history import watch_dialogue
 from .live_memory import attach_reply, read_result
 from .models import ModelError
 from .personal_learning import enqueue_context
+from .privacy.failed_routing import save_unrouted
 from .privacy.public import answer as public_answer
 from .privacy.recorded import recorded_speaker
 from .privacy.voice import voice_reply_text
@@ -123,6 +125,7 @@ class Worker:
             notes, engine = "", None
         else:
             notes, engine = self.assistant.process_notes(transcript, config)
+        unrouted = False
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if transcript:
@@ -133,7 +136,7 @@ class Worker:
                     self.store.add_memory(db, "n-" + identifier, row["started"], "note", row["device"], notes,
                                           [identifier], engine)
             if reply and reply["engine"] != "account_read":
-                self.store_reply(db, row, question, reply)
+                unrouted = self.store_reply(db, row, question, reply)
             db.execute(
                 """UPDATE recordings SET transcript=?,origin=?,notes=?,state=?,error=?,updated=?
                    WHERE id=?""",
@@ -145,6 +148,10 @@ class Worker:
                 live = read_result(db, row)
                 if live and live["reply"]:
                     attach_reply(self.store, db, row, json.loads(live["reply"]))
+        if unrouted:
+            target = question.target
+            save_unrouted(self.store.privacy, target["id"], target["device"], question.text, target["started"],
+                          speaker=reply.get("speaker", "unverified"))
 
     def answer_spoken(self, question, preference, exclude):
         target = dict(question.target)
@@ -182,12 +189,19 @@ class Worker:
             sources = [peer["id"], row["id"]] if target["id"] == row["id"] else [row["id"], peer["id"]]
         updated = db.execute("UPDATE recordings SET reply=?,updated=? WHERE id=? AND reply IS NULL",
                              (json.dumps(reply), now(), target["id"]))
-        if updated.rowcount and reply["text"] and reply["engine"] != "private_request":
-            citations = list(dict.fromkeys(sources + reply["sources"]))
-            self.store.add_memory(db, "q-" + target["id"], target["started"], "question", target["device"],
-                                  question.text)
-            self.store.add_memory(db, "a-" + target["id"], target["started"], "answer", target["device"],
-                                  reply["text"], citations, reply["engine"], recall_cursor=reply.get("recall_cursor"))
+        if not updated.rowcount or reply["engine"] in {"private_request", "private_queue_full"}:
+            return False
+        if reply.get("routing_failed"):
+            return True
+        self.store.add_memory(db, "q-" + target["id"], target["started"], "question", target["device"],
+                              question.text)
+        if not reply["text"]:
+            fail_reply(db, target["id"], reply["engine"])
+            return False
+        citations = list(dict.fromkeys(sources + reply["sources"]))
+        self.store.add_memory(db, "a-" + target["id"], target["started"], "answer", target["device"],
+                              reply["text"], citations, reply["engine"], recall_cursor=reply.get("recall_cursor"))
+        return False
 
     def run(self, voice):
         while not self.stop.is_set():

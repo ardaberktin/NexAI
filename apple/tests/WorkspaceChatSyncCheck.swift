@@ -109,6 +109,8 @@ enum WorkspaceChatSyncCheck {
         await checkThinkingRetry()
         await checkToolChoices()
         await checkVoiceQuestionSync()
+        await checkFailureSync()
+        await checkRoutingRetry()
         let privateAnswer = checkPrivateTimeline()
         await checkHistoryPages()
         await checkThreads()
@@ -128,6 +130,11 @@ enum WorkspaceChatSyncCheck {
         precondition(chat.timeline(unlockedInbox: []).map(\.id) == [question.id])
         precondition(chat.timeline(unlockedInbox: []).first?.isPrivate == true)
         precondition(chat.timeline(unlockedInbox: nil).isEmpty)
+        chat.receiveVoiceFailure(id: "other", reason: .failed)
+        precondition(chat.messages.count == 1 && chat.messages.first?.failure == nil)
+        chat.receiveVoiceFailure(id: "voice", reason: .interrupted)
+        precondition(chat.timeline(unlockedInbox: []).first?.failure == .interrupted)
+        precondition(chat.timeline(unlockedInbox: nil).isEmpty)
 
         model.snapshot = WorkspaceHistory(items: [question], cursor: "accepted-voice", watch: true)
         await chat.load(model)
@@ -142,6 +149,94 @@ enum WorkspaceChatSyncCheck {
         await reopened.load(model)
         precondition(reopened.timeline(unlockedInbox: []).map(\.id) == [question.id])
         precondition(reopened.timeline(unlockedInbox: []).first?.text == question.text)
+    }
+
+    @MainActor
+    static func checkFailureSync() async {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let model = Controller()
+        let sender = WorkspaceChat(), peer = WorkspaceChat()
+        var firstID = ""
+        model.answer = { id in
+            firstID = id
+            model.snapshot = try decoder.decode(WorkspaceHistory.self, from: Data("""
+                {"items":[{"id":"q-\(id)","text":"Ready?","role":"user","date":"2026-12-15T03:51:31Z",
+                "sources":[],"failure_code":"web_verification_failed"}],"cursor":"failed","watch":true}
+                """.utf8))
+            await sender.load(model)
+            throw URLError(.timedOut)
+        }
+        sender.draft = "Ready?"
+        await sender.send(model, thinking: .on)
+        await peer.load(model)
+        for chat in [sender, peer] {
+            let rows = chat.timeline(unlockedInbox: [])
+            precondition(rows.count == 1 && rows[0].failure == .webVerification)
+            precondition(!rows[0].offersReadAloud && rows[0].copyableText == "Ready?")
+            precondition(chat.sendIssue(in: rows) == nil)
+        }
+        precondition(sender.canRetryDraft && !peer.canRetryDraft)
+        model.answer = { id in
+            precondition(firstID == id && model.requestedThinking == .on)
+            precondition(sender.timeline(unlockedInbox: []).first?.failure == nil)
+            return reply
+        }
+        await sender.send(model)
+        precondition(sender.messages.count == 2 && sender.messages.first?.failure == nil)
+        model.snapshot = WorkspaceHistory(items: pair(firstID), cursor: "completed", watch: true)
+        await peer.load(model)
+        precondition(peer.messages.count == 2 && peer.messages.first?.failure == nil)
+    }
+
+    @MainActor
+    static func checkRoutingRetry() async {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let model = Controller(), chat = WorkspaceChat(), peer = WorkspaceChat()
+        var firstID = ""
+        model.answer = { id in firstID = id; throw URLError(.badServerResponse) }
+        chat.draft = "Ready?"
+        await chat.send(model)
+        func failure(_ id: String) -> PrivateAnswer {
+            try! decoder.decode(PrivateAnswer.self, from: Data("""
+                {"id":"\(id)","device":"mac","question":"Ready?","state":"failed","subject":"s",
+                "speaker":"unverified","asked_at":"2026-12-15T03:51:31Z","failure_code":"routing_failed",
+                "needs_location":false,"sources":[]}
+                """.utf8))
+        }
+        let failed = failure(firstID)
+        for client in [chat, peer] {
+            client.reconcilePrivate([failed])
+            let rows = client.timeline(unlockedInbox: [failed])
+            precondition(rows.allSatisfy(\.isPrivate) && rows.last?.failure == .routing)
+            precondition(rows.last?.copyableText == nil && client.timeline(unlockedInbox: nil).isEmpty)
+        }
+        let locked = WorkspaceChat()
+        locked.draft = "Ready?"
+        model.answer = { id in
+            locked.reconcilePrivate([failure(id)])
+            throw URLError(.badServerResponse)
+        }
+        await locked.send(model)
+        precondition(locked.canRetryDraft)
+        locked.clearPrivateReply()
+        precondition(locked.draft.isEmpty && !locked.canRetryDraft)
+        precondition(chat.canRetryDraft)
+        chat.tools.web = .off
+        precondition(!chat.canRetryDraft)
+        chat.tools = .init()
+        model.answer = { id in
+            precondition(firstID == id && chat.timeline(unlockedInbox: [failed]).count == 1)
+            return reply
+        }
+        await chat.send(model)
+        model.snapshot = WorkspaceHistory(items: pair(firstID), cursor: "routed", watch: true)
+        await peer.load(model)
+        for client in [chat, peer] {
+            let rows = client.timeline(unlockedInbox: [failed])
+            precondition(rows.map(\.text) == ["Ready?", reply.text] && rows.allSatisfy { !$0.isPrivate })
+        }
     }
 
     @MainActor

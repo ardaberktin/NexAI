@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
-from nex.activities.current import current_activity_reply
+from nex.activities.current import current_evidence
 from nex.activities.jobs import ActivityJobs, record_device_context
 from nex.activities.recognition import (
     SOUND_CATEGORIES,
@@ -122,8 +122,8 @@ class PlaybackReviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(review_input["recording_device"], "iphone")
         item = timeline(self.store, (time_key(now - timedelta(minutes=5)), time_key(now + timedelta(minutes=5))))["items"][0]
         self.assertEqual((item["category"], item["basis"], item["confidence"]), ("media", "Device playback", "Likely"))
-        reply = current_activity_reply(self.store, "What am I doing right now?", "en", now + timedelta(seconds=15))
-        self.assertIn("Active playback on your device", reply["text"])
+        evidence, _ = current_evidence(self.store, now + timedelta(seconds=15))
+        self.assertEqual(evidence["observations"][0]["basis"], "Device playback")
 
     async def test_mac_device_playback_attaches_and_classifies_silent_headphones_clip(self):
         now = datetime.now(UTC) - timedelta(seconds=25)
@@ -279,10 +279,8 @@ class PlaybackReviewTests(unittest.IsolatedAsyncioTestCase):
         await worker.analyze(self.jobs.next(wait_for_sounds=True), False)
         guitar_item = timeline(self.store, self.context.bounds, source=guitar_clip)["items"][-1]
         self.assertEqual((guitar_item["category"], guitar_item["title"]), ("other", "Playing guitar"))
-        reply = current_activity_reply(
-            self.store, "What am I doing right now?", "en", self.start + timedelta(minutes=10, seconds=14),
-        )
-        self.assertIn("playing guitar", reply["text"])
+        evidence, _ = current_evidence(self.store, self.start + timedelta(minutes=10, seconds=14))
+        self.assertEqual(evidence["observations"][0]["title"], "Playing guitar")
 
     @unittest.skipUnless(
         all(importlib.util.find_spec(module) for module in ("cryptography", "numpy")),

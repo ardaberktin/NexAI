@@ -146,9 +146,15 @@ enum CameraCheck {
 
     static func movie(_ session: CameraSession) async throws -> CameraSegment {
         let writer = try CameraVideo(first: sample(0), at: .now)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(15))
         for index in 0..<15 {
-            try writer.append(sample(Int64(index)))
-            try await Task.sleep(for: .milliseconds(50))
+            // This is a fixed-duration fixture. Keep its timestamps and retry
+            // rejected frames without blocking the production capture queue.
+            let frame = try sample(Int64(index))
+            while try !writer.append(frame) {
+                guard ContinuousClock.now < deadline else { throw NexError.capture("Video encoder stalled.") }
+                try await Task.sleep(for: .milliseconds(20))
+            }
         }
         return try await withCheckedThrowingContinuation { continuation in
             writer.finish { data, duration in

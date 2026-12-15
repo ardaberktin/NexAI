@@ -39,7 +39,8 @@ struct WorkspaceChatView: View {
             thread(messages)
             #endif
             if model.serverProfile != nil {
-                if let error = chat.sendError ?? sourceError ?? model.chatSpeechError ?? model.liveError ?? voiceIssue {
+                if let error = chat.sendIssue(in: messages) ?? sourceError ?? model.chatSpeechError
+                    ?? model.liveError ?? voiceIssue(in: messages) {
                     WorkspaceIssue(message: error)
                         .padding(.horizontal, WorkspaceStyle.inset)
                 }
@@ -97,7 +98,7 @@ struct WorkspaceChatView: View {
 
     private func thread(_ messages: [WorkspaceMessage]) -> some View {
         ChatThreadScrollView(firstMessageID: messages.first?.id, latestMessageID: messages.last?.id, isSending: chat.sending,
-                             latestRequestState: messages.last?.privateRequest?.state,
+                             latestRequestState: messages.last?.failure?.rawValue ?? messages.last?.privateRequest?.state,
                              nextBefore: chat.olderError == nil ? chat.nextBefore : nil,
                              loadOlder: { await chat.loadOlder(model) },
                              refresh: { if model.serverProfile != nil { await chat.load(model) } }) {
@@ -207,8 +208,15 @@ struct WorkspaceChatView: View {
         SpokenLanguage.forReadAloud(message.text, replyLanguage: message.language, preference: model.language.rawValue)
     }
 
-    private var voiceIssue: String? {
-        model.voiceUnrecognized && model.liveState == nil ? "Nex couldn’t hear that clearly. Try again." : nil
+    private func voiceIssue(in messages: [WorkspaceMessage]) -> String? {
+        guard chat.chatID == ChatThread.main.id else { return nil }
+        if let issue = model.voiceReplyIssue, let id = issue.id {
+            let resolved = messages.contains {
+                $0.exchangeID == id && ($0.role == .assistant || $0.failure != nil)
+            }
+            if !resolved { return issue.failure.message }
+        }
+        return model.voiceUnrecognized && model.liveState == nil ? "Nex couldn’t hear that clearly. Try again." : nil
     }
 
     private var pendingApprovalsBar: some View {

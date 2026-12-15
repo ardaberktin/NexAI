@@ -25,10 +25,8 @@ extension Controller {
     func publishVoiceReply(_ answer: Reply, chatID: String?) {
         reply = answer
         if let speaker = answer.speaker { recognizedSpeaker = speaker == "recognized" }
-        if let status = answer.statusMessage {
-            message = status
-            return
-        }
+        voiceReplyIssue = answer.failure.map { (chatID, $0) }
+        guard voiceReplyIssue == nil else { return }
         if let chatID {
             voiceChatMessages.send(WorkspaceMessage(id: "a-" + chatID, role: .assistant, text: answer.text,
                 date: NexDate.wire(), sources: answer.sources, language: answer.language,

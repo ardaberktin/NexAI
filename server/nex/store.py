@@ -215,6 +215,10 @@ class Store:
                 db.execute("ALTER TABLE memory ADD COLUMN recall_cursor TEXT")
             if "chat_id" not in memory_columns:
                 db.execute("ALTER TABLE memory ADD COLUMN chat_id TEXT NOT NULL DEFAULT 'main'")
+            if "reply_started" not in memory_columns:
+                db.execute("ALTER TABLE memory ADD COLUMN reply_started REAL")
+            if "reply_failure" not in memory_columns:
+                db.execute("ALTER TABLE memory ADD COLUMN reply_failure TEXT")
             db.execute("CREATE INDEX IF NOT EXISTS chat_timeline ON memory(chat_id,kind,started DESC,id DESC) "
                        "WHERE kind='question' OR kind='answer'")
             self.archive.initialize(db, quota)

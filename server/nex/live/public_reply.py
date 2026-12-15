@@ -3,6 +3,7 @@ import asyncio
 
 import httpx
 
+from ..chat_delivery import save_failure
 from ..conversation.access import needs_unlock
 from ..conversation.plan import Turn as ConversationTurn
 from ..conversation.plan import choose
@@ -10,6 +11,7 @@ from ..conversation.reply import run
 from ..live_memory import save_spoken_question
 from ..mcp.connections import catalog
 from ..model_context import messages_for_mode
+from ..privacy.failed_routing import save_unrouted
 from ..privacy.requests import queue
 from ..privacy.voice import with_approval_notice
 from .chat_writer import INTERRUPTED, finish_when_idle, until_voice
@@ -62,19 +64,14 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
             playback.reviewed_answer(reviewed, turn.language)
         return await generate(messages, tokens, on_delta=playback.writer(history, turn.language))
 
-    if read_clock and not turn.journal:
-        turn.device_clock, turn.mcp_tools = await asyncio.gather(
-            read_clock(turn.id), asyncio.to_thread(catalog, dialogue.memory),
-        )
-    elif read_clock:
-        turn.device_clock = await read_clock(turn.id)
-    elif not turn.journal:
-        turn.mcp_tools = await asyncio.to_thread(catalog, dialogue.memory)
-    plan = await choose(turn, generate)
-    if needs_unlock(turn, plan) and plan.error != "model_unavailable":
+    speaker = getattr(voice, "speaker", "unverified")
+    plan = await route_voice(dialogue.memory, turn, speaker, read_clock, generate)
+    if plan.error == "model_unavailable":
+        result = await run(dialogue.memory, turn, plan, generate)
+    elif needs_unlock(turn, plan):
         result = await asyncio.to_thread(queue, dialogue.memory.privacy, turn.id, turn.device, turn.text,
                                          turn.language, turn.zone, journal=turn.journal, screen=plan.screen,
-                                         plan=plan, history=history, speaker=voice.speaker,
+                                         plan=plan, history=history, speaker=speaker,
                                          asked_at=turn.started.isoformat(), device_clock=turn.device_clock,
                                          spoken=True, thinking_mode=turn.thinking_mode, time_basis=turn.time_basis)
         try:
@@ -83,11 +80,47 @@ async def public_reply(dialogue, voice, history, emit, locate=None, *, read_cloc
             # The committed request can still be shown and approved in the app.
             pass
     else:
-        if not plan.error:
-            await asyncio.to_thread(save_spoken_question, dialogue.memory, turn.id, turn.device, turn.started, turn.text)
-        if plan.location and locate:
-            await locate(voice)
-        result = await run(dialogue.memory, turn, plan, generate, coordinates=voice.coordinates,
-                           stream_answer=stream_answer)
+        result = await shared_reply(dialogue.memory, turn, plan, voice, locate, generate, stream_answer)
     playback.finish(result)
     return result | {"public_voice": True}
+
+
+async def route_voice(store, turn, speaker, read_clock, generate):
+    plan = None
+    try:
+        if read_clock and not turn.journal:
+            turn.device_clock, turn.mcp_tools = await asyncio.gather(
+                read_clock(turn.id), asyncio.to_thread(catalog, store),
+            )
+        elif read_clock:
+            turn.device_clock = await read_clock(turn.id)
+        elif not turn.journal:
+            turn.mcp_tools = await asyncio.to_thread(catalog, store)
+        plan = await choose(turn, generate)
+        return plan
+    finally:
+        if not turn.journal and (plan is None or plan.error == "model_unavailable"):
+            await asyncio.to_thread(save_unrouted, store.privacy, turn.id, turn.device, turn.text,
+                                    turn.started.isoformat(), speaker=speaker)
+
+
+async def shared_reply(store, turn, plan, voice, locate, generate, stream_answer):
+    # Join the short publication transaction before marking an interrupted turn.
+    # Otherwise socket shutdown can race the database write on the worker thread.
+    publish = asyncio.create_task(asyncio.to_thread(save_spoken_question, store, turn.id, turn.device,
+                                                    turn.started, turn.text))
+    try:
+        await asyncio.shield(publish)
+        if plan.location and locate:
+            await locate(voice)
+        result = await run(store, turn, plan, generate, coordinates=voice.coordinates, stream_answer=stream_answer)
+    except asyncio.CancelledError:
+        await publish
+        await asyncio.to_thread(save_failure, store, turn.id, "interrupted")
+        raise
+    except Exception:
+        await asyncio.to_thread(save_failure, store, turn.id, "reply_failed")
+        raise
+    if not result["text"]:
+        await asyncio.to_thread(save_failure, store, turn.id, result["engine"])
+    return result

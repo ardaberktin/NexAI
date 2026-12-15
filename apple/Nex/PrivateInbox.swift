@@ -68,6 +68,21 @@ struct PrivateInbox: View {
     }
 }
 
+struct ChatReplyIssue: View {
+    let failure: ReplyFailure
+
+    var body: some View {
+        Label {
+            Text(failure.message)
+        } icon: {
+            Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+        }
+        .font(.caption.weight(.medium))
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct PrivateAnswerActions: View {
     let item: PrivateAnswer
     let model: Controller
@@ -85,10 +100,8 @@ struct PrivateAnswerActions: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!privacy.connected || privacy.resolvingRequest != nil)
-        } else if item.state == "failed", item.clockAlert != nil || item.page != nil {
-            Text("Reply unavailable").font(.caption).foregroundStyle(.secondary)
-        } else if item.state == "failed" {
-            Text("This request could not be completed. Ask again.")
+        } else if let failure = item.failure {
+            ChatReplyIssue(failure: failure)
         } else if item.state == "screen" {
             Text("Waiting for your unlocked Mac")
         } else if item.state != "ready" {

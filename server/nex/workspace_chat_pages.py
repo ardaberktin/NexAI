@@ -3,6 +3,7 @@
 import hashlib
 import json
 
+from .chat_delivery import annotate_questions
 from .chat_threads import directory
 from .conversation_history import SHARED_QUESTION, TURN_ID
 from .goal_follow_ups import for_messages
@@ -93,13 +94,14 @@ def chat_page(store, before=None, *, chat_id="main", include_directory=False):
         update_ids = [row["id"] for row in rows[:PAGE_SIZE] if row["goal_id"] is not None]
         follow_ups = for_messages(db, update_ids)
         attachments = pdf_artifacts.by_ids(db, update_ids)
-    page = rows[:PAGE_SIZE]
+        page = rows[:PAGE_SIZE]
+        items = [chat_message(row, follow_ups.get(row["id"]), attachments.get(row["id"])) for row in reversed(page)]
+        annotate_questions(db, items)
     next_before = None
     if len(rows) > PAGE_SIZE:
         last = page[-1]
         next_before = f"{last['date']},{last['rank']},{last['id']}"
-    return {"items": [chat_message(row, follow_ups.get(row["id"]), attachments.get(row["id"])) for row in reversed(page)],
-            "next_before": next_before, **metadata}
+    return {"items": items, "next_before": next_before, **metadata}
 
 
 def chat_message(row, follow_up=None, attachment=None):

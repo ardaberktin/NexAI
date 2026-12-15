@@ -1,10 +1,14 @@
 """Offline capture, local-only inference routing, prioritization and storage safeguards."""
 
 import asyncio
+import base64
 import io
+import json
 import os
 import tempfile
+import threading
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -13,7 +17,7 @@ from PIL import Image
 
 from nex.live.dialogue import Dialogue
 from nex.vision import migration, storage
-from nex.vision.inference import normalized
+from nex.vision.inference import Frame, Observer, messages, normalized
 from nex.vision.linux import Motion, encode
 from nex.vision.priority import vision_text
 from nex.vision.resources import Resources
@@ -73,6 +77,38 @@ class VisionRuntime(unittest.IsolatedAsyncioTestCase):
 
 
 class CaptureTests(unittest.TestCase):
+    def test_model_input_budgets_pixels_and_recent_context_separately_from_capture(self):
+        source = normalized(frame("green"))
+        context = {"room": ["latest", "older"], "previous": [1, 2, 3]}
+        image, text = messages(source, context)[-1]["content"]
+        raw = base64.b64decode(image["image_url"]["url"].split(",")[1])
+        with Image.open(io.BytesIO(raw)) as reduced:
+            self.assertEqual(reduced.size, (320, 240))
+        self.assertEqual(json.loads(text["text"]), {"room": ["latest"], "previous": [1, 2]})
+        self.assertEqual(len(context["room"]), 2)
+
+    def test_only_wait_for_an_active_sample_captured_before_the_question(self):
+        observer = Observer(SimpleNamespace(store=None))
+        now = datetime.now(UTC)
+        analyzing, finish = threading.Event(), threading.Event()
+
+        def analyze(_):
+            analyzing.set()
+            finish.wait(timeout=2)
+
+        with patch.object(observer, "analyze", side_effect=analyze), \
+                patch.object(observer.lock, "wait_for", wraps=observer.lock.wait_for) as wait:
+            observer.submit(Frame("mac", {"id": "sample"}, now, b""))
+            self.assertTrue(analyzing.wait(timeout=1))
+            observer.wait_for_sample(now - timedelta(seconds=1), timeout=0)
+            wait.assert_not_called()
+            observer.wait_for_sample(now, timeout=0)
+            wait.assert_called_once()
+            observer.cancel("sample")
+            observer.wait_for_sample(now, timeout=0)
+            wait.assert_called_once()
+            finish.set()
+
     def test_motion_and_stationary_cadence(self):
         motion = Motion()
         light, dark = frame("white"), frame("black")
