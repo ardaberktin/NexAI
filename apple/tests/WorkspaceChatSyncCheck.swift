@@ -512,6 +512,17 @@ enum WorkspaceChatSyncCheck {
         precondition(chats.active === chats.main && chats.main.draft.isEmpty)
         chats.select(side)
         precondition(chats.active.draft == "Unsent")
+        precondition(chats.active.hasDraft)
+        chats.active.attachments = ["existing-image"]
+        chats.active.appendPrompt("Discuss this source")
+        precondition(chats.active.draft == "Unsent\n\nDiscuss this source")
+        precondition(chats.active.attachments == ["existing-image"] && chats.main.draft.isEmpty)
+        chats.active.draft = ""
+        precondition(chats.active.hasDraft)
+        chats.active.attachments = []
+        precondition(!chats.active.hasDraft)
+        chats.active.appendPrompt("Another source")
+        precondition(chats.active.draft == "Another source")
         chats.apply(ChatDirectory(revision: 3, cleared: 1, sides: []))
         chats.apply(created)
         precondition(chats.selected.isMain && chats.active === chats.main && chats.directory?.sides == [])

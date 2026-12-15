@@ -62,6 +62,8 @@ final class Controller: ObservableObject {
     let picture: NexPicture
     var replyPlayback: Published<Bool>.Publisher { speech.$playingReply }
     @Published var playing = false
+    @Published private(set) var recordingID: String?
+    private var recordingDownload: Task<Data, Error>?
     @Published private(set) var chatSpeechID: String?
     @Published private(set) var chatSpeechError: String?
     @Published var reply: Reply?
@@ -275,7 +277,7 @@ final class Controller: ObservableObject {
     }
 
     private func setConnection(_ connection: NexAPI?, featureCacheScope: String? = nil) {
-        if chatSpeechID != nil { stopPlayback() }
+        if chatSpeechID != nil || recordingID != nil { stopPlayback() }
         accountSignIn.reset()
         api?.cancelPending()
         api = connection
@@ -307,7 +309,7 @@ final class Controller: ObservableObject {
             cancelPrivateCheckInResume()
         }
         saved.set(false, forKey: "resumeRecording")
-        if playing { stopPlayback() }
+        if playing || recordingID != nil { stopPlayback() }
         stopLive()
         capture.stopForAccountChange()
         pauseCaptureForPrivacy(true)
@@ -905,10 +907,27 @@ final class Controller: ObservableObject {
         return api
     }
 
+    var recordingProgress: RecordingProgress? { speech.recordingProgress }
+
+    func toggleRecordingPause() throws { try speech.toggleRecordingPause() }
+
     func play(_ id: String) async throws {
-        guard let api else { throw NexError.connection("Sign in to Nex first.") }
-        let data = try await api.bytes("/v1/recordings/" + id + "/audio")
-        if self.api !== api || playing || capture.voice || privateVoice.active || privateVoice.remotePause { return }
+        if recordingID != nil { stopPlayback() }
+        let api = try connection()
+        let opening = privacy.generation
+        guard !playing, !capture.voice, !privateVoice.active, !privateVoice.remotePause else {
+            throw NexError.capture("Finish the current voice session before playing a recording.")
+        }
+        let download = Task { try await api.bytes("/v1/recordings/" + id + "/audio") }
+        recordingDownload = download
+        recordingID = id
+        let result = await download.result
+        guard recordingDownload == download else { return }
+        recordingDownload = nil
+        defer { if !playing { recordingID = nil } }
+        guard self.api === api, opening == privacy.generation, privacy.unlocked,
+              !playing, !capture.voice, !privateVoice.active, !privateVoice.remotePause else { return }
+        let data = try result.get()
         stopLive()
         beginPlayback()
         do { try speech.play(data, isReply: false) { [weak self] in self?.endPlayback() } }
@@ -994,7 +1013,7 @@ final class Controller: ObservableObject {
     }
 
     func stopPrivateChatSpeech() {
-        if privateChatSpeechGeneration != nil { stopPlayback() }
+        if privateChatSpeechGeneration != nil || recordingID != nil { stopPlayback() }
     }
 
     func serverSpeech(_ text: String, language: String, using api: NexAPI) async throws -> Data {
@@ -1009,16 +1028,26 @@ final class Controller: ObservableObject {
     }
 
     func stopPlayback() {
+        cancelRecordingDownload()
         chatSpeechTask?.cancel()
         speech.stop()
     }
 
+    private func cancelRecordingDownload() {
+        guard let recordingDownload else { return }
+        recordingDownload.cancel()
+        self.recordingDownload = nil
+        recordingID = nil
+    }
+
     private func beginPlayback() {
+        cancelRecordingDownload()
         playing = true
         capture.beginPlayback()
     }
 
     private func endPlayback() {
+        recordingID = nil
         playingInvitation = nil
         chatSpeechTask = nil
         chatSpeechID = nil

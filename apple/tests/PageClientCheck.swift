@@ -57,8 +57,14 @@ struct PageClientCheck {
         doc.html += "!"
         let edit = PageChange(.save, summary: page, document: doc, retrying: save)
         precondition(save.requestId != edit.requestId)
-        let create = PageChange(.draft, summary: nil, document: doc)
+        let description = "A page for favorite book tracking."
+        let create = PageChange(.draft, summary: nil, document: doc, pendingPrompt: description)
         precondition(create.revision == 0 && create.draftRevision == 0)
+        let kept = try JSONSerialization.jsonObject(with: PageWire.encode(create)) as! [String: Any]
+        precondition(kept["pending_prompt"] as? String == description && kept["question"] == nil)
+        let changed = PageChange(.draft, summary: nil, document: doc, pendingPrompt: "", retrying: create)
+        precondition(changed.requestId != create.requestId)
+        precondition(PageChange(.save, summary: page, document: doc, pendingPrompt: description).pendingPrompt == nil)
     }
 
     static func checkSnapshots() throws {
@@ -72,6 +78,11 @@ struct PageClientCheck {
         """#.utf8)
         let update = try PageWire.decode(PageUpdate.self, from: data)
         guard let item = update.detail else { preconditionFailure() }
+        precondition(item.pendingPrompt == nil)
+        var kept = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        kept["pending_prompt"] = "Continue here"
+        let reopened = try PageWire.decode(PageDetail.self, from: JSONSerialization.data(withJSONObject: kept))
+        precondition(reopened.pendingPrompt == "Continue here")
         precondition(item.summary.hasDraft && !item.summary.draftOnly && item.canRestore)
         precondition(item.dataJson.contains("has_more") && item.stateJson.contains("rating_value"))
         precondition(item.issues.count == 1 && item.conversation.count == 1)

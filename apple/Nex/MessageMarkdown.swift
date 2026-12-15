@@ -30,14 +30,14 @@ struct MessageMarkdown {
             return source.hasSuffix("\n") ? String(source.dropLast()) : source
         }
 
-        fileprivate var previewLines: [String] {
+        fileprivate var previewLines: [AttributedString] {
             switch kind {
             case .thematicBreak:
                 return []
             case .tableHeaderRow, .tableRow:
-                return [children.flatMap(\.previewLines).joined(separator: " · ")]
+                return [MessageMarkdown.join(children.flatMap(\.previewLines), separator: " · ")]
             default:
-                return text.characters.isEmpty ? children.flatMap(\.previewLines) : [String(text.characters)]
+                return text.characters.isEmpty ? children.flatMap(\.previewLines) : [text]
             }
         }
     }
@@ -64,7 +64,23 @@ struct MessageMarkdown {
     }
 
     var preview: String {
-        blocks.flatMap(\.previewLines).joined(separator: "\n")
+        String(formattedPreview.characters)
+    }
+
+    var formattedPreview: AttributedString {
+        var text = Self.join(blocks.flatMap(\.previewLines), separator: "\n")
+        // A preview can be a button label. Only the full document opens links.
+        text.link = nil
+        return text
+    }
+
+    private static func join(_ lines: [AttributedString], separator: String) -> AttributedString {
+        var result = AttributedString()
+        for (index, line) in lines.enumerated() {
+            if index > 0 { result.append(AttributedString(separator)) }
+            result.append(line)
+        }
+        return result
     }
 
     private static func displayText(_ text: AttributedString) -> AttributedString {

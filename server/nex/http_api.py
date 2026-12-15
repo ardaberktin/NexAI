@@ -7,7 +7,7 @@ import re
 import socket
 import ssl
 import threading
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -20,6 +20,7 @@ from .activities.current import current_snapshot
 from .activities.jobs import record_device_context, record_screen
 from .activities.recall import activity_evidence, activity_question
 from .activities.timeline import timeline
+from .archive_search import archive_results
 from .audio_files import open_audio
 from .coding.intent import pasted_python
 from .coding.sandbox import MAX_SOURCE
@@ -405,9 +406,7 @@ class API(BaseHTTPRequestHandler):
                     self.send(daybook.overview(context))
                 return
             if path == "/v1/memory":
-                value = query.get("q", "").strip()
-                day = date.fromisoformat(query["day"]).isoformat() if query.get("day") else None
-                self.send({"items": store.search(value[:600], day=day)})
+                self.send({"items": archive_results(store, query)})
                 return
             if match := SOURCE.fullmatch(path):
                 entry = store.source(match[1])

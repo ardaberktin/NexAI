@@ -96,11 +96,12 @@ extension Controller {
         try await connection().get("/v1/daybook/conversation", query: context.query)
     }
 
-    func journal(_ query: String) async throws -> [MemoryItem] {
+    func journal(_ query: String, filters: ArchiveFilters) async throws -> [MemoryItem] {
         let api = try connection()
-        let result: ListResponse<MemoryItem> = try await api.get(
-            "/v1/memory", query: [URLQueryItem(name: "q", value: query)]
-        )
+        var parameters = [URLQueryItem(name: "q", value: query)]
+        if let kind = filters.kind { parameters.append(URLQueryItem(name: "kind", value: kind.rawValue)) }
+        if let date = filters.day { parameters += DaybookContext(date: date).query }
+        let result: ListResponse<MemoryItem> = try await api.get("/v1/memory", query: parameters)
         return result.items
     }
 

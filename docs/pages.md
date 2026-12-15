@@ -6,7 +6,7 @@ A Page is a private application in one Nex account. Open **Pages** in the iPhone
 
 1. Choose **New Page**, enter a title and choose an icon. Use **Ask Nex** to describe the app, or open **Code** to edit the files. You can also start in Chat or voice and follow the link in the private answer.
 2. Try the draft in the live preview. On iPhone use **Preview**. Mac shows the preview beside the editor. A preview can use the Page's last saved snapshot. New bindings start empty until saved. Preview state lasts for that rendering and external actions are disabled.
-3. Ask for another change, or correct the source directly. **Keep draft** makes a manual draft available on both devices. Nex also saves successful draft turns for follow-up questions. Closing an editor does not activate a draft.
+3. Ask for another change, or correct the source directly. The timer shows how long generation has been running. If the preview fails, edit the description and choose **Retry**, or use **Keep draft** to reopen the files and description on either device. Keeping a description does not submit it. Nex saves successful draft turns for follow-up questions. Closing an editor does not activate a draft.
 4. Choose **Save**. Review the declared sources, queries, schedule and actions. These determine which existing services Nex may contact. Check public search terms and tool arguments carefully before saving.
 5. Use the Page menu to rename, change the icon, duplicate, restore or delete. Restoration opens the previous saved code and configuration as a draft. Saving it keeps the current user state. A duplicate starts as a separate draft with a copy of the state and recurring updates off.
 

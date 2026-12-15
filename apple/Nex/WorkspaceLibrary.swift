@@ -106,11 +106,7 @@ struct GoalArtifactList: View {
         Button { opened = item } label: {
             HStack(spacing: 13) {
                 WorkspaceIcon(symbol: item.symbol)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.title).font(.headline)
-                    Text(item.subtitle + "  ·  " + NexDate.display(item.date))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+                ArtifactLabel(item: item)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.caption.weight(.medium)).foregroundStyle(.secondary)
             }
@@ -129,6 +125,21 @@ struct GoalArtifactList: View {
             error = nil
         } catch {
             if !Task.isCancelled { self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct ArtifactLabel: View {
+    let item: NexArtifact
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(item.title).font(.headline)
+                #if os(macOS)
+                .lineLimit(2)
+                #endif
+            Text(NexDate.display(item.date)).font(.body.weight(.medium)).monospacedDigit()
+            Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary)
         }
     }
 }

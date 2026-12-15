@@ -107,6 +107,7 @@ struct PageDetail: Decodable {
     let refreshing: Bool
     let canRestore: Bool
     let conversation: [Turn]
+    let pendingPrompt: String?
 
     func canReplace(_ current: PageDetail?) -> Bool {
         guard let current else { return true }
@@ -128,27 +129,31 @@ struct PageUpdate: Decodable {
 
 struct PageChange: Encodable {
     enum Operation: String, Encodable { case draft, save, ask, delete, duplicate, discard, restore, refresh }
+    static let promptLimit = 8_000
 
     let operation: Operation
     let revision: Int
     let draftRevision: Int
     let document: PageDocument?
     let question: String?
+    let pendingPrompt: String?
     let diagnostic: String?
     let requestId: String
 
     init(_ operation: Operation, summary: PageSummary?, document: PageDocument? = nil,
-         question: String? = nil, diagnostic: String? = nil, retrying previous: PageChange? = nil) {
+         question: String? = nil, pendingPrompt: String? = nil, diagnostic: String? = nil,
+         retrying previous: PageChange? = nil) {
         self.operation = operation
         revision = summary?.revision ?? 0
         draftRevision = summary?.draftRevision ?? 0
         self.document = document
         self.question = question
+        self.pendingPrompt = operation == .draft ? pendingPrompt : nil
         self.diagnostic = diagnostic
         // Reuse the server receipt only for an identical command in this Page session.
         if let previous, previous.operation == operation, previous.revision == revision,
            previous.draftRevision == draftRevision, previous.document == document,
-           previous.question == question, previous.diagnostic == diagnostic {
+           previous.question == question, previous.pendingPrompt == self.pendingPrompt, previous.diagnostic == diagnostic {
             requestId = previous.requestId
         } else {
             requestId = UUID().uuidString.lowercased()

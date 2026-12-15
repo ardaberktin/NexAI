@@ -165,6 +165,11 @@ struct TranscriptCorrection: Encodable {
 }
 
 struct MemoryItem: Codable, Identifiable {
+    struct PreviewSpan: Codable {
+        let text: String
+        let matched: Bool
+    }
+
     let id: String
     let kind: String
     let started: String
@@ -176,6 +181,7 @@ struct MemoryItem: Codable, Identifiable {
     let webUrl: String?
     let webTitle: String?
     let webLinks: [WebLink]?
+    var preview: [PreviewSpan]?
 }
 
 struct WebLink: Codable {

@@ -40,6 +40,40 @@ class PageAuthorTests(unittest.TestCase):
         self.assertLessEqual(tokens, 2400)
         return messages[0]["content"], json.loads(messages[1]["content"])
 
+    def manifest_fields(self, number=0):
+        messages = self.generate.await_args_list[number].args[0]
+        return messages.response_format["json_schema"]["schema"]["properties"]
+
+    def test_personal_tracker_constrains_local_actions_and_repairs_unconstrained_output(self):
+        plan = {"mode": "draft", "message": "Track favorite titles.", "files": list(FILES),
+                "title": "My Favorites", "actions": [], "bindings": []}
+        invented = plan | {"actions": [{"id": "add", "tool": "add_book"}]}
+        markup = '<input id="title"><button id="add">Add</button>'
+        script = ("document.querySelector('#add').addEventListener('click', () => "
+                  "nex.saveState({title: document.querySelector('#title').value}))")
+        for question in ("A page for favorite book tracking.", "Make a shelf where I can add novels I love."):
+            with self.subTest(question=question):
+                doc, _ = self.draft(question, [invented, plan, {"source": markup},
+                                               {"source": CSS}, {"source": script}])
+                for number in (0, 1):
+                    self.assertEqual(self.manifest_fields(number)["actions"], {"const": []})
+                    self.assertEqual(self.step(number)[1]["question"], question)
+                self.assertIn("nex.saveState", self.step(1)[1]["validation_error"])
+                self.assertEqual(self.step(-1)[1]["contracts"], {})
+                self.assertEqual((doc["html"], doc["javascript"]), (markup, script))
+                self.assertEqual((doc["bindings_json"], doc["actions_json"]), ("[]", "[]"))
+
+    def test_unavailable_action_can_be_retained_but_not_added(self):
+        action = {"id": "send", "tool": "send_email"}
+        original = DOC | {"html": HTML, "actions_json": json.dumps([action])}
+        plan = PLAN | {"files": ["css"], "actions": [action]}
+        rejected = plan | {"actions": [action, action | {"id": "another"}]}
+        doc, _ = self.draft("Give it more contrast.", [rejected, plan, {"source": CSS}], doc=original)
+        self.assertEqual(self.step(0)[1]["action_tools"], {})
+        self.assertEqual(self.manifest_fields()["actions"]["items"]["properties"]["tool"]["enum"], ["send_email"])
+        self.assertIn("validation_error", self.step(1)[1])
+        self.assertEqual(json.loads(doc["actions_json"]), [action])
+
     def test_local_manifest_without_optional_brief_keeps_model_design_and_request(self):
         question = "Create a personal reading list with a title field and an Add button."
         plan = {"mode": "draft", "message": "Store book titles in Page state.", "files": list(FILES),
@@ -114,6 +148,9 @@ class PageAuthorTests(unittest.TestCase):
             dispatch.assert_not_called()
         self.assertEqual(json.loads(doc["bindings_json"]), [binding])
         self.assertEqual(set(self.step(0)[1]["action_tools"]), {"send_email"})
+        self.assertEqual(self.manifest_fields()["actions"]["items"]["properties"]["tool"]["enum"], ["send_email"])
+        offered = self.manifest_fields()["bindings"]["items"]["properties"]["source"]["enum"]
+        self.assertEqual(offered, sorted(self.step(0)[1]["sources"]))
         self.assertIn("to", self.step(3)[1]["contracts"]["send_email"]["fields"])
         self.assertNotIn("fixture-token", str(self.generate.await_args_list))
         self.assertNotIn("access_token", str(self.generate.await_args_list))
