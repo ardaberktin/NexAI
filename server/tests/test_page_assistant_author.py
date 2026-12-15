@@ -60,6 +60,7 @@ class PageAuthorTests(unittest.TestCase):
                     self.assertEqual(self.step(number)[1]["question"], question)
                 self.assertIn("nex.saveState", self.step(1)[1]["validation_error"])
                 self.assertEqual(self.step(-1)[1]["contracts"], {})
+                self.assertEqual(self.step(-1)[1]["html_ids"], ["add", "title"])
                 self.assertEqual((doc["html"], doc["javascript"]), (markup, script))
                 self.assertEqual((doc["bindings_json"], doc["actions_json"]), ("[]", "[]"))
 
@@ -147,6 +148,15 @@ class PageAuthorTests(unittest.TestCase):
                 self.assertEqual(repair["related_files"]["html"], fields)
                 self.assertIn("inline inputs", repair["validation_error"])
                 self.assertEqual(doc["javascript"], script)
+
+    def test_script_edit_receives_ids_even_from_the_middle_of_a_long_existing_body(self):
+        html = "<main>" + "x" * 2000 + '<input id="entry"/>' + "y" * 2000 + "</main>"
+        doc = DOC | {"html": html}
+        self.draft("Focus the input.", [PLAN | {"files": ["javascript"]},
+                                       {"source": "document.getElementById('entry').focus()"}], doc=doc)
+        step = self.step(1)[1]
+        self.assertIn("omitted", step["related_files"]["html"])
+        self.assertEqual(step["html_ids"], ["entry"])
 
     def test_invalid_markup_still_requires_repair(self):
         for source in ("<script>onlyCode()</script>", "<iframe></iframe>", "<body><button onclick='f()'>Go</button>",
