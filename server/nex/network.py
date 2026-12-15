@@ -2,6 +2,7 @@ import base64
 import fcntl
 import hashlib
 import ipaddress
+import socket
 import ssl
 import subprocess
 import tempfile
@@ -11,6 +12,30 @@ from pathlib import Path
 TAILNET = ipaddress.IPv4Network("100.64.0.0/10")
 TAILSCALE_INTERFACE = "tailscale0"
 CLIENT_PORT = 8765
+
+
+@dataclass(frozen=True)
+class InterfaceBinding:
+    name: str
+    index: int
+
+    @classmethod
+    def bind(cls, listener, name):
+        index = socket.if_nametoindex(name)
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, name.encode() + b"\0")
+        return cls(name, index)
+
+    def replacement_ready(self, address):
+        try:
+            if socket.if_nametoindex(self.name) == self.index:
+                return False
+            # Tailscale can create the replacement interface before assigning its IP.
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                self.bind(probe, self.name)
+                probe.bind((address, 0))
+        except OSError:
+            return False
+        return True
 
 
 @dataclass(frozen=True)

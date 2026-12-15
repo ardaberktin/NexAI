@@ -86,6 +86,11 @@ struct WorkspaceChatView: View {
 
     private var chatStatus: some View {
         VStack(spacing: 0) {
+            #if os(iOS)
+            if model.serverProfile != nil && !privacy.connected {
+                PrivateInbox(model: model, privacy: privacy)
+            }
+            #endif
             ChatStudio(model: model, privacy: privacy, sending: chat.sending, showingActivity: $showingActivity)
             if model.workspaceFeatureEnabled(.activities) {
                 RecordingChatActivity(model: model, capture: model.capture, open: openActivities)
@@ -101,7 +106,7 @@ struct WorkspaceChatView: View {
                              latestRequestState: messages.last?.failure?.rawValue ?? messages.last?.privateRequest?.state,
                              nextBefore: chat.olderError == nil ? chat.nextBefore : nil,
                              loadOlder: { await chat.loadOlder(model) },
-                             refresh: { if model.serverProfile != nil { await chat.load(model) } }) {
+                             refresh: { if privacy.connected { await chat.load(model) } }) {
             #if os(iOS)
             if messages.isEmpty && !chat.sending { welcome }
             #endif
@@ -150,9 +155,9 @@ struct WorkspaceChatView: View {
             #if os(iOS)
             .padding(.top, 46)
             #endif
-        } else if !chat.loaded {
+        } else if chat.isOpeningHistory(connected: privacy.connected) {
             ProgressView("Opening Chat…").frame(maxWidth: .infinity).padding(.vertical, 44)
-        } else if chat.historyError == nil {
+        } else if privacy.connected && chat.historyError == nil {
             VStack(spacing: 14) {
                 NexPortrait(size: 76)
                     .shadow(color: WorkspaceStyle.accent.opacity(0.18), radius: 16, y: 6)
@@ -165,7 +170,7 @@ struct WorkspaceChatView: View {
     }
 
     @ViewBuilder private var historyIssue: some View {
-        if let error = chat.historyError {
+        if privacy.connected, let error = chat.historyError {
             WorkspaceIssue(message: error, retry: { await chat.load(model) })
         }
     }

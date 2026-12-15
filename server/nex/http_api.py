@@ -4,7 +4,6 @@ import json
 import logging
 import math
 import re
-import socket
 import ssl
 import threading
 from datetime import UTC, datetime
@@ -30,6 +29,7 @@ from .hosted.auth import BadLogin, LoginBusy, ResetInProgress, bearer
 from .hosted.onboarding import Onboarding
 from .model_context import validated_thinking_mode
 from .models import ModelError
+from .network import InterfaceBinding
 from .personal_files import PersonalConflict, safe_line
 from .privacy import chat_settings, public, routes
 from .privacy.keys import require_session
@@ -143,12 +143,13 @@ class Server(ThreadingHTTPServer):
         self.hosted = hosted
         self.onboarding = None if admin else Onboarding(address, hosted, tls, interface)
         self.allow_peer, self.interface = allow_peer, interface
+        self.interface_binding = None
         self.slots = threading.BoundedSemaphore(22)
         super().__init__(address, self.handler or API)
 
     def server_bind(self):
         if self.interface:
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, self.interface.encode() + b"\0")
+            self.interface_binding = InterfaceBinding.bind(self.socket, self.interface)
         super().server_bind()
 
     def verify_request(self, request, client_address):

@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from ..__main__ import read_access
 from ..daybook import DayContext
 from ..hosted.reset import restart_process, workspace_lock
-from ..network import TAILSCALE_INTERFACE, TailnetEndpoint
+from ..network import TAILSCALE_INTERFACE, InterfaceBinding, TailnetEndpoint
 from ..recall_dates import time_zone
 from ..workspace_features import is_enabled, off_message
 from .access import LiveAccess, authenticate
@@ -71,6 +71,12 @@ async def lifespan(app):
 async def watch_maintenance(app, accounts):
     while True:
         await asyncio.sleep(0.5)
+        if app.state.tailnet_listener is not None:
+            binding, address = app.state.tailnet_listener
+            if binding.replacement_ready(address):
+                logging.getLogger(__name__).info("Tailscale recreated its interface. Restarting the Nex live listener.")
+                app.state.restart_for_maintenance()
+                return
         try:
             if await asyncio.to_thread(accounts.resets_pending):
                 app.state.restart_for_maintenance()
@@ -251,9 +257,9 @@ async def serve_live(ws: WebSocket, device):
 
 def main():
     with workspace_lock(DATA) as accounts:
-        run_live()
-        if accounts.resets_pending():
-            restart_process()
+        restart = run_live() or accounts.resets_pending()
+    if restart:
+        restart_process()
 
 
 def run_live():
@@ -264,15 +270,25 @@ def run_live():
         endpoint = TailnetEndpoint.current(DATA)
         options.update(ssl_certfile=str(endpoint.certificate), ssl_keyfile=str(endpoint.key))
     server = uvicorn.Server(uvicorn.Config(app, **options))
-    app.state.restart_for_maintenance = lambda: setattr(server, "should_exit", True)
+    restart = False
+
+    def request_restart():
+        nonlocal restart
+        restart = True
+        server.should_exit = True
+
+    app.state.restart_for_maintenance = request_restart
+    app.state.tailnet_listener = None
     if TEST_LOOPBACK:
         server.run()
-        return
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, TAILSCALE_INTERFACE.encode() + b"\0")
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        sock.bind((endpoint.address, PORT))
-        server.run(sockets=[sock])
+    else:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            binding = InterfaceBinding.bind(sock, TAILSCALE_INTERFACE)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind((endpoint.address, PORT))
+            app.state.tailnet_listener = binding, endpoint.address
+            server.run(sockets=[sock])
+    return restart
 
 
 if __name__ == "__main__":

@@ -20,10 +20,15 @@ struct PrivateInbox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if model.serverProfile != nil && !privacy.connected {
-                Text(privacy.error ?? "Unlock your connection to Excalibur to view private answers.")
-                    .font(.callout)
-                Button("Connect private workspace") { Task { await privacy.unlock(model) } }
-                    .disabled(privacy.authenticating)
+                if privacy.authenticating {
+                    ProgressView("Connecting to Excalibur…").controlSize(.small)
+                } else {
+                    Text(privacy.error ?? "Unlock your connection to Excalibur to view private answers.")
+                        .font(.callout)
+                    Button(privacy.error == nil ? "Connect private workspace" : "Retry connection") {
+                        Task { await privacy.unlock(model) }
+                    }
+                }
             } else if !inboxItems.isEmpty {
                 HStack {
                     Label("Private answers", systemImage: "lock.fill").font(.headline)

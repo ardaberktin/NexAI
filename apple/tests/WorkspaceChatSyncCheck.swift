@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 final class Controller {
     var snapshot = WorkspaceHistory(items: [], cursor: "empty", watch: true)
+    var historyFailure: URLError?
     var pages: [String: WorkspaceHistoryPage] = [:]
     var answer: (String) async throws -> Reply = { _ in throw URLError(.notConnectedToInternet) }
     var requestedAccess = ChatAccess.automatic
@@ -17,6 +18,7 @@ final class Controller {
 
     func workspaceHistory(chatID: String, cursor: String?, wait: Bool) async throws -> WorkspaceHistory {
         requestedChatID = chatID
+        if let historyFailure { throw historyFailure }
         return snapshot
     }
 
@@ -111,6 +113,7 @@ enum WorkspaceChatSyncCheck {
         model.snapshot = WorkspaceHistory(items: pair(requestID), cursor: "recovered", watch: true)
         await chat.load(model)
         precondition(chat.messages.count == 2 && chat.sendError == nil && chat.draft == "A new draft")
+        await checkHistoryOpening()
         await checkChatAccess()
         await checkThinkingRetry()
         await checkToolChoices()
@@ -124,6 +127,22 @@ enum WorkspaceChatSyncCheck {
         checkSpeechChunks()
         checkStudio()
         print("Chat sync, message actions, and speech chunk checks passed.")
+    }
+
+    @MainActor
+    static func checkHistoryOpening() async {
+        let model = Controller()
+        let chat = WorkspaceChat()
+        precondition(!chat.isOpeningHistory(connected: false))
+        precondition(chat.isOpeningHistory(connected: true))
+        model.historyFailure = URLError(.cannotConnectToHost)
+        await chat.load(model)
+        precondition(!chat.isOpeningHistory(connected: true) && chat.historyError != nil)
+
+        model.historyFailure = nil
+        model.snapshot = WorkspaceHistory(items: pair("reconnected"), cursor: "reconnected", watch: true)
+        await chat.load(model)
+        precondition(chat.historyError == nil && chat.messages.map(\.id) == ["q-reconnected", "a-reconnected"])
     }
 
     @MainActor

@@ -24,7 +24,7 @@ final class WorkspaceChat: ObservableObject {
     @Published private(set) var replyInsertion = 0
     @Published private(set) var messages: [WorkspaceMessage] = []
     @Published private(set) var sending = false
-    @Published private(set) var loaded = false
+    @Published private var loaded = false
     @Published private(set) var historyError: String?
     @Published private(set) var sendError: String?
     @Published private(set) var nextBefore: String?
@@ -64,6 +64,10 @@ final class WorkspaceChat: ObservableObject {
     func sendIssue(in timeline: [WorkspaceMessage]) -> String? {
         guard let sendError, let pending else { return nil }
         return timeline.contains { $0.exchangeID == pending.id && $0.failure != nil } ? nil : sendError
+    }
+
+    func isOpeningHistory(connected: Bool) -> Bool {
+        connected && !loaded
     }
 
     func timeline(unlockedInbox: [PrivateAnswer]?) -> [WorkspaceMessage] {
