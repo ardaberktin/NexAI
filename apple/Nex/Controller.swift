@@ -15,6 +15,7 @@ final class Controller: ObservableObject {
     @Published private(set) var statusUnavailable = false
     @Published var message: String?
     @Published private(set) var voiceUnrecognized = false
+    @Published var voiceReplyIssue: (id: String?, failure: ReplyFailure)?
     @Published var pending = 0
     @Published var localSpeechUnavailable = false
     @Published var language = NexLanguage.auto {
@@ -266,6 +267,7 @@ final class Controller: ObservableObject {
         pending = 0
         message = nil
         reply = nil
+        voiceReplyIssue = nil
         recognizedSpeaker = false
     }
 
@@ -373,6 +375,7 @@ final class Controller: ObservableObject {
         }
         recordingAttention.cancel()
         voiceUnrecognized = false
+        voiceReplyIssue = nil
         liveError = nil
         if let context {
             if liveConversation != nil && liveContext == context {
@@ -546,6 +549,9 @@ final class Controller: ObservableObject {
 
     private func stopLive() {
         let old = liveConversation
+        if let pending = old?.awaitingReplyID, liveContext == nil {
+            voiceReplyIssue = (pending, .interrupted)
+        }
         liveConversation = nil
         liveState = nil
         liveContext = nil
@@ -565,6 +571,7 @@ final class Controller: ObservableObject {
         recognizedSpeaker = false
         liveTranscript = nil
         reply = nil
+        voiceReplyIssue = nil
     }
 
     func endDaybookVoice(_ context: DaybookContext) {
@@ -814,6 +821,8 @@ final class Controller: ObservableObject {
                     await self.completeVoice(queued, answer: answer)
                 } else if result.state == "unrecognized" {
                     self.showUnrecognized(queued)
+                } else if result.state == "failed", queued.mode == .voice {
+                    self.voiceReplyIssue = (queued.id, .failed)
                 }
             } catch {
                 if self.api === connection, self.speakingStream == queued.id { self.speech.endAudioStream() }
@@ -829,6 +838,10 @@ final class Controller: ObservableObject {
             guard api === connection else { return }
             if clip.state == "unrecognized" {
                 showUnrecognized(clip)
+                return
+            }
+            if clip.state == "failed", clip.mode == .voice, clip.reply == nil {
+                voiceReplyIssue = (clip.id, .failed)
                 return
             }
             if let answer = clip.reply, !playing, !capture.voice, !capture.listeningForQuestion {

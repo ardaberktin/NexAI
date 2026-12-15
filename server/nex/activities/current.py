@@ -1,16 +1,12 @@
-"""Answer a direct question about the present from the latest attributed observations."""
+"""Bound fresh observations for display and authorized model use."""
 
 from datetime import UTC, datetime
 
 from ..recall_dates import time_key
-from .brand_cues import BRANDS, MENU_NAMES, interface_quote
-from .recall import FRESH, current_question, recent_periods
+from ..workspace_features import require, revision
+from .recall import FRESH, recent_periods
 
-PHRASES = {
-    "ps5": "playing on a PS5", "tv": "watching TV", "media": "watching or listening to media",
-    "livestream": "watching a livestream",
-    "conversation": "having a conversation", "housework": "doing housework",
-}
+MAX_OBSERVATIONS = 8
 
 
 def current_snapshot(store, at=None):
@@ -28,39 +24,59 @@ def current_snapshot(store, at=None):
     return {"items": items, "as_of": time_key(anchor), "fresh_for": int(FRESH.total_seconds())}
 
 
-def describe(period):
-    category, basis = period["category"], period["basis"]
-    if category == "unknown":
-        return "I couldn’t identify your activity from the latest recording."
-    if category == "speech":
-        return "I can hear speech nearby. The recording leaves your activity unclear."
-    if category == "nex":
-        return "Your latest recorded activity was a conversation with me."
-    title = period["title"]
-    phrase = PHRASES.get(category, title[:1].lower() + title[1:])
-    if basis == "Shared Mac screen":
-        return f"Your shared Mac screen suggests you’re {phrase}."
-    if basis == "Device playback":
-        return f"Active playback on your device suggests you’re {phrase}."
-    if basis == "Recorded speech":
-        detail = period["detail"]
-        if category in BRANDS and interface_quote(category, detail):
-            return f"It sounds like you’re {phrase}. I heard {MENU_NAMES[category]}."
-        return f"It sounds like you’re {phrase}. The recording picked up “{detail.rstrip('.')}.”"
-    sounds = period["detail"].removeprefix("Heard ").rstrip(".")
-    return f"It sounds like you’re {phrase}. I heard {sounds.lower()}."
+def _ordered(periods):
+    """Represent every modality before using the remaining budget on concurrent activities."""
+    groups, additional = {}, []
+    for period in sorted(periods, key=lambda item: item["ended"], reverse=True):
+        source = period["basis"] if "track" in period else "Recording"
+        if source in groups:
+            additional.append(period)
+        else:
+            groups[source] = period
+    return [*groups.values(), *additional][:MAX_OBSERVATIONS]
 
 
-def current_activity_reply(store, query, language, asked_at=None, *, exclude=None):
-    if language != "en" or not current_question(query):
-        return None
-    periods = sorted(recent_periods(store, asked_at or datetime.now(UTC), exclude),
-                     key=lambda period: period["ended"], reverse=True)
-    observed = ([p for p in periods if p["category"] not in ("unknown", "speech")]
-                or [p for p in periods if p["category"] == "speech"][:1] or periods[:1])
-    by_category = {}
-    for period in observed:
-        by_category.setdefault(period["category"], period)
-    text = " ".join(map(describe, by_category.values())) or "I don’t have a recent recording to tell what you’re doing."
-    return {"text": text, "language": language, "sources": [p["id"] for p in by_category.values()],
-            "engine": "archive_search"}
+def _observation(period, at):
+    item = {key: period[key] for key in ("device", "basis", "category", "confidence", "title")}
+    item["seconds_before_request"] = round((at - datetime.fromisoformat(period["ended"])).total_seconds(), 1)
+    if detail := period["detail"]:
+        item["text"] = detail[:240]
+    if sounds := period["sounds"]:
+        item["sounds"] = sounds[:6]
+    return item
+
+
+def _camera_modes(store, at):
+    """A recording lease is evidence of capture authorization only, never a visual observation."""
+    stamp = at.timestamp()
+    with store.connect() as db:
+        require(db, "activities")
+        rows = db.execute(
+            """SELECT DISTINCT mode FROM camera_sessions WHERE epoch=? AND started<=? AND expires>?
+               AND (stopped IS NULL OR stopped>?) ORDER BY mode""",
+            (revision(db, "activities"), stamp, stamp, stamp),
+        )
+        return [row["mode"] for row in rows]
+
+
+def current_evidence(store, at, *, exclude=None, category=None):
+    periods = recent_periods(store, at, exclude)
+    observer = getattr(store, "camera_observer", None)
+    if observer and not any(period["basis"] == "Camera" for period in periods):
+        # Join only an already-authorized capture made before the question.
+        observer.wait_for_sample(at, timeout=3)
+        periods = recent_periods(store, at, exclude)
+    if category:
+        periods = [period for period in periods if period["category"] == category]
+    selected = _ordered(periods)
+    data = {
+        "mode": "current",
+        "status": "ok" if selected else "no_recent_observation",
+        "observations": [_observation(period, at) for period in selected],
+    }
+    modes = _camera_modes(store, at)
+    if modes and not any(item["basis"] == "Camera" for item in selected):
+        data["camera_modes_at_request"] = modes
+    if category:
+        data["category_filter"] = category
+    return data, [period["id"] for period in selected]

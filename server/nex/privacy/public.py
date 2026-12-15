@@ -1,28 +1,27 @@
 """Model-directed public Chat and recorded voice with private handoff and replay."""
 import asyncio
 import json
-from dataclasses import asdict, replace
-from datetime import datetime
+from dataclasses import asdict
 from functools import partial
 
 from .. import chat_threads
+from ..chat_delivery import save_failure
 from ..conversation.access import can_preflight, needs_unlock
 from ..conversation.chat_tools import ChatTools
-from ..conversation.clock import DeviceClock, time_basis
+from ..conversation.clock import DeviceClock
 from ..conversation.goal_context import routing_titles, with_goal_state
-from ..conversation.plan import validated
 from ..conversation.reply import reply, spoken_text
 from ..conversation.sync import execute, generator, make_turn, select
 from ..live.sentence_playback import SentencePlayback
 from ..live.weather_location import Coordinates
-from ..personal_learning import enqueue_context
-from ..store import now
 from . import chat_settings
 from .chat_recall import recall_chat
 from .chat_topics import TopicCheckUnavailable, match_topic
 from .continuation import current_private_exchange
+from .failed_routing import retry_scope, retry_unrouted, save_unrouted
 from .goal_update_context import resolve_update
 from .keys import validate_session
+from .public_replay import begin_public, cached_public, restore_plan, save_public
 from .requests import queue, request_notice, resolve
 from .voice import with_approval_notice
 
@@ -50,7 +49,7 @@ def answer(assistant, state, identifier, device, text, preference, zone, *, jour
         if lookup_only:
             return None
         status = reply(turn, "", plan.error)
-        return status | {"public_voice": True} if spoken else status
+        return status | {"public_voice": True, "routing_failed": True} if spoken else status
     private = needs_unlock(turn, plan, force)
     if lookup_only and (private or not can_preflight(plan)):
         return None
@@ -71,7 +70,7 @@ def answer(assistant, state, identifier, device, text, preference, zone, *, jour
     return result | {"public_voice": True} if spoken else result
 
 
-def previous_private(store, turn, session, location, ask_location, lookup_only):
+def previous_private(store, turn, session, location, ask_location, lookup_only, scope):
     state = store.privacy
     with state.transaction() as db:
         if session:
@@ -83,8 +82,15 @@ def previous_private(store, turn, session, location, ask_location, lookup_only):
     if row is None:
         return None
     data = json.loads(row["payload"])
-    if (row["device"], data["text"], data.get("asked_at"), data.get("chat_id", "main")) != (
-            turn.device, turn.text, None, turn.chat_id):
+    if "retry_scope" in data:
+        if lookup_only:
+            return {}
+        if not session or turn.journal:
+            raise ValueError("Retry this question in the original unlocked chat.")
+        retry_unrouted(state, turn, session, scope)
+        return None
+    if (not data.get("private_chat") and data.get("asked_at") is not None) or (
+            row["device"], data["text"], data.get("chat_id", "main")) != (turn.device, turn.text, turn.chat_id):
         raise ValueError("This question ID belongs to another exchange.")
     if data.get("journal") != (asdict(turn.journal) if turn.journal else None):
         raise ValueError("This question ID belongs to a different Daybook selection.")
@@ -95,48 +101,6 @@ def previous_private(store, turn, session, location, ask_location, lookup_only):
         return location_request(turn)
     coordinates = Coordinates.for_turn(turn.id, location) if location is not None and data.get("needs_location") else None
     return coordinates, data
-
-
-def cached_public(store, turn):
-    with store.connect() as db:
-        if db.execute("SELECT 1 FROM retired_exchanges WHERE id=?", (turn.id,)).fetchone():
-            raise ValueError("This exchange was removed.")
-        row = db.execute("SELECT p.*,q.chat_id FROM public_chat p JOIN memory q ON q.id='q-'||p.id "
-                         "WHERE p.id=?", (turn.id,)).fetchone()
-        if row:
-            if (row["device"], row["question"], row["chat_id"]) != (turn.device, turn.text, turn.chat_id):
-                raise ValueError("This question ID belongs to another exchange.")
-            return json.loads(row["result"]) if row["result"] else None
-        if db.execute("SELECT 1 FROM memory WHERE id IN (?,?)", ("q-" + turn.id, "a-" + turn.id)).fetchone():
-            raise ValueError("This question ID belongs to an archived exchange.")
-    return None
-
-
-def save_public(store, turn, result, *, pending=False, learn=False):
-    with store.connect() as db:
-        db.execute("BEGIN IMMEDIATE")
-        db.execute("INSERT INTO public_chat VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET result=excluded.result",
-                   (turn.id, turn.device, turn.text, json.dumps(result)))
-        store.add_memory(db, "q-" + turn.id, now(), "question", turn.device, turn.text, chat_id=turn.chat_id)
-        if not pending:
-            store.add_memory(db, "a-" + turn.id, now(), "answer", turn.device, result["text"],
-                             result["sources"], result["engine"], chat_id=turn.chat_id)
-            if learn:
-                enqueue_context(db, "q-" + turn.id, "dialogue", turn.text, now())
-
-
-def restore_plan(turn, saved):
-    turn.started = datetime.fromisoformat(saved["started"]) if saved.get("started") else turn.started
-    turn.resolved_language = saved.get("language")
-    turn.device_clock = DeviceClock.read(saved.get("device_clock"))
-    turn.time_basis = time_basis(saved)
-    turn.recalled_chat = saved.get("recalled_chat")
-    turn.thinking_mode = saved.get("thinking_mode")
-    turn.tool_modes = ChatTools.read(saved.get("tool_modes"))
-    turn.private_tools = frozenset(saved.get("private_tools", ()))
-    turn.thinking = saved.get("thinking", turn.thinking)
-    return replace(validated(saved["pending_tools"], modes=turn.tool_modes), clarify=bool(saved.get("clarify")),
-                   clarification_tool=saved.get("clarification_tool", ""))
 
 
 def plan_chat(assistant, turn, saved, session, *, force, defaults, lookup_only):
@@ -202,7 +166,9 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
                      device_clock=clock, attachments=tuple(attachments or ()), agent_loop=bool(agent_loop),
                      thinking=thinking, thinking_mode=thinking_mode, chat_id=chat_id,
                      tool_modes=modes, private_reply=private_reply)
-    existing = previous_private(store, turn, session, location, ask_location, lookup_only)
+    # Snapshot the original options before planning can resolve thinking and goal context.
+    scope = retry_scope(turn, force, standard, after_goal_update)
+    existing = previous_private(store, turn, session, location, ask_location, lookup_only, scope)
     if existing is not None:
         if isinstance(existing, tuple):
             coordinates, data = existing
@@ -224,17 +190,29 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
     if force and not preferences["enabled"] and not (private_reply or journal):
         return None if lookup_only else reply(turn, "", "private_chat_disabled")
     defaults = preferences if preferences["enabled"] and not standard else {}
-    # previous_private has validated the session before any goal content is read.
-    if (after_goal_update and session and not (saved or lookup_only or journal)
-            and not resolve_update(assistant, turn, after_goal_update)):
+
+    def routing_failed():
+        if lookup_only:
+            return None
+        if session and not (journal or saved):
+            save_unrouted(store.privacy, identifier, device, text, turn.started.isoformat(), chat_id=chat_id,
+                          retry=scope, session=session)
         return reply(turn, "", "model_unavailable")
+
+    # previous_private has validated the session before any goal content is read.
     try:
+        if (after_goal_update and session and not (saved or lookup_only or journal)
+                and not resolve_update(assistant, turn, after_goal_update)):
+            return routing_failed()
         plan, private, rule = plan_chat(assistant, turn, saved, session, force=force, defaults=defaults,
                                         lookup_only=lookup_only)
     except TopicCheckUnavailable:
-        return None if lookup_only else reply(turn, "", "model_unavailable")
+        return routing_failed()
+    except Exception:
+        routing_failed()
+        raise
     if plan.error == "model_unavailable":
-        return None if lookup_only else reply(turn, "", plan.error)
+        return routing_failed()
     if lookup_only and (private or not can_preflight(plan)):
         return None
     coordinates = Coordinates.for_turn(identifier, location) if plan.location and location is not None else None
@@ -243,40 +221,35 @@ def chat(assistant, identifier, device, text, preference, zone, *, journal=None,
         # Tool authorization and the user's Chat privacy choice are independent.
         if force and preferences["enabled"]:
             rule = "reply" if private_reply else "manual"
+        # Preserve the question's time across planning, delayed approval and retry.
         result = handoff(assistant, turn, plan, session=session, coordinates=coordinates, defer=bool(session and ask),
+                         asked_at=turn.started.isoformat(),
                          typed_chat=True, private_message=bool(rule), privacy_rule=rule)
         if ask and session:
             return location_request(turn)
         if followups:
             followups.remember_private(store.privacy, device, session, identifier, text, plan.tools, chat_id=chat_id)
         return result
-    if not saved and not lookup_only:
-        pending = {"pending_tools": plan.tools, "started": turn.started.isoformat(), "language": turn.language}
-        if turn.thinking is not None:
-            pending["thinking"] = turn.thinking
-        if turn.thinking_mode is not None:
-            pending["thinking_mode"] = turn.thinking_mode
-        if turn.private_tools:
-            pending["private_tools"] = sorted(turn.private_tools)
-        if turn.tool_modes.overrides:
-            pending["tool_modes"] = turn.tool_modes.overrides
-        if turn.device_clock is not None:
-            pending["device_clock"] = asdict(turn.device_clock)
-        if turn.time_basis != "supplied":
-            pending["time_basis"] = turn.time_basis
-        if turn.recalled_chat is not None:
-            pending["recalled_chat"] = turn.recalled_chat
-        if plan.clarify:
-            pending["clarify"] = True
-        if plan.clarification_tool:
-            pending["clarification_tool"] = plan.clarification_tool
-        save_public(store, turn, pending, pending=True)
+    return shared_chat(assistant, turn, plan, saved, ask, coordinates, session, followups, lookup_only=lookup_only)
+
+
+def shared_chat(assistant, turn, plan, saved, ask, coordinates, session, followups, *, lookup_only):
+    store = assistant.store
+    if not lookup_only:
+        begin_public(store, turn, plan, saved)
     if ask:
         return location_request(turn)
-    result = execute(assistant, turn, plan, coordinates=coordinates)
+    try:
+        result = execute(assistant, turn, plan, coordinates=coordinates)
+    except Exception:
+        if not lookup_only:
+            save_failure(store, turn.id, "reply_failed")
+        raise
     if not result["text"]:
+        if not lookup_only:
+            save_failure(store, turn.id, result["engine"])
         return result
     save_public(store, turn, result, learn=bool(session and not lookup_only))
     if followups:
-        followups.remember(device, session, identifier, text, result, tools=plan.tools, chat_id=chat_id)
+        followups.remember(turn.device, session, turn.id, turn.text, result, tools=plan.tools, chat_id=turn.chat_id)
     return result

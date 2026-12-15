@@ -9,7 +9,8 @@ from ..store import normalized, query_terms
 from ..tool_dates import clock_bounds, date_selection, local_bounds
 from ..workspace_features import is_enabled
 from .insights import confirmed_passages, durations
-from .timeline import activity_passage, timeline
+from .observations import samples
+from .timeline import activity_passage, clipped_rows, public_clip, timeline
 
 ACTION = (r"(?:doing|do|done|watch(?:ing|ed)?|play(?:ing|ed)?|scroll(?:ing|ed)?|us(?:e|ing|ed)|"
           r"listen(?:ing|ed)?|work(?:ing|ed)? on|spend(?:ing)?|spent|on (?:my |the )?"
@@ -40,13 +41,26 @@ def activity_question(query):
     return current_question(query) or bool(PERSONAL_ACTIVITY.search(normalized(query)))
 
 
-def recent_periods(store, anchor, exclude):
+def _recent_samples(store, anchor, exclude):
+    # Keep each source ID and its evidence together. The history timeline folds
+    # adjacent clips and may retain the first clip's sounds across that span.
     bounds = time_key(anchor - FRESH), time_key(anchor)
-    periods = timeline(store, bounds, exclude=exclude, as_of=anchor)["items"]
+    for row, start, end in clipped_rows(store, bounds, exclude, anchor):
+        if row["category"] is None:
+            if row["sounds"] is None:
+                continue
+            # A new transcript can invalidate a label before reclassification finishes.
+            row = dict(row, category="unknown", basis="sound", title=None, detail="")
+        yield public_clip(row, time_key(start), time_key(end))
+    yield from samples(store, bounds, exclude=exclude, as_of=anchor)
+
+
+def recent_periods(store, anchor, exclude):
     # Each microphone is one stream. Cameras can see multiple simultaneous activities.
     latest = {}
-    for item in periods:
-        key = item["device"], item.get("track")
+    for item in _recent_samples(store, anchor, exclude):
+        # Owner corrections of microphone clips are stored as samples on the same track.
+        key = item["device"], item.get("basis") if "track" in item else "Recording", item.get("track", "")
         group = latest.setdefault(key, [])
         if not group or item["ended"] > group[0]["ended"]:
             latest[key] = [item]

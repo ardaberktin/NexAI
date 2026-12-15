@@ -39,10 +39,37 @@ enum LiveThinkingCheck {
         let legacy = Reply(text: "Earlier answer.", language: "en", sources: [], engine: "local_model")
         precondition(legacy.voiceText == legacy.text)
         let gated = Reply(text: "Hidden.", language: "en", sources: [], engine: "private_request", spokenText: "Hidden.")
-        precondition(gated.voiceText.isEmpty)
+        precondition(gated.voiceText.isEmpty && gated.failure == nil)
+        let blank = Reply(text: "  ", language: "en", sources: [], engine: "unknown")
+        precondition(blank.failure == .failed && blank.voiceText.isEmpty)
+        let failed = Reply(text: "", language: "en", sources: [], engine: "model_unavailable", spokenText: "Partial")
+        precondition(failed.failure == .modelUnavailable && failed.statusMessage != nil && failed.voiceText.isEmpty)
         let stream = #"{"kind":"speech","speech_complete":true}"#
         let event = try decoder.decode(VoiceStreamEvent.self, from: Data(stream.utf8))
         precondition(event.speechComplete == true)
+    }
+
+    static func checkMediaDuringReply() {
+        let audio = Data([0, 1, 2, 3])
+        let silence = Data(count: audio.count)
+        var idle = LiveConversation.Delivery()
+        precondition(!idle.finishPendingReply(playing: false))
+        precondition(idle.audioForServer(audio) == audio)
+        precondition(idle.finishPendingReply(playing: true) && idle.audioForServer(audio) == silence)
+        var active = LiveConversation.Delivery()
+        active.accept("current")
+        active.delivered("earlier")
+        precondition(active.awaitingReplyID == "current" && active.audioForServer(audio) == audio)
+        precondition(active.finishPendingReply(playing: false))
+        precondition(active.endAfterPlayback && active.audioForServer(audio) == silence)
+        active.delivered("current")
+        precondition(active.awaitingReplyID == nil && !active.finishPendingReply(playing: false))
+        precondition(active.audioForServer(audio) == silence)
+
+        var named = LiveConversation.Delivery(namedOverMedia: true)
+        precondition(named.endAfterPlayback && named.audioForServer(audio) == silence)
+        named.accept("opening")
+        precondition(named.awaitingReplyID == "opening" && named.audioForServer(audio) == silence)
     }
 
     @MainActor
@@ -76,6 +103,7 @@ enum LiveThinkingCheck {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         try checkInvitation(start, decoder: decoder)
         try checkSpokenReplies(decoder)
+        checkMediaDuringReply()
         for welcome in [#"{"kind":"ready"}"#, #"{"kind":"ready","thinking_mode_supported":true}"#] {
             let event = try decoder.decode(LiveConversation.Event.self, from: Data(welcome.utf8))
             let supported = event.thinkingModeSupported == true

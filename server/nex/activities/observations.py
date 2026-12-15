@@ -30,7 +30,8 @@ def camera_context(store, observed):
         clips = db.execute(
             """SELECT a.started,r.transcript,a.audio_context,a.sounds,a.category,a.title,a.device_context
                FROM recordings r JOIN activity_clips a ON a.recording_id=r.id
-               WHERE r.started BETWEEN ? AND ? ORDER BY r.started DESC LIMIT 4""", bounds,
+               WHERE r.started BETWEEN ? AND ? AND julianday(r.started)+r.duration/86400.0<=julianday(?)
+               ORDER BY r.started DESC LIMIT 4""", (*bounds, end),
         )
         prior = db.execute(
             "SELECT ended,category,title,confidence FROM activity_samples WHERE ended BETWEEN ? AND ? "

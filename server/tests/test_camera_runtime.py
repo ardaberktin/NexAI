@@ -54,7 +54,18 @@ class DedicatedCameraTests(unittest.IsolatedAsyncioTestCase):
         process.terminate.assert_called_once()
         process.wait.assert_awaited_once()
 
-    async def test_interruption_during_launch_never_orphans_a_process(self):
+    async def test_foreground_work_does_not_starve_the_dedicated_worker(self):
+        with patch.object(self.camera, "acquire", return_value=self.camera.client):
+            self.dialogue.enter()
+            self.dialogue.priority.text_activity(1)
+            async with self.dialogue.background_slot:
+                self.assertEqual(await vision_text(self.dialogue, [], 100, camera=self.camera), "output")
+            self.dialogue.complete.assert_awaited_once_with(self.camera.client, [], 100, temperature=0, thinking=False)
+            self.camera.client.get.return_value = Mock(is_success=False)
+            self.assertEqual(await vision_text(self.dialogue, [], 100, camera=self.camera), "")
+            self.dialogue.mac.get.assert_not_awaited()
+
+    async def test_voice_start_during_launch_does_not_discard_the_observation(self):
         self.create_assets()
         starting, release = asyncio.Event(), asyncio.Event()
         process = SimpleNamespace(returncode=None, wait=AsyncMock(), terminate=Mock())
@@ -69,7 +80,7 @@ class DedicatedCameraTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(starting.wait(), 1)
             self.dialogue.enter()
             release.set()
-            self.assertEqual(await asyncio.wait_for(task, 1), "")
+            self.assertEqual(await asyncio.wait_for(task, 1), "output")
             await self.camera.close()
         process.terminate.assert_called_once()
         self.assertIsNone(self.camera.process)

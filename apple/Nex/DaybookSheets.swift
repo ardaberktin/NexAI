@@ -50,7 +50,9 @@ struct DaybookConversationSheet: View {
             if let transcript = recording.transcript {
                 Text(transcript).textSelection(.enabled)
             }
-            if let reply = recording.reply {
+            if let failure = recording.reply?.failure {
+                ChatReplyIssue(failure: failure)
+            } else if let reply = recording.reply {
                 Label("Nex", systemImage: "waveform").font(.caption.weight(.semibold))
                 MessageBody(reply.text)
             }
@@ -153,6 +155,8 @@ struct DaybookAskSheet: View {
             PrivateAnswerActions(item: item, model: model, privacy: privacy, allowsDismissal: true) { id in
                 pageDraft = PageEditorTarget(id: id, creating: false)
             }
+        } else if live, let failure = model.reply?.failure {
+            ChatReplyIssue(failure: failure)
         } else if let answer = live ? model.reply : response?.reply {
             message(answer.text, sources: answer.sources)
         }

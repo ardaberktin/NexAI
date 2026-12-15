@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from .chat_delivery import start_reply
 from .conversation_recall import time_key
 from .personal_learning import enqueue_context
 from .store import Store, now
@@ -16,6 +17,7 @@ def read_result(db, row):
 def save_spoken_question(store, identifier, device, started, text):
     with store.connect() as db:
         store.add_memory(db, "q-" + identifier, time_key(started), "question", device, text)
+        start_reply(db, identifier)
 
 
 def attach_reply(store, db, row, reply):

@@ -62,6 +62,7 @@ extension AppPrivacy {
         let fetch = inboxFetch
         let result: Inbox
         let query = [URLQueryItem(name: "threads", value: "1"),
+                     URLQueryItem(name: "failures", value: "1"),
                      URLQueryItem(name: "avatar_revision", value: String(model.picture.revision))]
         do { result = try await api.get("/v1/privacy/inbox", query: query) }
         catch {

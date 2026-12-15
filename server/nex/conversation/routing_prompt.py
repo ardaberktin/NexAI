@@ -15,7 +15,7 @@ GENERAL_CAPABILITIES = {
 }
 DEDICATED_WORKFLOWS = {
     "answer", "clarify", "clock", "schedule", "recurring", "check_in", "mail_watch", "mail_check_and_watch", "document",
-    "edit", "delete", "manage", "complete", "keep", "inspect", "pause", "resume", "pages",
+    "edit", "delete", "manage", "complete", "keep", "inspect", "pause", "resume", "pages", "current_activity",
 }
 GOAL_MANAGEMENT = {"edit", "delete", "complete", "keep", "manage", "inspect", "pause", "resume"}
 
@@ -133,8 +133,11 @@ calendar = the named Google Calendar service. ticktick = the named TickTick serv
 gmail = read or summarize existing emails, including an individual message named by its topic.
 archive = search the user's recordings or prior conversations by topic.
 age = calculate the user's age. past_questions = quote what the user previously asked.
-activities = read sensor observations, time spent, confirmed habit logs and foods, or what happened during a stated
-time interval. Only private observations can establish those facts. daybook = read a journal entry.
+current_activity = check what the user is doing now, what is visible on a camera or audible nearby.
+Select alone for a present observation, even without a named sensor. Only fresh private observations can
+establish this. A conversation, saved focus, calendar or earlier activity cannot establish it.
+activities = read past observations, time spent, confirmed habit logs and foods, or combine activity
+observations with other tools. daybook = read a journal entry.
 memory = read saved facts, preferences, or current focus. save_memory = store a stated fact or preference.
 weather_city = change or forget the saved weather city. screen = inspect the shared Mac screen.
 clock = start, list, or cancel timers and alarms, including a request to wake the user.

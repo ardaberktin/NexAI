@@ -8,7 +8,7 @@ from .requests import approve, finish, inbox, resolve
 from .state import AccessDenied, digest
 
 
-def route(api, method, path, device, problem, *, threads=False, avatar_revision=None):
+def route(api, method, path, device, problem, *, threads=False, failures=False, avatar_revision=None):
     state = api.privacy
     client = api.client_identity
     token = api.headers.get("X-Nex-Workspace", "")
@@ -43,7 +43,7 @@ def route(api, method, path, device, problem, *, threads=False, avatar_revision=
                        (time() + SESSION_SECONDS, digest(token)))
         return {"ok": True}
     if method == "GET" and path == "inbox":
-        return inbox(state, api.app.store, threads=threads,
+        return inbox(state, api.app.store, threads=threads, failures=failures,
                      avatar_revision=avatar_revision if device in ("mac", "iphone") else None)
     if method == "POST" and path in {"approve", "resolve"}:
         data = api.object(2500)

@@ -62,6 +62,7 @@ from .reply_instructions import (
     VERIFY_GOAL_STATUS,
     VERIFY_UNSAVED_GOAL,
     WRITE,
+    WRITE_CURRENT_ACTIVITY,
     WRITE_GOAL,
     WRITE_GOAL_CLARIFICATION,  # noqa: F401 -- used by existing conversation fixtures
     WRITE_GOAL_FORMAT,
@@ -212,6 +213,14 @@ async def _run_tool(store, turn, plan, tool, generate, private, coordinates, wri
         return await connected_evidence(store, turn, tool, generate, writes, evidence, taint=taint)
     if name == "clock" and private:
         return Evidence(await clock_call(store, turn, tool, generate), engine="clock")
+    if name == "activities" and private and "mode" not in tool:
+        # A legacy plan may lack a scope. Let the same activity planner recover it.
+        from .activity_planning import plan_activities
+
+        scoped = await plan_activities(turn, turn.prompt(planning=True), generate)
+        if scoped.error:
+            return Evidence({"status": "model_unavailable"})
+        tool, = scoped.tools
     result = await asyncio.to_thread(fetch, store, turn, tool, private=private, coordinates=coordinates)
     taint.mark(name)
     return result
@@ -533,9 +542,11 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
                          "A change in availability needs a new request.")
     if "weather" in evidence:
         instructions += "\n" + WRITE_WEATHER
-    if isinstance(activity := current_tools.get("activities"), dict) and activity.get("status") == "no_recent_observation":
-        instructions += ("\nThere is no recent sensor observation for this activity request. Explain that the "
-                         "current activity is unknown. Earlier observations and the clock cannot identify it.")
+    if isinstance(activity := current_tools.get("activities"), dict) and activity.get("mode") == "current":
+        if evidence.keys() == {"activities"} and not clarify and turn.recalled_chat is None:
+            instructions = WRITE_CURRENT_ACTIVITY
+        else:
+            instructions += "\n" + WRITE_CURRENT_ACTIVITY
     if "agenda" in evidence and current_tools["agenda"].get("unavailable_sources"):
         instructions += ("\nInclude the available agenda items with their times. Identify every unavailable_source "
                          "and tell the user which part of their schedule could not be checked.")
@@ -707,16 +718,19 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None, s
         evidence = await collect(store, turn, plan, generate, private, coordinates)
     except ThinkingUnavailable:
         return reply(turn, "", "model_unavailable")
-    if any(item.data.get("status") == "model_unavailable" for name, item in evidence.items()
-           if name in {"clock", "create_pdf", "manage_goal", "skill", "goal", "pages"}):
+    model_tools = {"activities", "clock", "create_pdf", "manage_goal", "skill", "goal", "pages"}
+    if any(isinstance(item.data, dict) and item.data.get("status") == "model_unavailable"
+           for name, item in evidence.items() if name in model_tools):
         return reply(turn, "", "model_unavailable")
     engine = next(iter(evidence.values())).engine if len(evidence) == 1 else "local_model"
     # Web citation numbers correspond to the original ordered page list.
     ordered = sorted(evidence, key=lambda name: name != "web")
     sources = [source for name in ordered if not turn.private_chat or name != "web" for source in evidence[name].sources]
     preferences = await asyncio.to_thread(owner_preferences, store) if private else ""
+    current_only = (evidence.keys() == {"activities"} and isinstance(evidence["activities"].data, dict)
+                    and evidence["activities"].data.get("mode") == "current")
     active_memory = (await asyncio.to_thread(ActiveMemory(store).context_bundle, turn.text)
-                     if private and not turn.spoken and not turn.journal else None)
+                     if private and not turn.spoken and not turn.journal and not current_only else None)
     verify_actions = "gmail" in evidence or (turn.private_chat and not evidence)
     if evidence.keys() & {"goal", "manage_goal", "gmail"}:
         generate = direct_generation(generate)

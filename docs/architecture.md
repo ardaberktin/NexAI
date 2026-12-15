@@ -97,6 +97,17 @@ The iPhone tray and Mac sidebar use the same account directory. Each typed turn,
 
 The workspace chat controls remove conversation text from history, search, replay results and the private inbox. The server keeps retired exchange IDs to reject retries. Main chat remains available after a clear. Previously displayed goal updates and recorded voice cards leave the timeline while their original goals, files, alarms, recordings and transcripts remain in the workspace. New updates still appear.
 
+If an approved shared question fails, its user row carries an optional `failure_code` in both history formats.
+The status changes the sync cursor without creating a reply, citation, learning event or spoken message.
+A missing answer older than five minutes is shown as interrupted if the writer left no status. Retrying a
+pending typed turn reuses its saved plan. Completed replies supersede failures even across page boundaries.
+
+Accepted questions that fail before a disclosure decision stay in the protected inbox as failed items.
+Updated clients request `failures=1` on the unlocked inbox to receive these `routing_failed` items. Older
+clients would permanently hide a later shared answer with the same ID. A retry of an unexecuted typed
+question requires the original sender, chat, text and options. A failed private operation that reached
+execution keeps its receipt and cannot be dispatched again by resending the same ID.
+
 ## Source boundaries
 
 The server ships its Python package, tests and deployment examples. The Apple source ships a single Xcode project for three apps with shared Swift sources, plus a local Swift package with upstream dependencies. They interoperate over documented-in-code HTTP and live protocols. Keep wire compatibility and coordinate releases when those interfaces change. Build each component in isolation to verify a new dependency has landed in the right archive.

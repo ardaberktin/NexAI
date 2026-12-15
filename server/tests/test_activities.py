@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from conversation_fixtures import model
 from nex.activities.brand_cues import journal_speech
-from nex.activities.current import current_activity_reply, current_snapshot
+from nex.activities.current import current_evidence, current_snapshot
 from nex.activities.jobs import ActivityJobs, record_screen
 from nex.activities.recall import activity_evidence, activity_question
 from nex.activities.recognition import Observation, from_sounds, interpret
@@ -332,13 +332,13 @@ class ActivityTests(unittest.TestCase):
         asyncio.run(worker.analyze(self.jobs.next(), False))
         dialogue.background_text.assert_awaited_once()
         at = self.start + timedelta(seconds=14)
-        reply = current_activity_reply(self.store, "Hey Nex, what am I doing right now?", "en", at)
-        self.assertIn("playing on a PS5", reply["text"])
-        self.assertIn("controller prompt", reply["text"])
-        self.assertNotIn("iPhone", reply["text"])
-        self.assertEqual(reply["sources"], [clip])
-        self.assertIsNone(current_activity_reply(self.store, "What was I doing yesterday?", "en", at))
-        self.assertFalse(current_activity_reply(self.store, "What am I doing?", "en", at + timedelta(hours=1))["sources"])
+        current, sources = current_evidence(self.store, at)
+        observation, = current["observations"]
+        self.assertEqual(observation["title"], "Playing PS5")
+        self.assertIn("Press the PS button", observation["text"])
+        self.assertEqual(observation["basis"], "Recorded speech")
+        self.assertEqual(sources, [clip])
+        self.assertFalse(current_evidence(self.store, at + timedelta(hours=1))[1])
 
     def test_daybook_keeps_device_prompts_distinct_from_user_actions(self):
         menu = "Welcome back to PlayStation 5. Press the PS button to continue. Select your user to sign in."

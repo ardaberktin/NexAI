@@ -12,6 +12,12 @@ Nex estimates activity from short camera observations, available room sounds and
 - **Correct or delete this activity** changes that source's observations, invalidates affected Daybook summaries and clears dependent cached data. Other independent observations, original audio and saved video have their own controls. Existing copies in answers or backups have separate lifetimes.
 - New inferred activities and corrections expire after 90 days by default. Change that period under **Settings → Proactive Assistance**. Reducing retention removes older observations on the next maintenance pass. Existing audio classifications from before the upgrade, recordings and transcripts keep their prior policy.
 
+## Ask about the current moment
+
+Start a camera in **Observe** or **Record video** mode to provide visual observations. Start audio recording separately for room sounds. You can ask in Chat or by voice. When Nex chooses to check current activity, it uses the latest observations from the 90 seconds before you asked. It can wait up to three seconds for an earlier frame already under analysis. A saved video can exist without a finished observation.
+
+In unlocked Chat, the answer appears privately in the thread. For an ordinary spoken request, Nex can announce that approval is needed. Open Nex and approve the request to see the private answer. The lookup stays tied to the moment you asked, even if you approve later. A separate **Private Conversation** pauses ambient recording and camera capture, so it can only refer to earlier observations.
+
 ## Confirm habits
 
 Under **Confirmed habits**, choose **Add**, enter a common or custom habit name, time and optional details, then **Confirm and save**. A check-in can suggest an entry. Review the suggested name and supply any missing details before saving. Confirmed entries stay until deleted. The list shows the most recent 200 entries in the selected period.

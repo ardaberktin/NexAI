@@ -16,7 +16,9 @@ SHARED_QUESTION = """(
     (q.kind='recording' AND NOT EXISTS (SELECT 1 FROM retired_exchanges WHERE id=q.id)
      AND EXISTS (SELECT 1 FROM recordings r WHERE r.id=q.id
      AND r.mode='voice' AND r.live_handled=0 AND r.reply IS NOT NULL
-     AND (CASE WHEN json_valid(r.reply) THEN json_extract(r.reply,'$.engine') END) IS NOT 'private_request')
+     AND CASE WHEN json_valid(r.reply) THEN
+         coalesce(json_extract(r.reply,'$.engine'),'') NOT IN ('private_request','private_queue_full')
+         AND json_extract(r.reply,'$.routing_failed') IS NOT 1 ELSE 1 END)
      AND NOT EXISTS (SELECT 1 FROM memory p WHERE p.id='q-'||q.id))
 )"""
 
@@ -79,7 +81,7 @@ def watch_dialogue(store, turn):
     history = []
     for row in reversed(rows):
         reply = json.loads(row["reply"]) if row["reply"] else {}
-        if reply.get("public_voice") is not True or reply.get("engine") == "private_request":
+        if reply.get("public_voice") is not True or reply.get("engine") == "private_request" or not reply.get("text"):
             history.clear()
         else:
             history.extend(({"kind": "question", "text": row["transcript"]}, {"kind": "answer", **reply}))
