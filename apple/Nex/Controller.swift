@@ -97,6 +97,7 @@ final class Controller: ObservableObject {
     private var syncRequested = false
     private var waitingForVoice: Set<String> = []
     private var speakingStream: String?
+    private(set) var playingInvitation: String?
     private var chatSpeechTask: Task<Void, Never>?
     private var privateChatSpeechGeneration: UUID?
     private var connectSince = Date.now
@@ -882,7 +883,7 @@ final class Controller: ObservableObject {
         catch { endPlayback(); throw error }
     }
 
-    func speak(_ answer: Reply) async {
+    private func speak(_ answer: Reply) async {
         let text = String(answer.voiceText.prefix(1800))
         guard !privateVoice.active, !privateVoice.remotePause, liveConversation == nil, !text.isEmpty else { return }
         let source = api
@@ -892,6 +893,11 @@ final class Controller: ObservableObject {
         }
         guard api === source, !privateVoice.active, !privateVoice.remotePause,
               liveConversation == nil, !playing, !capture.voice, !capture.listeningForQuestion else { return }
+        playSpeech(audio, text: text, language: answer.language)
+    }
+
+    func playSpeech(_ audio: Data?, text: String, language: String, invitation: String? = nil) {
+        playingInvitation = invitation
         beginPlayback()
         if let audio {
             do {
@@ -899,11 +905,13 @@ final class Controller: ObservableObject {
                 return
             } catch { message = error.localizedDescription }
         }
-        if !speech.speak(text, language: answer.language, onEnd: { [weak self] in self?.endPlayback() }) {
+        if !speech.speak(text, language: language, onEnd: { [weak self] in self?.endPlayback() }) {
             message = "Nex voice is unavailable. Check the local voice model for this language on Excalibur."
             endPlayback()
         }
     }
+
+    var hasPendingVoiceRequest: Bool { watchLiveActive || !waitingForVoice.isEmpty }
 
     var canStartChatSpeech: Bool {
         serverProfile != nil && !privateVoice.active && !privateVoice.remotePause
@@ -979,6 +987,7 @@ final class Controller: ObservableObject {
     }
 
     private func endPlayback() {
+        playingInvitation = nil
         chatSpeechTask = nil
         chatSpeechID = nil
         privateChatSpeechGeneration = nil

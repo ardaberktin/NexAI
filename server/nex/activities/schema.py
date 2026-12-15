@@ -159,6 +159,11 @@ def initialize_observations(db):
             pending TEXT, expires TEXT, prompt TEXT, suggestion TEXT, failure TEXT
         );
         INSERT OR IGNORE INTO activity_policy(singleton,settings) VALUES(1,'{}');
+        CREATE TABLE IF NOT EXISTS activity_review (
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1), revision INTEGER NOT NULL,
+            situation TEXT NOT NULL, observed TEXT NOT NULL, outcome TEXT NOT NULL,
+            invitation TEXT, device TEXT, unlocked INTEGER, deadline TEXT
+        );
         CREATE TABLE IF NOT EXISTS activity_speech (
             singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL,
             device TEXT NOT NULL, expires TEXT NOT NULL, started TEXT

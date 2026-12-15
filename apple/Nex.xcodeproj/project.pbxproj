@@ -59,6 +59,7 @@
 		A7A400000000000000000042 /* AvatarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000041 /* AvatarStatus.swift */; };
 		7EFA00000000000000000102 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000101 /* SettingsPage.swift */; };
 		AC7E00000000000000000002 /* ActivityCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000001 /* ActivityCheckIn.swift */; };
+		AC7E00000000000000000402 /* ActivityCheckInDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000401 /* ActivityCheckInDelivery.swift */; };
 		AC7E00000000000000000102 /* ActivityInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000101 /* ActivityInsights.swift */; };
 		AC7E00000000000000000202 /* ProactiveSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000201 /* ProactiveSettings.swift */; };
 		AC7E00000000000000000302 /* HabitEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000301 /* HabitEditor.swift */; };
@@ -103,6 +104,7 @@
 		A7A400000000000000000043 /* AvatarStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7A400000000000000000041 /* AvatarStatus.swift */; };
 		7EFA00000000000000000103 /* SettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFA00000000000000000101 /* SettingsPage.swift */; };
 		AC7E00000000000000000003 /* ActivityCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000001 /* ActivityCheckIn.swift */; };
+		AC7E00000000000000000403 /* ActivityCheckInDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000401 /* ActivityCheckInDelivery.swift */; };
 		AC7E00000000000000000103 /* ActivityInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000101 /* ActivityInsights.swift */; };
 		AC7E00000000000000000203 /* ProactiveSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000201 /* ProactiveSettings.swift */; };
 		AC7E00000000000000000303 /* HabitEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7E00000000000000000301 /* HabitEditor.swift */; };
@@ -539,6 +541,7 @@
 		A7A400000000000000000041 /* AvatarStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarStatus.swift; sourceTree = "<group>"; };
 		7EFA00000000000000000101 /* SettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPage.swift; sourceTree = "<group>"; };
 		AC7E00000000000000000001 /* ActivityCheckIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityCheckIn.swift; sourceTree = "<group>"; };
+		AC7E00000000000000000401 /* ActivityCheckInDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityCheckInDelivery.swift; sourceTree = "<group>"; };
 		AC7E00000000000000000101 /* ActivityInsights.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityInsights.swift; sourceTree = "<group>"; };
 		AC7E00000000000000000201 /* ProactiveSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProactiveSettings.swift; sourceTree = "<group>"; };
 		AC7E00000000000000000301 /* HabitEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitEditor.swift; sourceTree = "<group>"; };
@@ -837,6 +840,7 @@
 				A7A400000000000000000041 /* AvatarStatus.swift */,
 				7EFA00000000000000000101 /* SettingsPage.swift */,
 				AC7E00000000000000000001 /* ActivityCheckIn.swift */,
+				AC7E00000000000000000401 /* ActivityCheckInDelivery.swift */,
 				AC7E00000000000000000101 /* ActivityInsights.swift */,
 				AC7E00000000000000000201 /* ProactiveSettings.swift */,
 				AC7E00000000000000000301 /* HabitEditor.swift */,
@@ -1260,6 +1264,7 @@
 				A7A400000000000000000042 /* AvatarStatus.swift in Sources */,
 				7EFA00000000000000000102 /* SettingsPage.swift in Sources */,
 				AC7E00000000000000000002 /* ActivityCheckIn.swift in Sources */,
+				AC7E00000000000000000402 /* ActivityCheckInDelivery.swift in Sources */,
 				AC7E00000000000000000102 /* ActivityInsights.swift in Sources */,
 				AC7E00000000000000000202 /* ProactiveSettings.swift in Sources */,
 				AC7E00000000000000000302 /* HabitEditor.swift in Sources */,
@@ -1455,6 +1460,7 @@
 				A7A400000000000000000043 /* AvatarStatus.swift in Sources */,
 				7EFA00000000000000000103 /* SettingsPage.swift in Sources */,
 				AC7E00000000000000000003 /* ActivityCheckIn.swift in Sources */,
+				AC7E00000000000000000403 /* ActivityCheckInDelivery.swift in Sources */,
 				AC7E00000000000000000103 /* ActivityInsights.swift in Sources */,
 				AC7E00000000000000000203 /* ProactiveSettings.swift in Sources */,
 				AC7E00000000000000000303 /* HabitEditor.swift in Sources */,

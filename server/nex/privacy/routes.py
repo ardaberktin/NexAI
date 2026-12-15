@@ -24,12 +24,16 @@ def route(api, method, path, device, problem, *, threads=False, avatar_revision=
         return challenge(state, client, data.get("purpose"), data.get("subject", ""))
     if method == "POST" and path == "unlock":
         return unlock(state, client, api.object(3000))
-    if method == "POST" and path == "check-in" and device in ("mac", "iphone"):
+    if method == "POST" and path in ("check-in", "check-in/confirm") and device in ("mac", "iphone"):
         from ..activities.coaching import claim
-        unlocked = api.object(128).get("unlocked") is True
+        from ..activities.playback import confirm
+        data = api.object(256)
+        unlocked = data.get("unlocked") is True
         if unlocked:
             require_session(state, client, token)
-        return claim(api.app.store, device, unlocked=unlocked, client=client)
+        if path == "check-in/confirm":
+            return {"authorized": confirm(api.app.store, client, data.get("id"), data.get("unlocked"))}
+        return claim(api.app.store, device, unlocked=unlocked, client=client, revalidate=data.get("revalidate") is True)
     require_session(state, client, token)
     if method == "GET" and path == "session":
         return {"ok": True}

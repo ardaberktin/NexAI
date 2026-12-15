@@ -30,7 +30,14 @@ The importer checks the archive digest, builds a temporary SQLite index and repl
 
 **Settings → Proactive Assistance** starts off. Choose the receiving device, timing, coaching interests, form of address and style. Select **Save preferences**. Quiet hours use the time zone of the device saving preferences. Matching start and end hours silence the whole day. The minimum interval between delivered check-ins defaults to 30 minutes. **Snooze** takes effect when saved.
 
-The local model decides whether to speak up based on fresh observations, recent ordinary conversation, enabled goal titles, observed time, confirmed habits and the last check-in. It can stay silent. This workflow cannot write a habit, change a goal, call a connected service or send a push notification. The next eligible running app claims a pending check-in once. Undelivered messages expire after 90 seconds. A suspended iPhone cannot poll.
+Nex considers a check-in when it detects a new activity or a change in what you are doing. It looks at the latest evidence from each source, including simultaneous activities. At least one activity must have been observed in the last 95 seconds. An unclear frame or nearby speech alone cannot start a check-in. Nex also considers recent ordinary conversation, active goal titles, observed durations, confirmed habits, your preferences and the previous check-in.
+
+Nex can stay silent, wait for a better moment, show a private card, or decide the benefit of speaking outweighs the interruption. **Spoken invitations** gives Nex permission to choose speech. You can still receive silent cards with this setting on.
+
+- A change can prompt a new decision within seconds. The server groups rapid changes and uses the latest evidence. Recognition and model latency also affect timing.
+- **Revisit ongoing activity** defaults to five minutes. If Nex chose to wait, it can reconsider the same activity after 45 seconds. Both require a newer observation. Neither guarantees a check-in.
+- A running Mac or iPhone checks for an offer about every five seconds. Offers expire 90 seconds after evaluation starts. Nex checks the activity again before delivery and immediately before playing an invitation. A change or loss of evidence cancels stale offers. Only one device can receive a check-in. A private card starts the minimum spacing when claimed and clears after one minute. A locked device starts that spacing when the server confirms its invitation for playback.
+- This workflow cannot write a habit, change a goal, call a connected service or send a push notification. A suspended iPhone cannot poll.
 
 - The unlocked app presents a private check-in. **Talk privately** starts the separate private voice flow and its authorization checks. Nex receives the previous suggestion as temporary context for up to 12 hours. **Review entry** opens a form when a habit was suggested.
 - **Spoken invitations** uses a separate local generation with no private evidence. **Allow invitations while locked** permits this general invitation only. Nearby people can hear it.
