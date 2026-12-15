@@ -4,6 +4,7 @@ import asyncio
 import http.client
 import re
 from datetime import date
+from html import escape
 from time import monotonic
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
@@ -99,6 +100,17 @@ def read_resource(url, kind):
         SLOTS.release()
 
 
+def redirect_document(location):
+    # Chromium follows a fulfilled 302 outside the route handler. A fresh document
+    # navigation keeps every hop subject to the same public GET and byte budgets.
+    target = escape(reading_url(location), quote=True)
+    return {
+        "content_type": "text/html; charset=utf-8",
+        "headers": {"Content-Security-Policy": "default-src 'none'", "Referrer-Policy": "no-referrer"},
+        "body": f'<!doctype html><meta http-equiv="refresh" content="0; url={target}">',
+    }
+
+
 class PageReader:
     def __init__(self, page):
         self.page = page
@@ -108,6 +120,7 @@ class PageReader:
         self.assets = {}
         self.bytes_left = 40 * 1024 * 1024
         self.slots = asyncio.Semaphore(5)
+        self.redirecting = False
         self.url = None
         self.links = []
 
@@ -130,6 +143,10 @@ class PageReader:
             # Reserve navigation capacity even when a page requests many images or scripts.
             self.documents -= 1
             response = await asyncio.to_thread(read_resource, url, kind)
+            self.redirecting = response.get("status") == 302
+            if self.redirecting:
+                self.url, self.links = None, []
+                return redirect_document(response["headers"]["Location"])
             if body := response.get("body"):
                 from .browser_cards import document_links
 

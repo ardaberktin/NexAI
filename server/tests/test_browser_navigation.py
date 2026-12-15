@@ -88,10 +88,26 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(document_links(DIRECTORY, html.replace("/loft", "/checkout")), [])
         self.assertEqual(document_links(DIRECTORY, html.replace("ItemList", '"')), [])
 
+    async def test_stay_filter_has_no_page_text_and_honors_explicit_or_absent_dates(self):
+        for decision, expected in (({"period": "dates", **DATES}, SEARCH), ({"period": "undated"}, None),
+                                   ({"period": "dates", **DATES, "checkout": "2026-12-18"}, None)):
+            model = AsyncMock(return_value=json.dumps(decision))
+            choose = Navigator(turn("A room for my trip"), model)
+            self.assertEqual(await choose.choose_dates(stay_search(DIRECTORY)), expected)
+            self.assertNotIn("page_title", json.loads(model.await_args.args[0][1]["content"]))
+
+    async def test_date_filter_corrects_conflicting_windows_before_navigation(self):
+        decision = {"period": "dates", "checkin": "2027-02-07", "checkout": "2027-02-11"}
+        model = AsyncMock(side_effect=['{"period":"next_week"}', json.dumps(decision)])
+        choose = Navigator(turn("Where could we stay in Banff from February 7 to 11?"), model)
+        self.assertEqual(await choose.choose_dates("https://www.airbnb.ca/s/banff/homes"),
+                         "https://www.airbnb.ca/s/banff/homes?checkin=2027-02-07&checkout=2027-02-11")
+        self.assertIn("validation", json.loads(model.await_args.args[0][1]["content"]))
+
     async def test_provider_selection_dates_and_actual_citations(self):
         for text in ("Find Airbnbs for me in Victoria BC for next week.",
                      "Which Victoria Airbnb stays could I look at the following week?"):
-            decisions = [SELECT, {"action": "stay_dates", **DATES}, {"action": "finish"},
+            decisions = [SELECT, {"period": "next_week"},
                          {"claims": [{"page": 1, "candidate": "Harbour Loft",
                                       "sentence": "Harbour Loft is a guest suite in Victoria."}],
                           "follow_up": "I checked December 21 to December 28."}]
@@ -111,8 +127,8 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Harbour Loft", answer["text"])
                 self.assertEqual(self.store.source(answer["sources"][0])["web_url"], LISTING)
                 inputs = [json.loads(call.args[0][1]["content"]) for call in model.await_args_list]
-                self.assertEqual(inputs[1]["latest_request"], text)
-                self.assertEqual(inputs[1]["calendar"]["today"], "2026-12-14")
+                self.assertEqual(inputs[1]["request"], text)
+                self.assertEqual(inputs[1]["today"], "2026-12-14")
                 self.assertEqual(inputs[-1]["browser_status"]["searched_dates"], DATES)
                 self.assertIn("Harbour Loft", inputs[-1]["cited_pages"][0]["excerpt"])
 
@@ -171,4 +187,4 @@ class NavigationTests(unittest.IsolatedAsyncioTestCase):
         for decision in ({"action": "search", "id": 7, "text": "from a page"},
                          {"action": "click", "id": True}, {"action": "open", "url": DIRECTORY},
                          {"action": "stay_dates", "checkin": "2026-12-28", "checkout": "2026-12-21"}):
-            self.assertIsNone(validated_action("Try Victoria instead", decision, [CONTROL], DIRECTORY))
+            self.assertIsNone(validated_action("Try Victoria instead", decision, [CONTROL]))

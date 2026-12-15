@@ -17,7 +17,7 @@ extension AppPrivacy {
             let location = item.needsLocation ? await WeatherLocationResult.current(for: item.id) : nil
             guard generation == opening, unlocked, api.workspaceToken != nil else { return }
             let request = Resolution(id: item.id, latitude: location?.latitude, longitude: location?.longitude)
-            let _: [String: Bool] = try await api.send("/v1/privacy/resolve", body: request, timeout: 220)
+            let _: [String: Bool] = try await api.send("/v1/privacy/resolve", body: request, timeout: NexAPI.chatTimeout)
             guard generation == opening else { return }
             try await refresh(model)
             if let alert = items.first(where: { $0.id == item.id })?.clockAlert {

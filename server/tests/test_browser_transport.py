@@ -78,6 +78,21 @@ class BrowserRequests(unittest.IsolatedAsyncioTestCase):
                 route.fulfill.assert_not_awaited()
             read.assert_not_called()
 
+    async def test_redirect_reenters_interception_and_consumes_a_document_per_hop(self):
+        destination = ROOT + "find?q=Orchard&page=2"
+        hop = {"status": 302, "headers": {"Location": destination}}
+        with patch("nex.studio.browser_transport.read_resource", side_effect=[hop, {"body": "<p>Park</p>"}]):
+            route = await self.request("document", ROOT)
+            doc = route.fulfill.await_args.kwargs
+            self.assertNotIn("Location", doc["headers"])
+            self.assertIn("find?q=Orchard&amp;page=2", doc["body"])
+            self.assertTrue(self.reader.redirecting)
+            self.assertIsNone(self.reader.url)
+            await self.request("document", destination)
+            self.assertFalse(self.reader.redirecting)
+            self.assertEqual(self.reader.url, destination)
+            self.assertEqual(self.reader.documents, 10)
+
     async def test_public_assets_are_cached_per_tab_and_leave_room_for_navigation(self):
         asset = "https://cdn.example.org/search.js"
         self.reader.remaining = 1

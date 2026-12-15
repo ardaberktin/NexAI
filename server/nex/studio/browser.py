@@ -44,9 +44,16 @@ async def open_page(playwright, executable, url):
             if (link) link.target = '_self';
         }, true)""")
         await page.goto(url, wait_until="commit", timeout=9000)
+        await settle_redirect(reader)
         yield page, reader
     finally:
         await browser.close()
+
+
+async def settle_redirect(reader):
+    async with asyncio.timeout(12):
+        while reader.redirecting:
+            await asyncio.sleep(0.1)
 
 
 async def capture(page, task, last):
@@ -117,6 +124,7 @@ async def drive(page, reader, task, decide, pages, browser_error):
         await asyncio.sleep(1.2 if step == 0 or resumed or outcome == "waited" else 0.7)
         if task.epoch != epoch or task.owner or task.stopped:
             continue
+        await settle_redirect(reader)
         state = await observation(page, reader)
         state.update(step=step, remaining=MAX_ACTIONS - step, resumed=resumed, outcome=outcome)
         if task.epoch != epoch or task.owner or task.stopped:
@@ -124,6 +132,8 @@ async def drive(page, reader, task, decide, pages, browser_error):
         if resumed:
             pages.clear()
         pages.append(state)
+        if outcome == "applied" and any(link.get("source") == "dated_result" for link in state["links"]):
+            earliest_finish = max(earliest_finish, monotonic() + 3)
         if step < MAX_ACTIONS:
             action = await choose(task, epoch, decide, state)
             if action is None:

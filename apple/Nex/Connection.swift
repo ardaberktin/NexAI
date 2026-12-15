@@ -139,6 +139,9 @@ final class CertificatePin: NSObject, URLSessionTaskDelegate, @unchecked Sendabl
 }
 
 final class NexAPI {
+    // Leave time for the shared browser, control handoff and independent citation review.
+    static let chatTimeout: TimeInterval = 420
+
     private let accessLock = NSLock()
     private var ownerToken: String?
     private var compatible = false
@@ -184,7 +187,7 @@ final class NexAPI {
         }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 220
-        configuration.timeoutIntervalForResource = 235
+        configuration.timeoutIntervalForResource = chatTimeout + 15
         configuration.httpShouldSetCookies = false
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.connectionProxyDictionary = [:]
