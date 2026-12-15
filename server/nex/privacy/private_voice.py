@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS private_voice_ranges(
     id INTEGER PRIMARY KEY,started REAL NOT NULL,until REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS private_voice_until ON private_voice_ranges(until);
+CREATE TABLE IF NOT EXISTS private_voice_check_in(
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1), span INTEGER NOT NULL REFERENCES private_voice_ranges(id),
+    speech TEXT, device TEXT, launch TEXT, session TEXT, ticket TEXT, ticket_until REAL
+);
 CREATE TABLE IF NOT EXISTS owner_face(id INTEGER PRIMARY KEY CHECK(id=1),template BLOB NOT NULL);
 """
 DEFAULTS = {"frequency": "timed", "seconds": 1800, "inactivity": False, "locked": False, "remember": False,
@@ -45,6 +49,7 @@ def policy(db, device):
 
 def revoke(db, device):
     db.execute("INSERT OR IGNORE INTO private_voice_locks VALUES(?)", (device,))
+    db.execute("UPDATE private_voice_check_in SET session=NULL,ticket=NULL WHERE device=?", (device,))
     db.execute("DELETE FROM private_voice_grants WHERE device=?", (device,))
     db.execute("DELETE FROM challenges WHERE device IN (?,?) AND purpose='private_voice'",
                ("mac:" + device, "iphone:" + device))
@@ -102,6 +107,9 @@ def begin(state, client, ticket):
         if not row or not valid(settings, row, row["launch"], now):
             raise AccessDenied("Private conversation authorization expired.")
         db.execute("UPDATE private_voice_grants SET ticket=NULL WHERE device=?", (client.id,))
+        # A manual session permanently invalidates the pending automatic return
+        # to recording, even on a client that missed the entire session offline.
+        db.execute("DELETE FROM private_voice_check_in")
         # A guard band accounts for capture clocks and queued device audio at the boundary.
         span = db.execute("INSERT INTO private_voice_ranges(started,until) VALUES(?,?)",
                           (now - 3, now + LEASE)).lastrowid
@@ -143,6 +151,15 @@ def overlaps(state, start, end):
                           (start, end)).fetchone() is not None
 
 
+def authorized_check_in(db, device, settings, launch, now):
+    if db.execute("SELECT 1 FROM private_voice_locks WHERE device=?", (device,)).fetchone():
+        return False
+    if any(settings[k] for k in ("face", "people", "voice", "speakers")) or settings["frequency"] == "always":
+        return False
+    row = db.execute("SELECT * FROM private_voice_grants WHERE device=?", (device,)).fetchone()
+    return settings["frequency"] == "never" or valid(settings, row, launch, now)
+
+
 def may_speak(state, client, *, launch, locked, headphones, protected=False):
     """Proactive playback has no verified live speaker. Deny unobservable checks."""
     if type(locked) is not bool or type(headphones) is not bool or not isinstance(launch, str):
@@ -150,21 +167,20 @@ def may_speak(state, client, *, launch, locked, headphones, protected=False):
     now = time()
     with state.transaction() as db:
         settings = policy(db, client.id)
-        if db.execute("SELECT 1 FROM private_voice_locks WHERE device=?", (client.id,)).fetchone():
-            return False
         if (locked and not settings["locked"]) or (settings["headphones"] and not headphones):
             return False
-        if any(settings[k] for k in ("face", "people", "voice", "speakers")) or settings["frequency"] == "always":
-            return False
-        row = db.execute("SELECT * FROM private_voice_grants WHERE device=?", (client.id,)).fetchone()
-        authorized = settings["frequency"] == "never" or valid(settings, row, launch, now)
+        authorized = authorized_check_in(db, client.id, settings, launch, now)
         return authorized and (protected or not overlaps(state, now, now))
 
 
-def protect_speech(state, *, seconds=40):
+def protect_speech(state, *, seconds=40, check_in=None):
     """Protect bounded private speech even when no microphone socket is open."""
     if type(seconds) is not int or not 1 <= seconds <= 120:
         raise ValueError("Private speech protection must last between one and 120 seconds.")
     now = time()
     with state.transaction(write=True) as db:
-        db.execute("INSERT INTO private_voice_ranges(started,until) VALUES(?,?)", (now - 3, now + seconds))
+        span = db.execute("INSERT INTO private_voice_ranges(started,until) VALUES(?,?)",
+                          (now - 3, now + seconds)).lastrowid
+        if check_in:
+            db.execute("INSERT OR REPLACE INTO private_voice_check_in(singleton,span,speech) VALUES(1,?,?)",
+                       (span, check_in))

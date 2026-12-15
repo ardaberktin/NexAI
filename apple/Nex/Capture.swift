@@ -152,13 +152,13 @@ final class Capture: ObservableObject {
         #endif
     }
 
-    func resumeRecording() async {
+    func resumeRecording(isCurrent: () -> Bool = { true }) async {
         let opening = spoolGeneration
         guard await permission() else {
             status = "Allow microphone access in system settings."
             return
         }
-        guard opening == spoolGeneration else { return }
+        guard opening == spoolGeneration, isCurrent() else { return }
         ambient = true
         if interrupted {
             resume()

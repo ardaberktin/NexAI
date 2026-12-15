@@ -26,6 +26,24 @@ def _timely(db, policy, review, now):
     return True
 
 
+def _matches(review, client, identifier, unlocked, now):
+    return (review is not None and isinstance(identifier, str) and type(unlocked) is bool
+            and review["invitation"] == identifier and review["device"] == client.id
+            and review["unlocked"] == unlocked and review["deadline"] > time_key(now))
+
+
+def invitation(store, client, identifier, unlocked):
+    """Read only the isolated public question. Confirmation is still required after TTS."""
+    require_encrypted(store)
+    with store.connect() as db:
+        require(db, "activities")
+        _, row = preferences(db)
+        review = check_in_review.previous(db, row)
+        if _matches(review, client, identifier, unlocked, datetime.now(UTC)) and review["public_prompt"]:
+            return review["public_prompt"], review["revision"] + int(not unlocked)
+    return None
+
+
 def confirm(store, client, identifier, unlocked, *, at=None):
     """Consume one public invitation after synthesis on the device that claimed it."""
     if not isinstance(identifier, str) or type(unlocked) is not bool:
@@ -37,10 +55,9 @@ def confirm(store, client, identifier, unlocked, *, at=None):
         now = at or datetime.now(UTC)
         policy, row = preferences(db)
         review = check_in_review.previous(db, row)
-        if (not review or review["invitation"] != identifier or review["device"] != client.id
-                or review["unlocked"] != unlocked or review["deadline"] <= time_key(now)):
+        if not _matches(review, client, identifier, unlocked, now):
             return False
-        db.execute("UPDATE activity_review SET invitation=NULL,deadline=NULL,device=NULL,unlocked=NULL")
+        db.execute("UPDATE activity_review SET invitation=NULL,deadline=NULL,device=NULL,unlocked=NULL,public_prompt=NULL")
         if (not _timely(db, policy, review, now)
                 or private_voice.overlaps(store.privacy, now.timestamp(), now.timestamp())):
             return False
@@ -52,8 +69,8 @@ def confirm(store, client, identifier, unlocked, *, at=None):
         return True
 
 
-def authorize(api):
-    data = api.object(512)
+def authorize(api, data=None):
+    data = api.object(512) if data is None else data
     store, client = api.app.store, api.client_identity
     require_encrypted(store)
     with store.connect() as db:
@@ -76,8 +93,8 @@ def authorize(api):
             db.execute("DELETE FROM activity_speech")
             return {"authorized": False}
         if not protected:
-            db.execute("UPDATE activity_review SET invitation=NULL,deadline=NULL,device=NULL,unlocked=NULL")
-            private_voice.protect_speech(api.privacy, seconds=40)
+            db.execute("UPDATE activity_review SET invitation=NULL,deadline=NULL,device=NULL,unlocked=NULL,public_prompt=NULL")
+            private_voice.protect_speech(api.privacy, seconds=40, check_in=row["id"])
             db.execute("UPDATE activity_speech SET started=?,expires=?",
                        (time_key(now), time_key(now + timedelta(seconds=35))))
         return {"authorized": True}

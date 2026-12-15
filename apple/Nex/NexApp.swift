@@ -120,8 +120,12 @@ private struct CaptureMenu: View {
             Text("Opening Nex…")
         case .unlocked:
             Text(capture.status)
-            Button(capture.ambient && !capture.interrupted ? "Pause capture" : "Start capture") {
-                Task { await model.toggleRecording() }
+            if model.willResumeCheckInRecording {
+                Button("Cancel recording restart", action: model.pauseRecording)
+            } else {
+                Button(capture.ambient && !capture.interrupted ? "Pause capture" : "Start capture") {
+                    Task { await model.toggleRecording() }
+                }
             }
             Divider()
             ScreenSharingMenu(sharing: model.screenSharing)

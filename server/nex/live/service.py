@@ -19,6 +19,7 @@ from ..recall_dates import time_zone
 from ..workspace_features import is_enabled, off_message
 from .access import LiveAccess, authenticate
 from .attention import MAX_AUDIO, MAX_CONTEXT, MIN_AUDIO
+from .check_in import LiveCheckIn
 from .followup_gate import FollowupGate
 from .model_api import install_model_api
 from .model_runtime import ModelRuntime
@@ -150,7 +151,7 @@ async def relay_audio(ws, session):
         if message["type"] == "websocket.disconnect":
             return f"peer_{message.get('code', 1006)}"
         if (audio := message.get("bytes")) is not None:
-            await session.input.receive(audio)
+            await session.receive_audio(audio)
             if session.timed_out():
                 await session.event("idle")
                 await ws.close(code=1000, reason="idle")
@@ -191,6 +192,7 @@ async def serve_live(ws: WebSocket, device):
             if language not in {"auto", "en", "tr"}:
                 raise ValueError("Unsupported language")
             zone = time_zone(start.get("time_zone", "UTC")).key
+            check_in = await LiveCheckIn.claim(ws, device, start, state) if "check_in" in start else None
             day = start.get("daybook_day")
             if day is not None and not await asyncio.to_thread(is_enabled, dialogue.memory, "daybook"):
                 close_reason = "daybook_disabled"
@@ -206,7 +208,8 @@ async def serve_live(ws: WebSocket, device):
                               state.speech, dialogue, state.verifier, journal=journal,
                               thinking_mode=start.get("thinking_mode", "off"),
                               local_chime=start.get("local_chime") is True,
-                              early_pickup=start.get("early_pickup") is True,
+                              early_pickup=not check_in and start.get("early_pickup") is True,
+                              check_in=check_in,
                               playback_pause=start.get("playback_pause") is True,
                               opening_chimed=(initial_question is not None or start.get("wake") is True)
                                              and start.get("opening_chimed") is True,
@@ -217,7 +220,8 @@ async def serve_live(ws: WebSocket, device):
             session.weather_location_supported = start.get("weather_location_supported") is True
             session.clock_supported = start.get("clock_supported") is True
             await session.listening.prime_vad()
-            await session.event("ready", archive_progress=True, privacy_version=1, thinking_mode_supported=True)
+            await session.event("ready", archive_progress=True, privacy_version=1, thinking_mode_supported=True,
+                                check_in_supported=check_in is not None)
             async with asyncio.timeout(900):
                 if initial_question:
                     await session.begin_with_question(initial_question.text, audio=initial_question.audio)

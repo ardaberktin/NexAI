@@ -43,9 +43,15 @@ class TurnAudio:
         self.room_audio = bytearray() if room_context else None
         self.context = b""
 
-    async def receive(self, packet):
+    async def receive(self, packet, *, archive_only=False):
         if len(packet) % 2 or not 0 < len(packet) <= 16_384:
             raise ValueError("Expected 16 kHz mono PCM frames")
+        if archive_only:
+            self.position += len(packet) // 2
+            if self.progress and self.position - self.last_progress >= INPUT_RATE:
+                self.last_progress = self.position
+                await self.progress(self.position)
+            return
         self.pending.extend(packet)
         while len(self.pending) >= self.frame_bytes:
             frame = bytes(self.pending[:self.frame_bytes])

@@ -26,7 +26,8 @@ struct ActivityCheckInMonitor: ViewModifier {
     }
 
     private var visible: Bool {
-        privacy.unlocked && privacy.connected && scene == .active && !privacy.autoLock.isAway
+        privacy.unlocked && privacy.connected && scene == .active && !privacy.autoLock.isAway &&
+            !PrivateVoiceDevice.locked
     }
 
     private var scope: CheckInScope {
@@ -115,7 +116,9 @@ struct ActivityCheckInMonitor: ViewModifier {
             let cardID = current?.id
             func isCurrent() -> Bool { eligible() && current?.id == cardID }
             let language = model.language == .auto ? "en" : model.language.rawValue
-            if opening.unlocked, let speech = item.speech, let message = item.message {
+            // An active recorder stays on the public, echo-filtered archive path.
+            if opening.unlocked, !model.capture.ambient, !model.capture.recording,
+               let speech = item.speech, let message = item.message {
                 let handled = await PrivateCheckInPlayback.play(
                     speech, text: message, language: language, on: model, isCurrent: isCurrent)
                 if handled { return }
@@ -125,65 +128,5 @@ struct ActivityCheckInMonitor: ViewModifier {
         } catch {
             // Offline clients retry on the next poll. Pending check-ins expire on the server.
         }
-    }
-}
-
-@MainActor
-private enum PrivateCheckInPlayback {
-    struct Request: Encodable {
-        let id: String
-        let launch: String
-        let locked: Bool
-        let headphones: Bool
-        let renew: Bool
-    }
-
-    static func play(_ id: String, text: String, language: String, on model: Controller,
-                     isCurrent: () -> Bool) async -> Bool {
-        let initialRoute = PrivateVoiceDevice.headphones
-        let player = DeviceSpeech()
-        defer { player.stop() }
-        var started = false
-        func eligible() -> Bool {
-            isCurrent() && model.privacy.connected &&
-                model.privacy.unlocked && !model.privacy.autoLock.isAway && !PrivateVoiceDevice.locked &&
-                PrivateVoiceDevice.headphones == initialRoute && !model.privateVoice.active &&
-                model.liveState == nil && !model.playing && !model.capture.voice &&
-                !model.capture.listeningForQuestion && !model.signingOut
-        }
-        do {
-            let api = try model.connection()
-            func authorized(renew: Bool) async throws -> Bool {
-                let body = Request(id: id, launch: PrivateVoiceDevice.launch, locked: PrivateVoiceDevice.locked,
-                                   headphones: PrivateVoiceDevice.headphones, renew: renew)
-                let result: [String: Bool] = try await api.send("/v1/workspace/activity-speech", body: body, timeout: 2)
-                return result["authorized"] == true
-            }
-            guard eligible() else { return false }
-            let data = try await model.serverSpeech(text, language: language, using: api)
-            let deadline = ContinuousClock.now.advanced(by: .seconds(32))
-            guard eligible(), model.canStartChatSpeech, try await authorized(renew: false) else { return false }
-            // Give recorders on other devices time to observe the private suppression window.
-            try await Task.sleep(for: .seconds(1.5))
-            guard eligible(), !model.capture.recording, try await authorized(renew: true),
-                  eligible(), !model.capture.recording else { return true }
-            try player.play(data, isReply: true) {}
-            started = true
-            let renewal = Task { @MainActor in
-                while !Task.isCancelled, player.active {
-                    do {
-                        try await Task.sleep(for: .seconds(1))
-                        guard try await authorized(renew: true) else { player.stop(); break }
-                    } catch { player.stop(); break }
-                }
-            }
-            defer { renewal.cancel() }
-            while player.active, eligible(), !model.capture.recording, ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(100))
-            }
-        } catch {
-            return started
-        }
-        return true
     }
 }

@@ -100,8 +100,8 @@ def _deliver(db, client, policy, row, review, at, unlocked, revalidate):
             # A locked device receives no card. Only a confirmed invitation starts its cooldown.
             token = str(uuid4())
             deadline = min(row["expires"], time_key(at + timedelta(seconds=30)))
-            db.execute("UPDATE activity_review SET invitation=?,device=?,unlocked=?,deadline=?",
-                       (token, client.id, unlocked, deadline))
+            db.execute("UPDATE activity_review SET invitation=?,device=?,unlocked=?,deadline=?,public_prompt=?",
+                       (token, client.id, unlocked, deadline, row["prompt"]))
             result["invitation"] = token
             if not unlocked:
                 return result
@@ -119,6 +119,15 @@ def claim(store, device, *, unlocked, client=None, at=None, revalidate=False):
         db.execute("BEGIN IMMEDIATE")
         anchor = at or datetime.now(UTC)
         policy, row = preferences(db)
+        # A spoken acceptance while locked can reveal the card once on the same
+        # device after a normal workspace unlock. Never repeat the sound.
+        if unlocked and client and row["last_text"] and enabled(db, "activities") and allowed_now(policy, anchor):
+            card = db.execute("UPDATE activity_review SET card_until=NULL,device=NULL "
+                              "WHERE revision=? AND device=? AND card_until>?",
+                              (row["revision"], client.id, time_key(anchor)))
+            if card.rowcount:
+                require_encrypted(store)
+                return {"message": row["last_text"]}
         if (not row["pending"] or row["expires"] <= time_key(anchor) or not enabled(db, "activities")
                 or not eligible(policy, row, anchor) or policy["device"] not in ("either", device)):
             return {}

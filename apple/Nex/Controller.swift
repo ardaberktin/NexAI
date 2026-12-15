@@ -89,6 +89,7 @@ final class Controller: ObservableObject {
     private let spoolRoot: Spool
     private var spool: Spool
     private var liveConversation: LiveConversation?
+    @Published private var pausedForCheckIn: CheckInRecording?
     private let recordingAttention = RecordingAttention()
     private let speech = DeviceSpeech()
     private let saved = UserDefaults.standard
@@ -237,6 +238,7 @@ final class Controller: ObservableObject {
     }
 
     private func stopAccountActivity() {
+        cancelPrivateCheckInResume()
         saved.set(false, forKey: "resumeRecording")
         recordingAttention.cancel()
         privateVoice.stop()
@@ -297,13 +299,30 @@ final class Controller: ObservableObject {
         #endif
     }
 
-    func pauseForPrivateVoice() {
+    func pauseForPrivateVoice(temporary: Bool = false) {
         recordingAttention.cancel()
+        if temporary, capture.ambient, saved.bool(forKey: "resumeRecording"), let api {
+            pausedForCheckIn = CheckInRecording(connection: api)
+        } else if !temporary {
+            cancelPrivateCheckInResume()
+        }
         saved.set(false, forKey: "resumeRecording")
         if playing { stopPlayback() }
         stopLive()
         capture.stopForAccountChange()
         pauseCaptureForPrivacy(true)
+    }
+
+    var willResumeCheckInRecording: Bool { pausedForCheckIn != nil }
+
+    func cancelPrivateCheckInResume() { pausedForCheckIn = nil }
+
+    func resumeAfterPrivateCheckIn() async {
+        guard let paused = pausedForCheckIn else { return }
+        defer { if pausedForCheckIn === paused { cancelPrivateCheckInResume() } }
+        guard paused.canResume(on: self) else { return }
+        await capture.resumeRecording { self.pausedForCheckIn === paused && paused.canResume(on: self) }
+        if pausedForCheckIn === paused, capture.ambient { saved.set(true, forKey: "resumeRecording") }
     }
 
     var capturingPrivateContext: Bool { capture.recording || cameras.active || sharesScreen }
@@ -323,6 +342,7 @@ final class Controller: ObservableObject {
     }
 
     func toggleRecording() async {
+        if willResumeCheckInRecording { cancelPrivateCheckInResume(); return }
         guard !privateVoice.active, !privateVoice.remotePause else { return }
         if capture.ambient && !capture.interrupted {
             pauseRecording()
@@ -336,6 +356,7 @@ final class Controller: ObservableObject {
     }
 
     func pauseRecording() {
+        cancelPrivateCheckInResume()
         recordingAttention.cancel()
         saved.set(false, forKey: "resumeRecording")
         capture.pauseAmbient()
@@ -432,7 +453,13 @@ final class Controller: ObservableObject {
             })
     }
 
-    private func startLive(wake: LiveWake? = nil, context: DaybookContext? = nil, opening: AutomaticOpening? = nil) async {
+    func startLiveCheckIn(_ checkIn: LiveCheckIn) async {
+        guard checkIn.canOpen(on: self), !OtherAudio.isPlaying else { return }
+        await startLive(checkIn: checkIn)
+    }
+
+    private func startLive(wake: LiveWake? = nil, context: DaybookContext? = nil,
+                           opening: AutomaticOpening? = nil, checkIn: LiveCheckIn? = nil) async {
         guard !privateVoice.active, !privateVoice.remotePause, liveConversation == nil, !playing, !capture.voice else {
             _ = wake?.finish()
             if let opening { await api?.declineAttention(opening.ticket) }
@@ -441,12 +468,12 @@ final class Controller: ObservableObject {
         if watchLiveActive {
             _ = wake?.finish()
             if let opening { await api?.declineAttention(opening.ticket) }
-            if wake == nil, opening == nil { liveError = "End the live conversation on Apple Watch first." }
+            if wake == nil, opening == nil, checkIn == nil { liveError = "End the live conversation on Apple Watch first." }
             return
         }
         recordingAttention.cancel()
         guard let api else {
-            if context == nil, opening == nil { await capture.toggleVoice(seed: wake?.finish()) }
+            if context == nil, opening == nil, checkIn == nil { await capture.toggleVoice(seed: wake?.finish()) }
             return
         }
         message = nil
@@ -464,14 +491,19 @@ final class Controller: ObservableObject {
         do {
             try await api.checkPrivacyVersion()
             try await api.checkPrivacyVersion(live: true)
-            try await conversation.run(socket: api.liveSocket(), language: language.rawValue,
-                                       wake: wake != nil, context: context, opening: opening) {
-                let seed = try await self.capture.beginLive(wake: wake) { self.liveConversation === conversation }
+            guard checkIn?.canOpen(on: self) != false else { throw CancellationError() }
+            let socket = try api.liveSocket(unlockedCheckIn: checkIn?.unlocked == true)
+            try await conversation.run(socket: socket, language: language.rawValue,
+                                       wake: wake != nil, context: context, opening: opening, checkIn: checkIn) {
+                let seed = try await self.capture.beginLive(wake: wake) {
+                    self.liveConversation === conversation && checkIn?.canOpen(on: self) != false
+                }
                 return (self.capture.ambient, seed)
             }
         } catch {
-            if liveConversation === conversation, opening == nil || conversation.hasTurn {
-                fallback = opening == nil && context == nil && !sharesScreen && !conversation.hasTurn
+            if liveConversation === conversation, opening == nil || conversation.hasTurn,
+               checkIn == nil || (checkIn?.isCurrent() == true && !(error is CancellationError)) {
+                fallback = checkIn == nil && opening == nil && context == nil && !sharesScreen && !conversation.hasTurn
                 let cause = (error as? NexError)?.errorDescription
                     ?? "The connection to Excalibur ended."
                 liveError = cause + (fallback ? " Using recorded voice." : " Tap Ask by voice to reconnect.")

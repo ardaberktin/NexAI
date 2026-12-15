@@ -38,6 +38,9 @@ final class LiveConversation {
     private var consecutiveRouteChanges = 0
     private var receivedMicAudio = false
     private var automaticSession = false
+    private var activeCheckIn: LiveCheckIn?
+    private var awaitingCheckInReply: Bool { activeCheckIn != nil && !hasTurn }
+    private var invitationPlaying = false
     private var endAfterReply = false
     private var currentTurnID: String?
     private var playbackFinished: Task<Void, Never>?
@@ -58,12 +61,13 @@ final class LiveConversation {
     }
 
     func run(socket: URLSessionWebSocketTask, language: String, wake: Bool, context: DaybookContext?,
-             opening: AutomaticOpening? = nil,
+             opening: AutomaticOpening? = nil, checkIn: LiveCheckIn? = nil,
              openMicrophone: () async throws -> (ambient: Bool, seed: LiveSeed?)) async throws {
         try Task.checkCancellation()
         guard !ended else { return }
         self.socket = socket
-        automaticSession = opening != nil
+        automaticSession = opening != nil || checkIn != nil
+        activeCheckIn = checkIn
         endAfterReply = opening?.namedOverMedia == true
         socket.resume()
         let timeout = Task {
@@ -79,7 +83,8 @@ final class LiveConversation {
                           wake: wake, local_chime: chime.available, opening_chimed: openingChimed,
                           attention_ticket: opening?.ticket, selective_followups: opening?.selective == true,
                           daybook_day: context?.day, daybook_source: context?.source,
-                          daybook_focus: context?.focus, thinking_mode: LiveThinkingPreference.shared.mode)
+                          daybook_focus: context?.focus, thinking_mode: LiveThinkingPreference.shared.mode,
+                          check_in: checkIn?.id, check_in_unlocked: checkIn?.unlocked)
         try await socket.send(.string(String(decoding: try JSONEncoder().encode(hello), as: UTF8.self)))
         guard case .string(let welcome) = try await socket.receive() else {
             throw NexError.capture("Live Conversation is unavailable.")
@@ -87,7 +92,7 @@ final class LiveConversation {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let ready = try decoder.decode(Event.self, from: Data(welcome.utf8))
-        guard ready.kind == "ready", ready.archiveProgress == true, ready.privacyVersion == 1 else {
+        guard ready.accepts(hello) else {
             throw NexError.capture("Live Conversation is unavailable.")
         }
         timeout.cancel()
@@ -96,6 +101,9 @@ final class LiveConversation {
         guard !ended else { return }
         let (ambient, seed) = try await openMicrophone()
         guard !ended else { return }
+        if let checkIn, checkIn.recording != ambient || !checkIn.canContinue(accepted: false) {
+            throw CancellationError()
+        }
         let seedAudio = seed?.pcm() ?? Data()
         archive = LiveArchive(spool: spool, language: language, seed: seedAudio, ambient: ambient,
                               completed: onArchive ?? { _ in })
@@ -103,15 +111,36 @@ final class LiveConversation {
         let network = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingOldest(80))
         input = microphone.continuation
         try await startAudio()
+        guard checkIn?.canContinue(accepted: false) != false else { throw CancellationError() }
         pump = Task { await self.stageAudio(microphone.stream, to: network.continuation) }
         let initialMode = ready.thinkingModeSupported == true ? hello.thinking_mode : nil
         let sender = Task { await sendAudio(network.stream, seed: seedAudio, socket: socket, initialMode: initialMode) }
         let mediaMonitor = automaticSession && !endAfterReply ? Task { await closeForOtherAudio() } : nil
+        let invitationMonitor = checkIn == nil ? nil : Task { await monitorInvitation() }
         defer {
             sender.cancel()
             mediaMonitor?.cancel()
+            invitationMonitor?.cancel()
         }
-        try await receiveEvents(socket)
+        try await withTaskCancellationHandler {
+            try await receiveEvents(socket)
+        } onCancel: {
+            socket.cancel(with: .goingAway, reason: nil)
+        }
+    }
+
+    // Dismissal can happen during synthesis, queued playback or the silent reply window.
+    // After acceptance, keep enforcing consent even if the original card has timed out.
+    private func monitorInvitation() async {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(60))
+        while let activeCheckIn, !ended {
+            guard activeCheckIn.canContinue(accepted: hasTurn), hasTurn || ContinuousClock.now < deadline else {
+                stop()
+                return
+            }
+            do { try await Task.sleep(for: .milliseconds(100)) }
+            catch { return }
+        }
     }
 
     private func closeForOtherAudio() async {
@@ -149,6 +178,7 @@ final class LiveConversation {
                 try await forward(seed, socket: socket)
             }
             for try await frame in stream {
+                guard activeCheckIn?.canContinue(accepted: hasTurn) != false else { stop(); return }
                 if let change = try updates.update(to: LiveThinkingPreference.shared.mode) { try await socket.send(change) }
                 receivedMicAudio = true
                 try await forward(frame, socket: socket)
@@ -169,8 +199,11 @@ final class LiveConversation {
     private func receiveEvents(_ socket: URLSessionWebSocketTask) async throws {
         do {
             while !ended {
-                switch try await socket.receive() {
+                let message = try await socket.receive()
+                guard !ended, activeCheckIn?.canContinue(accepted: hasTurn) != false else { stop(); return }
+                switch message {
                 case .data(let data):
+                    guard !awaitingCheckInReply || invitationPlaying else { throw URLError(.badServerResponse) }
                     // Earlier servers send their pickup as audio between turn and turn_end.
                     if awaitingTurnEnd && (openingChimed || chime.play()) { continue }
                     onState?(.speaking)
@@ -191,7 +224,18 @@ final class LiveConversation {
     private func receive(_ data: Data, from socket: URLSessionWebSocketTask) async throws {
         let event = try JSONDecoder().decode(Event.self, from: data)
         switch event.kind {
+        case "check_in_start":
+            guard awaitingCheckInReply else { return }
+            invitationPlaying = true
+            onState?(.speaking)
+        case "check_in_end":
+            guard invitationPlaying else { return }
+            invitationPlaying = false
+            showListeningAfterPlayback()
+        case "check_in_unavailable":
+            fail(NexError.capture("Live check-in voice is unavailable."))
         case "turn":
+            invitationPlaying = false
             weatherLocation.cancel()
             playbackFinished?.cancel()
             awaitingTurnEnd = true
@@ -312,7 +356,7 @@ final class LiveConversation {
             }
         }
         chime.prepare()
-        onState?(.listening)
+        if !awaitingCheckInReply { onState?(.listening) }
         inputCheck = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
             guard !Task.isCancelled, let self, !self.ended, !self.receivedMicAudio else { return }
@@ -359,6 +403,7 @@ final class LiveConversation {
     func stop() {
         guard !ended else { return }
         ended = true
+        activeCheckIn = nil
         weatherLocation.cancel()
         playbackFinished?.cancel()
         routeRecovery?.cancel()

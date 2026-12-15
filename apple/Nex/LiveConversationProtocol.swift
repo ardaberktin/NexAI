@@ -11,7 +11,13 @@ extension LiveConversation {
         let archiveProgress: Bool?
         let privacyVersion: Int?
         let thinkingModeSupported: Bool?
+        let checkInSupported: Bool?
         let speaker: String?
+
+        func accepts(_ start: Start) -> Bool {
+            kind == "ready" && archiveProgress == true && privacyVersion == 1 &&
+                (start.check_in == nil || checkInSupported == true)
+        }
     }
 
     struct Start: Encodable {
@@ -31,6 +37,8 @@ extension LiveConversation {
         let daybook_source: String?
         let daybook_focus: String?
         var thinking_mode: ThinkingMode = .off
+        var check_in: String?
+        var check_in_unlocked: Bool?
     }
 
     struct ClockResult: Encodable {

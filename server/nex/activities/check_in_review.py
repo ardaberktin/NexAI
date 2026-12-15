@@ -63,6 +63,8 @@ def _reason(policy, row, prior, situation, at):
 def reserve(db, store, policy, row, at):
     """Called inside the policy transaction. No model work while holding the lock."""
     prior = previous(db, row)
+    if prior and (prior["deferred_until"] or "") > time_key(at):
+        return None
     situation = current(db, at)
     if not situation:
         if prior or row["pending"]:

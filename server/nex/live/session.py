@@ -29,7 +29,7 @@ from .weather_location import WeatherLocationTurn
 class Session:
     def __init__(self, ws, device, language, zone, wake, speech, dialogue, verifier,
                  *, journal=None, archive_progress=False, gate=None, local_chime=False, opening_chimed=False,
-                 thinking_mode="off", early_pickup=False, playback_pause=False):
+                 thinking_mode="off", early_pickup=False, playback_pause=False, check_in=None):
         self.ws, self.device, self.language, self.zone = ws, device, language, zone
         self.thinking_mode = validated_thinking_mode(thinking_mode)
         self.turn_thinking_mode = self.thinking_mode
@@ -42,7 +42,8 @@ class Session:
         self.clock_supported = False
         self.device_clock = None
         self.journal = journal
-        self.gate = gate
+        self.check_in = check_in
+        self.gate = gate = check_in.gate if check_in else gate
         self.local_chime = local_chime
         self.opening_chimed = opening_chimed
         self.chimed_turn = None
@@ -71,8 +72,21 @@ class Session:
         return not self.speech_finished and self.playback is not None and not self.playback.done()
 
     def timed_out(self):
+        delay = 45
+        if self.check_in:
+            delay = 0.5 if self.check_in.ending else (20 if self.history else 12)
         return (not self.input.turn_id and not self.responding()
-                and monotonic() - max(self.last_turn, self.audible_until) > 45)
+                and monotonic() - max(self.last_turn, self.audible_until) > delay)
+
+    async def receive_audio(self, audio):
+        if self.check_in and (not self.check_in.started or self.check_in.ending):
+            # Keep the archive sample clock running. Speech before the invitation
+            # or after a decline must never be treated as an answer.
+            await self.input.receive(audio, archive_only=True)
+            if self.playback is None and not self.check_in.ending:
+                self.playback = asyncio.create_task(self.check_in.open(self))
+            return
+        await self.input.receive(audio)
 
     async def event(self, kind, **data):
         async with self.sending:
@@ -132,23 +146,19 @@ class Session:
             await self.preview.reset()
         candidate_start, self.candidate_start = self.candidate_start, None
         text = await self.verifier.check(audio, self.language, tentative)
-        if self.gate:
-            text = await self.gate.resolve(text, audio, self.input.context, self.language, history=self.history[-4:])
-        if self.wake:
-            text = await confirm_wake_transcript(self.verifier, audio, self.language, text)
-        transcript = text
-        while (body := spoken_wake_body(text)) is not None:
-            text = body
-        alternate = next_wake_body(text)
-        if self.wake and (alternate == "" or (alternate and possible_request(alternate, allow_question_mark_only=False))):
-            text = alternate
+        if self.check_in:
+            text = transcript = await self.check_in.resolve(self, text, audio)
+        else:
+            if self.gate:
+                text = await self.gate.resolve(text, audio, self.input.context, self.language, history=self.history[-4:])
+            text, transcript = await self.wake_transcript(text, audio)
         if candidate_start is not None:
             if not has_spoken_text(text):
                 await self.resume_reply()
                 await self.progress(end)
                 return
             await self.accept_turn(identifier, candidate_start)
-        if text:
+        if text and not self.check_in:
             await self.chime(identifier)
             self.opening_chimed = False
             if check_earlier_audio(text) and last_recall(self.history):
@@ -166,6 +176,17 @@ class Session:
         turn = Turn(identifier, self.device, text, self.language, self.zone, started, self.journal,
                     thinking_mode=self.turn_thinking_mode)
         self.start_reply(turn, audio)
+
+    async def wake_transcript(self, text, audio):
+        if self.wake:
+            text = await confirm_wake_transcript(self.verifier, audio, self.language, text)
+        transcript = text
+        while (body := spoken_wake_body(text)) is not None:
+            text = body
+        alternate = next_wake_body(text)
+        if self.wake and (alternate == "" or (alternate and possible_request(alternate, allow_question_mark_only=False))):
+            text = alternate
+        return text, transcript
 
     async def begin_with_question(self, text, *, audio=None):
         # The opening is already in the ambient journal. Only accepted followups enter the live archive.
@@ -259,6 +280,7 @@ class Session:
 
     async def respond(self, turn, audio):
         output = ReplyAudio(self.speech, self.send_audio)
+        answer = self.check_in.answer if self.check_in and self.check_in.response else live_answer
 
         async def drained():
             if turn.speech_ready.is_set() and output.sent:
@@ -267,7 +289,7 @@ class Session:
                 await self.event("speech_end", id=turn.id)
 
         speaking = asyncio.create_task(output.play(drained))
-        clock = asyncio.create_task(self.read_clock(turn.id)) if self.clock_supported else None
+        clock = asyncio.create_task(self.read_clock(turn.id)) if self.clock_supported and answer is live_answer else None
 
         async def clock_reading(identifier):
             return await clock if identifier == turn.id else None
@@ -279,8 +301,8 @@ class Session:
             history = self.history.copy()
             locate = self.locate_weather if self.weather_location_supported else None
             try:
-                result = await live_answer(self.dialogue, turn, history, output.enqueue,
-                                           locate=locate, read_clock=clock_reading if clock else None)
+                result = await answer(self.dialogue, turn, history, output.enqueue,
+                                      locate=locate, read_clock=clock_reading if clock else None)
             except asyncio.CancelledError:
                 # A follow-up can refer to a sentence that played before the writer finished.
                 # Keep only public speech in this call, never commit a partial answer to Chat.
@@ -289,6 +311,8 @@ class Session:
                 raise
             if result["engine"] == "private_request":
                 self.history.clear()
+                if self.check_in:
+                    self.check_in.ending = True
             elif result["text"]:
                 self.remember(turn, result)
             output.finish()

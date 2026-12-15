@@ -28,20 +28,36 @@ The importer checks the archive digest, builds a temporary SQLite index and repl
 
 ## Start check-ins
 
-**Settings → Proactive Assistance** starts off. Choose the receiving device, timing, coaching interests, form of address and style. Select **Save preferences**. Quiet hours use the time zone of the device saving preferences. Matching start and end hours silence the whole day. The minimum interval between delivered check-ins defaults to 30 minutes. **Snooze** takes effect when saved.
+In **Settings → Proactive Assistance**, turn on **Proactive conversations** to let Nex initiate check-ins. This starts off. Enable **Spoken invitations** if Nex may also speak. Leave it off for silent private cards.
+
+Choose the receiving device, timing, coaching interests, form of address and style. Select **Save preferences**. Quiet hours use the time zone of the device saving preferences. Matching start and end hours silence the whole day. The minimum interval between delivered check-ins defaults to 30 minutes. **Snooze** takes effect when saved.
 
 Nex considers a check-in when it detects a new activity or a change in what you are doing. It looks at the latest evidence from each source, including simultaneous activities. At least one activity must have been observed in the last 95 seconds. An unclear frame or nearby speech alone cannot start a check-in. Nex also considers recent ordinary conversation, active goal titles, observed durations, confirmed habits, your preferences and the previous check-in.
 
-Nex can stay silent, wait for a better moment, show a private card, or decide the benefit of speaking outweighs the interruption. **Spoken invitations** gives Nex permission to choose speech. You can still receive silent cards with this setting on.
+Nex can stay silent, wait for a better moment, show a private card, or decide the benefit of speaking outweighs the interruption. You can still receive silent cards with speech enabled.
 
 - A change can prompt a new decision within seconds. The server groups rapid changes and uses the latest evidence. Recognition and model latency also affect timing.
 - **Revisit ongoing activity** defaults to five minutes. If Nex chose to wait, it can reconsider the same activity after 45 seconds. Both require a newer observation. Neither guarantees a check-in.
 - A running Mac or iPhone checks for an offer about every five seconds. Offers expire 90 seconds after evaluation starts. Nex checks the activity again before delivery and immediately before playing an invitation. A change or loss of evidence cancels stale offers. Only one device can receive a check-in. A private card starts the minimum spacing when claimed and clears after one minute. A locked device starts that spacing when the server confirms its invitation for playback.
-- This workflow cannot write a habit, change a goal, call a connected service or send a push notification. A suspended iPhone cannot poll.
+- Initiating a check-in cannot write a habit, change a goal, call a connected service or send a push notification. A suspended iPhone cannot poll.
+
+## Answer a spoken invitation
+
+With **Settings → Voice & Recording → Live Conversation** on, you can answer a general invitation naturally while recording. You can interrupt Nex or wait until it finishes. No wake word or button is needed, even when automatic listening for new questions is off. Nex listens for about 12 seconds after the invitation and about 20 seconds after a follow-up. If you stay silent, normal recording continues.
+
+- **While recording**, Nex uses the same live audio path for speech and capture, filters speaker echo and keeps recording. A reply Nex accepts becomes one voice clip in the recording timeline. If live voice is disabled or unavailable, Nex leaves the recorder running and skips spoken playback.
+- **When recording is off**, Nex can still speak. To answer hands-free, enable **Listen for replies when recording is off** in **Proactive Assistance** and allow microphone access. This setting applies immediately to this account on this device and defaults to off. The microphone streams to Excalibur during the exchange. Only accepted public voice turns enter the archive. Ambient recording stays off.
+- Nex uses the invitation, recent conversation and available room cues to decide whether you are replying. It can ignore background conversation, playback and uncertain speech. A separate request goes through the usual live voice workflow and permission checks.
+- Decline to end the exchange or ask Nex to wait. When unlocked, you can specify a delay of up to 24 hours. This sets a minimum pause. A future check-in still requires fresh evidence and a new decision.
+- **Dismiss** closes the card and cancels a pending invitation or unanswered reply window. Once a conversation is underway, use **End conversation** to stop live voice while keeping ambient recording on.
+
+## Keep personal details private
 
 - The unlocked app presents a private check-in. **Talk privately** starts the separate private voice flow and its authorization checks. Nex receives the previous suggestion as temporary context for up to 12 hours. **Review entry** opens a form when a habit was suggested.
-- **Spoken invitations** uses a separate local generation with no private evidence. **Allow invitations while locked** permits this general invitation only. Nearby people can hear it.
-- **Read personal details when authorized** also requires an unlocked workspace and a valid private voice policy. The server denies unattended personal playback when a fresh biometric check, face, speaker or bystander checks are required. Playback stops on loss of authorization, a reported headphone change, loss of workspace access or expiry. Personal playback creates a bounded private capture pause across participating devices. Restart recording after private use.
+- Nex generates the general invitation separately, without private evidence. Nearby people can hear it and the public exchange that follows. **Allow invitations while locked** permits only this general invitation. If you accept while locked, unlock Nex on the same device within one minute to see the private card. A spoken response cannot unlock it.
+- **Read personal details when authorized** applies when the receiving device is unlocked and is not recording. Nex requires a valid private voice policy. The server denies unattended personal playback when fresh biometric, face, speaker or bystander checks are required. A change in authorization, headphones or workspace access stops playback.
+- With listening enabled when recording is off, you can reply after personal playback finishes. The separate private voice session uses the spoken check-in as context, keeps audio out of the archive and ends after about 10 seconds of silence.
+- A private check-in can pause recording on your other devices. A recorder resumes automatically when the same private check-in releases it, provided it can still record. Choose **Cancel recording restart** to keep it paused. Starting a separate private conversation or changing accounts cancels automatic restart.
 - The private Activities tool can retrieve observations, durations and confirmed entries for Chat. Daybook uses these sources for private briefings. Coaching can consider active goals. The check-in workflow does not publish observations to scheduled goal notifications or turn them into shared Chat or learned memory.
 
 New camera observations, habit writes and check-in settings require the archive's storage check to pass. Disabling Activities stops recognition and check-ins across the account and removes pending invitations. It preserves saved history under its retention policy.

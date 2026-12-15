@@ -55,6 +55,16 @@ struct PrivateVoiceAuthorization: Decodable {
     let policy: PrivateVoicePolicy?
 }
 
+struct PrivateVoicePause: Decodable {
+    let pause: Bool
+    let checkIn: Int?
+
+    func releases(_ previous: PrivateVoicePause?) -> Bool {
+        guard !pause, let checkIn, let previous, previous.pause else { return false }
+        return previous.checkIn == checkIn
+    }
+}
+
 enum PrivateVoicePath {
     static let base = "/v1/privacy/private-voice/"
     static let socket = "/v1/private-live"
