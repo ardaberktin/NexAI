@@ -1,7 +1,7 @@
 import Accelerate
 import Foundation
 
-/// Fallback for routes without system voice processing. Used only on the PCM encoder queue.
+/// Suppress speaker leakage on any route. Used only on the PCM encoder queue.
 struct LiveEchoFilter {
     private static let rate = 16_000
     private static let block = 512
@@ -9,6 +9,7 @@ struct LiveEchoFilter {
     private static let lookBack = rate * 350 / 1000
     private static let lookAhead = rate * 120 / 1000
     private var playback: [Float] = []
+    private var referenceTail = Data()
     private var position = 0
     private var pending = Data()
     private var pauseSamples = 0
@@ -17,13 +18,18 @@ struct LiveEchoFilter {
     }
 
     /// Convert the 24 kHz mono reply to the microphone timeline. Retain at most one player queue.
-    mutating func append(_ data: Data) {
-        guard !data.isEmpty, data.count.isMultiple(of: 2) else { return }
+    mutating func append(_ packet: Data) {
+        guard !packet.isEmpty, packet.count.isMultiple(of: 2) else { return }
         if position > playback.count {
+            referenceTail.removeAll()
             playback.append(contentsOf: repeatElement(0, count: position - playback.count))
         }
+        // Check-ins arrive in 4096-sample packets. Keep the resampling phase across
+        // packet boundaries by consuming whole groups of three 24 kHz samples.
+        let data = referenceTail.isEmpty ? packet : referenceTail + packet
+        referenceTail = Data(data.suffix(data.count % 6))
         let capacity = Self.rate * 45 - (playback.count - position)
-        let count = min(capacity, data.count / 3)
+        let count = min(capacity, (data.count / 6) * 2)
         guard count > 0 else { return }
         data.withUnsafeBytes { bytes in
             func sample(_ i: Int) -> Float {
@@ -38,6 +44,7 @@ struct LiveEchoFilter {
 
     mutating func clear() {
         playback.removeAll(keepingCapacity: true)
+        referenceTail.removeAll()
         position = 0
         paused = false
         // Pending microphone samples belong to the same archive timeline as the next packet.
@@ -94,13 +101,39 @@ struct LiveEchoFilter {
         let offset = range.lowerBound - start
         window.replaceSubrange(offset..<(offset + range.count), with: playback[range])
 
+        let direct = match(microphone, power: power, in: window)
+        guard direct.score >= 0.18 else { return microphone }
+        if direct.score >= 0.64 { return [Float](repeating: 0, count: Self.block) }
+        let residual = direct.remove(from: microphone, reference: window)
+
+        // A second path (e.g. a desk reflection) can still sound like speech after
+        // removing the strongest copy. Search only close to the measured delay.
+        let radius = Self.rate / 40
+        let lower = max(0, direct.lag - radius)
+        let upper = min(window.count, direct.lag + radius + Self.block)
+        let nearby = Array(window[lower..<upper])
+        let reflection = match(residual, power: vDSP.sumOfSquares(residual), in: nearby)
+        guard reflection.score >= 0.35 else { return residual }
+        if reflection.score >= 0.75 { return [Float](repeating: 0, count: Self.block) }
+        return reflection.remove(from: residual, reference: nearby)
+    }
+
+    private struct Match {
+        var score = Float.zero
+        var lag = 0
+        var gain = Float.zero
+
+        func remove(from samples: [Float], reference: [Float]) -> [Float] {
+            samples.indices.map { samples[$0] - gain * reference[lag + $0] }
+        }
+    }
+
+    private func match(_ microphone: [Float], power: Float, in window: [Float]) -> Match {
         let count = window.count - Self.block + 1
         var dots = [Float](repeating: 0, count: count)
         vDSP_conv(window, 1, microphone, 1, &dots, 1, vDSP_Length(count), vDSP_Length(Self.block))
         var energy = Double(vDSP.sumOfSquares(window.prefix(Self.block)))
-        var best = Float.zero
-        var lag = 0
-        var gain = Float.zero
+        var best = Match()
         for index in dots.indices {
             if index > 0 {
                 let first = window[index - 1]
@@ -109,15 +142,10 @@ struct LiveEchoFilter {
             }
             guard energy > Double(power) * 0.1 else { continue }
             let score = dots[index] * dots[index] / (Float(energy) * power)
-            if score > best {
-                best = score
-                lag = index
-                gain = dots[index] / Float(energy)
+            if score > best.score {
+                best = Match(score: score, lag: index, gain: dots[index] / Float(energy))
             }
         }
-        // Squared correlation estimates the fraction of microphone power explained by playback.
-        if best >= 0.64 { return [Float](repeating: 0, count: Self.block) }
-        guard best >= 0.18 else { return microphone }
-        return microphone.indices.map { microphone[$0] - gain * window[lag + $0] }
+        return best
     }
 }

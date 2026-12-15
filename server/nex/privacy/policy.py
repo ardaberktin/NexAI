@@ -47,11 +47,3 @@ def request_kind(text, zone, *, journal=None, force=False, history=()):
             or wants_archive(text, recall_dates(text, zone))):
         return "private"
     return "public"
-
-
-def messages(text, language):
-    return [{"role": "system", "content": (
-        "Answer public questions concisely in " + ("Turkish" if language == "tr" else "English")
-        + ". You have no access to anyone's accounts, identity, location, screen or memories. "
-        "For requests needing personal data, ask the user to request a private answer in Nex."
-    )}, {"role": "user", "content": text}]

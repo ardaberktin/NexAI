@@ -22,6 +22,7 @@ struct CameraFrame {
     let observed: Date
     let jpeg: Data
     let send: Bool
+    var motion: CameraHandMotion?
 }
 
 struct CameraSegment: Codable {
@@ -92,9 +93,11 @@ extension NexAPI {
         struct Observation: Encodable {
             let session, source, name, observed: String
             let jpeg: Data
+            let motion: CameraHandMotion?
         }
         let body = Observation(session: recording.id, source: recording.source.id, name: recording.source.name,
-                               observed: NexDate.wire(frame.observed), jpeg: frame.jpeg)
+                               observed: NexDate.wire(frame.observed), jpeg: frame.jpeg,
+                               motion: presence ? nil : frame.motion)
         let path = presence ? "/v1/vision/presence" : "/v1/vision/frame"
         let result: CameraResponse = try await send(path, body: body, timeout: presence ? 4 : 65)
         try result.validate()
@@ -115,13 +118,13 @@ struct CameraSampling {
     private var moved = false
     private var last = -Double.infinity
 
-    mutating func sample(_ grid: [UInt8], seconds: Double) -> Bool {
+    mutating func sample(_ grid: [UInt8], seconds: Double, handMotion: Bool = false) -> Bool {
         if previous.count == grid.count, !grid.isEmpty {
             let changes = zip(grid, previous).filter { abs(Int($0) - Int($1)) >= 18 }.count
             moved = moved || changes * 12 >= grid.count
         }
         previous = grid
-        guard seconds - last >= (moved ? 8 : 45) else { return false }
+        guard handMotion || seconds - last >= (moved ? 8 : 45) else { return false }
         last = seconds
         moved = false
         return true

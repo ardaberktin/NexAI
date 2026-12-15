@@ -19,7 +19,7 @@ from nex.privacy.state import digest
 from nex.store import Store
 from nex.workspace_content import chat_history
 
-PUBLIC = "Could I tell you something quickly?"
+PUBLIC = "A check-in card is ready."
 PRIVATE = "Confidential activity details."
 WRITTEN = '{"message":"Your card is at the top of Nex.","language":"en"}'
 
@@ -74,13 +74,21 @@ class LiveInvitationTests(unittest.IsolatedAsyncioTestCase):
         self.dialogue.classify.side_effect = outputs
         key = str(uuid4())
         await self.session.start_turn(key, 512)
-        await self.session.pause_reply()
+        await self.session.pause_reply(words)
         await self.session.finish_turn(key, datetime.now(UTC), 32000, b"synthetic", words)
         if self.session.playback:
             await self.session.playback
 
     def kinds(self):
         return [call.args[0]["kind"] for call in self.ws.send_json.call_args_list]
+
+    def card_context(self, words):
+        messages = self.dialogue.classify.await_args.args[0]
+        data = json.loads(messages[-1]["content"])
+        self.assertEqual(data["invitation"], PUBLIC)
+        self.assertEqual(data["reply"], words)
+        self.assertNotIn(PRIVATE, str(messages))
+        return data["delivery"]["card"]
 
     async def test_unlocked_short_reply_then_ordinary_question_with_history(self):
         session = await self.open()
@@ -90,6 +98,7 @@ class LiveInvitationTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await LiveCheckIn.claim(self.ws, "mac", self.hello, self.state)
         await self.speak("Sure", "1", WRITTEN)
+        self.assertEqual(self.card_context("Sure"), {"state": "visible", "position": "top of the Nex window"})
         self.assertIn("stop_audio", self.kinds())
         self.assertNotIn("chime", self.kinds())
         self.assertEqual(session.history[0]["text"], "Sure")
@@ -110,7 +119,11 @@ class LiveInvitationTests(unittest.IsolatedAsyncioTestCase):
     async def test_silence_background_and_echo_never_publish_or_extend(self):
         session = await self.open(False)
         initial = session.last_turn
+        with self.store.connect() as db:
+            deadline = db.execute("SELECT card_until FROM activity_review").fetchone()[0]
         await self.speak(PUBLIC)
+        await self.speak("card is ready")
+        self.assertNotIn("pause_audio", self.kinds())
         self.dialogue.classify.assert_not_called()
         await self.speak("Josh, there's coffee", "0")
         self.assertIn("resume_audio", self.kinds())
@@ -118,18 +131,75 @@ class LiveInvitationTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("turn", self.kinds())
         self.assertEqual(session.last_turn, initial)
         self.assertEqual(chat_history(self.store), [])
-        self.assertFalse(self.claim(True))
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT card_until FROM activity_review").fetchone()[0], deadline)
         session.last_turn = session.audible_until = monotonic() - 13
         self.assertTrue(session.timed_out())
 
+    async def test_only_open_the_reply_window_after_sending_the_first_chunk(self):
+        accepting = []
+
+        async def send_chunk(data):
+            self.assertIn("check_in_start", self.kinds())
+            self.assertNotIn("check_in_end", self.kinds())
+            accepting.append(self.session.check_in.started)
+
+        self.ws.send_bytes.side_effect = send_chunk
+        await self.open()
+        self.assertEqual(accepting, [False, True, True])
+
+    async def test_one_word_from_invitation_is_still_checked_as_a_possible_reply(self):
+        from pipecat.audio.vad.vad_analyzer import VADState
+
+        session = await self.open()
+        self.dialogue.classify.side_effect = ["1", WRITTEN]
+        session.listening.vad.analyze_audio = AsyncMock(return_value=VADState.SPEAKING)
+        session.listening.feed.return_value = "rea"
+        session.listening.finish.return_value = "Ready!"
+        await session.receive_audio(bytes(6 * 1024))
+        self.assertNotIn("pause_audio", self.kinds())
+        await session.input.flush()
+        await session.playback
+        self.assertEqual(session.history[0]["text"], "Ready!")
+        self.assertIn("stop_audio", self.kinds())
+
     async def test_accepting_while_locked_only_exposes_card_after_unlock_on_same_device(self):
         await self.open(False)
-        await self.speak("Yeah, what's up?", "1", WRITTEN)
+        await self.speak("Yeah, what's up?", "1", '{"message":"Unlock within a minute to view it.","language":"en"}')
+        card = self.card_context("Yeah, what's up?")
+        self.assertEqual(card["state"], "awaiting_workspace")
+        self.assertEqual(card["expires_in_seconds"], 60)
         self.assertNotIn(PRIVATE, str(self.dialogue.mock_calls))
         self.assertFalse(self.claim(False))
         other = SimpleNamespace(id="other")
         self.assertFalse(coaching.claim(self.store, "mac", unlocked=True, client=other))
         self.assertEqual(self.claim(True), {"message": PRIVATE})
+        self.assertFalse(self.claim(True))
+
+    async def test_becoming_active_before_a_reply_reveals_card_once_even_with_late_acceptance(self):
+        await self.open(False)
+        self.assertFalse(self.claim(False))
+        self.assertEqual(self.claim(True), {"message": PRIVATE})
+        await self.speak("Show me", "1", WRITTEN)
+        self.assertEqual(self.card_context("Show me"), {"state": "delivered", "position": "top of the Nex window"})
+        self.assertFalse(self.claim(True))
+        self.assertNotIn(PRIVATE, str(self.ws.send_json.mock_calls))
+
+    async def test_declining_while_away_withdraws_card_before_unlock(self):
+        await self.open(False)
+        await self.speak("No thanks", "2", '{"message":"Understood.","language":"en"}')
+        self.assertFalse(self.claim(True))
+
+    async def test_deferring_while_away_withdraws_card_before_unlock(self):
+        await self.open(False)
+        await self.speak("Later please", "3", "0", '{"message":"Okay.","language":"en"}')
+        self.assertFalse(self.claim(True))
+
+    async def test_changed_activity_while_away_does_not_prompt_to_open_a_stale_card(self):
+        await self.open(False)
+        self.observe("call", datetime.now(UTC))
+        await self.speak("Where can I see it?", "1", '{"message":"That card has expired.","language":"en"}')
+        self.assertEqual(self.card_context("Where can I see it?"), {"state": "expired"})
         self.assertFalse(self.claim(True))
 
     async def test_decline_ends_session_even_with_more_mic_audio(self):

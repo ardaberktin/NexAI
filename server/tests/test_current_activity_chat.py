@@ -24,7 +24,7 @@ from nex.vision import sessions
 from nex.workspace_features import update
 
 ROUTE = '{"capabilities":["current_activity"],"language":"en"}'
-NOTICE = "Open Nex to review the pending private request."
+NOTICE = "A private request is pending."
 ANSWER = "The notebook and typing suggest you are working at a desk."
 
 

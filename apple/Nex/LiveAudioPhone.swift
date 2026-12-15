@@ -97,8 +97,7 @@ private final class PhoneVoiceIO {
         }
         self.rate = rate
         usesEchoCancellation = subtype == kAudioUnitSubType_VoiceProcessingIO
-        encoder = try LivePCMEncoder(rate: rate, format: .pcmFormatInt16,
-                                     filterEcho: !usesEchoCancellation, output: output)
+        encoder = try LivePCMEncoder(rate: rate, format: .pcmFormatInt16, output: output)
         playback = PhonePlayback(rate: rate)
         microphone = .allocate(capacity: Self.microphoneCapacity)
         try prepare(subtype: subtype)

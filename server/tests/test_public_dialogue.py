@@ -109,6 +109,22 @@ class PublicDialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("code", evidence.data["private_chat"]["topics"])
         self.assertIn("photo", evidence.data["private_chat"]["automatic"])
 
+    async def test_check_in_help_distinguishes_temporary_listening_from_private_readout(self):
+        plan = await scoped_read(self.turn, {"nex_help"}, {}, None)
+        evidence = fetch(None, self.turn, plan.tools[0], private=False, coordinates=None)
+        for question in ("How can Nex listen when recording is off?", "Why does a spoken request need approval?"):
+            self.turn.text = question
+            generate = AsyncMock(return_value="Model explanation.")
+            await compose(self.turn, {"nex_help": evidence}, generate)
+            data = json.loads(generate.await_args.args[0][-1]["content"])
+            self.assertEqual(data["question"], question)
+            facts = data["tools"]["nex_help"]
+            microphone = facts["check_ins"]["continuous_audio_off"]
+            self.assertEqual(microphone["public_idle_seconds"], {"first_reply": 12, "follow_up": 20})
+            self.assertIn("voice clips", microphone["storage"])
+            self.assertIn("authorization", facts["check_ins"]["personal_readout"])
+            self.assertIn("Main chat", facts["voice_approval"]["review"])
+
     async def test_model_selects_current_labels_and_receives_the_checked_order(self):
         self.turn.history = ({"kind": "question", "text": "Between melon and pear, which comes last alphabetically?"},
                              {"kind": "answer", "text": "Pear comes last."})

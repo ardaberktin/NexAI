@@ -74,10 +74,14 @@ def _generate(generate, messages, budget):
 
 
 def invitation(generate):
+    # This is the public path even when personal speech was requested but couldn't be
+    # authorized. No device has claimed the card yet and its microphone may stay off.
     messages = model_messages(
-        "As a personal assistant, ask one person for permission to tell them something briefly right now. "
-        "Write a single short, natural spoken question. It may be overheard. Omit greetings, names, topics, "
-        "personal details, reasons and assumptions. Return a JSON object with message.",
+        "Announce that a check-in card is ready in one short, discreet spoken statement. "
+        "Anyone nearby may hear it. Omit greetings, names, topics, personal details and reasons. "
+        "No questions, requests for permission, offers to read aloud or instructions to open or unlock anything. "
+        "Make no assumptions about what is visible or whether the person can reply. "
+        "Return a JSON object with message.",
         {}, schema={"type": "object", "required": ["message"], "additionalProperties": False,
                     "properties": {"message": {"type": "string", "maxLength": 120}}},
     )

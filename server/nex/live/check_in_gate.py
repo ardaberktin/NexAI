@@ -4,9 +4,9 @@ import json
 
 from ..conversation_history import prompt_history
 from ..goal_writing import model_messages
-from ..store import normalized
 from ..transcription import has_spoken_text
 from .attention import FINAL_TIMEOUT, room_busy
+from .playback_echo import matches_playback
 
 DECISIONS = {"0": "ignore", "1": "accept", "2": "decline", "3": "defer", "4": "request"}
 TASK = """Nex started this conversation with a spoken check-in. Decide whether the latest
@@ -47,17 +47,6 @@ def public_history(history):
         else:
             public.append(item | {"text": item.get("spoken_text") or item["text"]})
     return prompt_history(public, include_tools=False, include_goal_receipts=False)
-
-
-def matches_playback(text, playback):
-    def words(value):
-        return "".join(c if c.isalnum() else " " for c in normalized(value)).split()
-
-    candidate, source = words(text), words(playback)
-    # Distinguish sustained playback overlap from a brief answer sharing a word with Nex.
-    return candidate == source or (
-        len(candidate) >= 4 and f" {' '.join(candidate)} " in f" {' '.join(source)} "
-    )
 
 
 async def requested_delay(dialogue, text, language):

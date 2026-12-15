@@ -16,13 +16,11 @@ from ..browser_tool import inspect_page
 from ..conversation_history import recent_dialogue
 from ..conversation_recall import selected_questions
 from ..daybook import Daybook, DayContext
-from ..goal_schedule import FREQUENCIES
 from ..goal_writing import mail_context
 from ..news_sources import news_date
 from ..passages import matching_passage
 from ..personal_age import age_reply
 from ..personal_files import PersonalFiles, context_excerpt, preference_notes, safe_line
-from ..privacy.chat_topics import TOPICS
 from ..recall_dates import recall_dates, time_key, time_zone
 from ..store import excerpt, search_prefixes
 from ..studio import images
@@ -38,6 +36,7 @@ from ..web_search import PROGRESS
 from ..web_transport import WebReadError
 from ..workspace_features import FeatureDisabled, require_enabled
 from .goal_tools import save_goal
+from .product_help import product_help
 from .weather import hourly
 
 
@@ -282,32 +281,7 @@ def fetch(store, turn, tool, *, private, coordinates):
     name = tool["name"]
     try:
         if name == "nex_help":
-            return Evidence({"goals": {"create_or_edit_in": "Chat", "inputs": ["task", "timing"],
-                                       "supports": ["one-time reminders", "recurring goals", "connected Gmail watches"],
-                                       "supported_repeat_minutes": list(FREQUENCIES[1:]), "single_weekly_weekday": True,
-                                       "weekday_subsets": False, "automatic_end_date": False},
-                             "thinking": {"control": "Chat tools in the composer", "default": "Auto",
-                                          "options": ["Auto", "On", "Off"]},
-                             "pages": {"location": "iPhone tray or Mac sidebar → Pages → New Page",
-                                       "editing": "Ask Nex or edit HTML, CSS and JavaScript. Preview then Save.",
-                                       "access": "Private to the account. Actions require native approval.",
-                                       "data": "Existing authorized sources. Refresh on open, manually or on a schedule."},
-                             "chat_tools": {"control": "sliders button in the Chat composer",
-                                            "tools": ["Web search", "Image generation"],
-                                            "Auto": "Nex decides", "On": "Run for the next message",
-                                            "Off": "Disable in this chat until changed"},
-                             "private_chat": {
-                                 "control": "Settings → Privacy & Security → Private Chat",
-                                 "scope": "New typed messages across the account",
-                                 "automatic": "Any selected chat, attached photo, history lookup, planned tool or text topic",
-                                 "topics": list(TOPICS), "topic_detection": "Model assessment, may miss a match",
-                                 "overrides": "Message options → Private or Chat history for one message",
-                                 "protected": "Protected tools and private quotes always use the inbox",
-                                 "storage": "Outside Chat history and search for up to seven days",
-                                 "providers": "Permitted external tools still receive the data needed to run",
-                             },
-                             "app_lock": {"iPhone_and_Mac": "Settings → Privacy & Security → Require Biometrics → Don’t Lock",
-                                          "Watch": "Settings → Don’t Lock", "scope": "this device"}})
+            return Evidence(product_help())
         if name == "web":
             with activity(store, "search") as task:
                 token = PROGRESS.set(task)

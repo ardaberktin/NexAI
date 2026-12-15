@@ -14,6 +14,8 @@ enum CameraCheck {
         precondition(!sampling.sample(motion, seconds: 46))
         precondition(sampling.sample(motion, seconds: 53))
         precondition(!sampling.sample(motion, seconds: 54))
+        precondition(sampling.sample(motion, seconds: 55, handMotion: true))
+        try verifyHandMotion()
 
         let source = CameraSource(id: String(repeating: "a", count: 64), name: "Synthetic camera", deviceID: "local")
         let session = CameraSession(source: source, mode: .record, id: nexID())
@@ -35,6 +37,28 @@ enum CameraCheck {
         precondition(tracks.count == 1 && audio.isEmpty)
         precondition(duration > 0.5 && duration <= 2)
         print("Camera motion, silent MP4, wire format, private spool, retry, tamper detection and quota passed.")
+    }
+
+    static func verifyHandMotion() throws {
+        func example(_ path: [CGFloat]) -> CameraHandTrack {
+            var track = CameraHandTrack()
+            for (index, x) in path.enumerated() {
+                track.append(.init(time: Double(index) * 0.2, wrist: CGPoint(x: 0.4, y: 0.3),
+                                   fingertips: CGPoint(x: x, y: 0.6), above: 4))
+            }
+            return track
+        }
+        var track = example([0.3, 0.42, 0.54, 0.4, 0.31, 0.43, 0.54])
+        guard let reading = track.motion(at: 1.3) else { preconditionFailure("Missed hand motion") }
+        let wire = try JSONSerialization.jsonObject(with: JSONEncoder().encode(reading)) as? [String: Int]
+        precondition(wire == ["samples": 7, "duration_ms": 1200, "fingers_above_wrist": 4,
+                              "horizontal_span_percent": 24, "vertical_span_percent": 0,
+                              "horizontal_reversals": 2, "vertical_reversals": 0])
+        precondition(track.motion(at: 1.8) == nil)
+        track.append(.init(time: 1.9, wrist: .zero, fingertips: .zero, above: 0))
+        precondition(track.motion(at: 1.9) == nil)
+        precondition(example([0.3, 0.31, 0.3, 0.32]).motion(at: 0.7) == nil)
+        precondition(example([0.3, 0.35, 0.4, 0.5]).motion(at: 0.7)?.horizontalReversals == 0)
     }
 
     @MainActor

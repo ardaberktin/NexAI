@@ -91,16 +91,22 @@ private struct CoachingForm: View {
                 if preferences.spoken {
                     Toggle("Allow invitations while locked", isOn: $preferences.locked)
                     Toggle("Read personal details when authorized", isOn: $preferences.personal)
-                    if model.liveVoice { CheckInMicrophoneSetting(model: model) }
                 }
             } header: {
                 Text("Check-ins")
             } footer: {
-                Text("Nex uses recent activity to decide whether to stay quiet, wait for a better moment, show a private card or speak if you allow it.")
+                Text("Nex uses recent activity to decide when to show a private check-in card.")
                 if preferences.spoken {
-                    Text("Anyone nearby may hear a general invitation. With Live Conversation on, reply naturally while recording. Nex listens briefly without a wake word and keeps recording.")
-                    Text("When recording is off, listening for replies is optional. Accepted public replies are saved. Personal speech requires an unlocked workspace and follows your private voice policy. Other devices pause recording during a private check-in and resume afterward.")
+                    Text("Anyone nearby may hear a general notice. With Live Conversation on, you can reply without a wake word while recording audio.")
+                    if preferences.personal {
+                        Text("Reading details aloud requires an unlocked workspace, audio recording off and private voice authorization. Other devices pause recording during a private check-in.")
+                    } else {
+                        Text("Personal details stay on the card. Replying by voice won’t read them aloud.")
+                    }
                 }
+            }
+            if preferences.spoken && model.liveVoice {
+                CheckInMicrophoneSetting(model: model)
             }
             if preferences.enabled { timing; personalization }
             Section {

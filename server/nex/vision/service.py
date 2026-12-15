@@ -9,7 +9,7 @@ from time import time
 from ..privacy import faces
 from ..privacy.private_voice import overlaps
 from ..privacy.state import AccessDenied
-from . import linux, sessions, video
+from . import linux, motion, sessions, video
 from .inference import Frame, Observer, normalized
 from .resources import Resources
 from .storage import require_encrypted
@@ -96,7 +96,9 @@ class Cameras:
                                   start=stamp.timestamp())
         if sessions.LINUX.fullmatch(row["source"]):
             raise AccessDenied("Camera source mismatch.")
-        if overlaps(self.store.privacy, min(stamp.timestamp(), time()), max(time(), stamp.timestamp())):
+        measurements = None if presence else motion.validated(data.get("motion"))
+        earliest = stamp.timestamp() - (motion.LOOKBACK if measurements else 0)
+        if overlaps(self.store.privacy, min(earliest, time()), max(time(), stamp.timestamp())):
             return {"ok": True, "discarded": True}
         if presence:
             with self.lock:
@@ -107,11 +109,13 @@ class Cameras:
                 self.presence_times[row["id"]] = now
             faces.observe(self.store, row["source"], normalized(raw))
         else:
-            self.observer.submit(Frame(client.role, row, stamp, normalized(raw)))
+            self.observer.submit(Frame(client.role, row, stamp, normalized(raw), measurements))
         return {"ok": True, "latency_ms": self.observer.latency}
 
     def maintain(self, ending):
         while not ending.is_set():
+            with self.observer.lock:
+                self.observer.motion.trim()
             try:
                 video.policy(self.store)
                 with self.store.connect() as db:
