@@ -17,6 +17,26 @@ def check_script(source):
         raise ValueError("WebKit blocks browser dialogs. Use inline inputs, buttons and status text in the Page.")
 
 
+class _ElementIDs(HTMLParser):
+    """Index existing markup without applying generated-file rules to manual edits."""
+
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+
+    def handle_starttag(self, tag, attrs):
+        value = dict(attrs).get("id")
+        if value and len(value) <= 100 and len(self.ids) < 64:
+            self.ids.add(value)
+
+
+def element_ids(html):
+    parser = _ElementIDs()
+    parser.feed(html)
+    parser.close()
+    return sorted(parser.ids)
+
+
 class BodyFragment(HTMLParser):
     """Preserve source spelling, including SVG, when dropping redundant document sections."""
 
