@@ -1,6 +1,6 @@
 import Foundation
 
-/// Fixed-capacity storage keeps speaker rendering independent of network and memory allocations.
+/// A fixed reply ring and a retained chime buffer keep speaker rendering allocation-free.
 final class PhonePlayback {
     private let rate: Double
     private let capacity: Int
@@ -10,6 +10,8 @@ final class PhonePlayback {
     private var size = 0
     private var tail = 0
     private var paused = false
+    private var chime: [Int16] = []
+    private var chimePosition = 0
 
     init(rate: Double) {
         self.rate = rate
@@ -29,12 +31,12 @@ final class PhonePlayback {
         return size > 0 || tail > 0
     }
 
-    func append(_ data: Data) {
-        guard data.count >= 2, data.count.isMultiple(of: 2) else { return }
+    private func resample(_ data: Data) -> [Int16] {
+        guard data.count >= 2, data.count.isMultiple(of: 2) else { return [] }
         let sourceFrames = data.count / 2
         let ratio = 24_000 / rate
         let length = Int((Double(sourceFrames) / ratio).rounded())
-        let output = data.withUnsafeBytes { bytes -> [Int16] in
+        return data.withUnsafeBytes { bytes -> [Int16] in
             func sample(_ i: Int) -> Double {
                 Double(Int16(littleEndian: bytes.loadUnaligned(fromByteOffset: i * 2, as: Int16.self)))
             }
@@ -45,6 +47,20 @@ final class PhonePlayback {
                 return Int16(sample(start) + (sample(end) - sample(start)) * (position - Double(start)))
             }
         }
+    }
+
+    // Reply pauses and interruptions must leave an early pickup cue intact.
+    func playChime(_ data: Data) {
+        var next = resample(data)
+        guard !next.isEmpty else { return }
+        guardLock.withLock {
+            swap(&chime, &next)
+            chimePosition = 0
+        }
+    }
+
+    func append(_ data: Data) {
+        let output = resample(data)
         guardLock.lock()
         defer { guardLock.unlock() }
         output.withUnsafeBufferPointer { values in
@@ -62,11 +78,19 @@ final class PhonePlayback {
         target.update(repeating: 0, count: frames)
         guard guardLock.try() else { return }
         defer { guardLock.unlock() }
-        let n = paused ? 0 : min(size, frames)
+        let cueFrames = min(chime.count - chimePosition, frames)
+        if cueFrames > 0 {
+            chime.withUnsafeBufferPointer { buffer in
+                target.update(from: buffer.baseAddress!.advanced(by: chimePosition), count: cueFrames)
+            }
+            chimePosition += cueFrames
+        }
+        let n = paused ? 0 : min(size, frames - cueFrames)
         if n > 0 {
+            let reply = target.advanced(by: cueFrames)
             let first = min(n, capacity - head)
-            target.update(from: samples.advanced(by: head), count: first)
-            target.advanced(by: first).update(from: samples, count: n - first)
+            reply.update(from: samples.advanced(by: head), count: first)
+            reply.advanced(by: first).update(from: samples, count: n - first)
             head = (head + n) % capacity
             size -= n
             tail = Int(rate * 0.20)

@@ -5,7 +5,7 @@ import Foundation
 import OSLog
 
 @MainActor
-final class LiveAudio {
+final class LiveAudio: ChimeOutput {
     private var voice: PhoneVoiceIO?
     var usesEchoCancellation: Bool { voice?.usesEchoCancellation == true }
     var isAudible: Bool { voice?.isAudible == true }
@@ -37,10 +37,19 @@ final class LiveAudio {
         } catch {
             // Some routes decline Voice Processing I/O. Remote I/O still provides live streaming.
             log.error("Voice processing I/O unavailable for this route")
+            // Chat mode lowers output without voice processing. Reopen the same input
+            // in standard duplex mode before reading its (potentially new) sample rate.
+            try PhoneMicrophoneRoute.activate(preferred: microphone, live: false, mixPlayback: mixPlayback)
             let next = try PhoneVoiceIO(rate: session.sampleRate, output: output, subtype: kAudioUnitSubType_RemoteIO)
             try next.start()
             voice = next
         }
+    }
+
+    func playChime(_ data: Data) -> Bool {
+        guard let voice, voice.usesEchoCancellation else { return false }
+        voice.playChime(data)
+        return true
     }
 
     func play(_ data: Data) { voice?.play(data) }
@@ -177,6 +186,8 @@ private final class PhoneVoiceIO {
         if status == noErr { encoder.copy(&list, frames: Int(count)) }
         return status
     }
+
+    func playChime(_ data: Data) { playback.playChime(data) }
 
     func play(_ data: Data) {
         encoder.referencePlayback(data)
