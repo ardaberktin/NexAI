@@ -9,7 +9,7 @@ from uuid import uuid4
 from nex.conversation.plan import choose
 from nex.conversation.public_dialogue import SPOKEN, VOICE_OPENING
 from nex.conversation.reply import run
-from nex.conversation.routing_prompt import CHAT_ROUTE, VOICE_ROUTE
+from nex.conversation.routing_prompt import CHAT_ROUTE, SPOKEN_OFF
 from nex.conversation.sync import make_turn
 from nex.conversation.thinking import DECIDE, WEB_REVIEW
 from nex.conversation.web_planning import PLAN_WEB
@@ -111,7 +111,7 @@ class ChatLatencyTests(unittest.IsolatedAsyncioTestCase):
         dialogue.local.get = AsyncMock(return_value=Mock(is_success=False))
         dialogue.complete = AsyncMock()
         await dialogue.wait_ready()
-        prefixes = (SPOKEN + VOICE_OPENING, VOICE_ROUTE, CHAT_ROUTE)
+        prefixes = (CHAT_ROUTE, SPOKEN + VOICE_OPENING, SPOKEN_OFF)
         self.assertEqual(dialogue.complete.await_count, len(prefixes))
         for call, prefix in zip(dialogue.complete.await_args_list, prefixes, strict=True):
             client, messages, limit = call.args

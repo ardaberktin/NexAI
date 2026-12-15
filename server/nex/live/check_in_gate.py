@@ -1,13 +1,12 @@
 """Recognize an answer to a spoken, public check-in before opening a live turn."""
 
-import asyncio
 import json
 
 from ..conversation_history import prompt_history
 from ..goal_writing import model_messages
 from ..store import normalized
 from ..transcription import has_spoken_text
-from .attention import FINAL_TIMEOUT
+from .attention import FINAL_TIMEOUT, room_busy
 
 DECISIONS = {"0": "ignore", "1": "accept", "2": "decline", "3": "defer", "4": "request"}
 TASK = """Nex started this conversation with a spoken check-in. Decide whether the latest
@@ -93,7 +92,7 @@ class CheckInGate:
         code = result.strip() if isinstance(result, str) else ""
         return DECISIONS[code] if code in DECISIONS and int(code) in allowed else "unavailable"
 
-    async def resolve(self, text, audio, context, language, *, history=()):
+    async def resolve(self, text, audio, context, language, *, history=(), room_check=None):
         self.decision = "ignore"
         self.delay_minutes = None
         if not has_spoken_text(text):
@@ -104,7 +103,7 @@ class CheckInGate:
             return ""
         room = self.attention.room
         try:
-            if room is not None and await asyncio.to_thread(room.busy, bytes(audio), context):
+            if room is not None and await room_busy(room, audio, context, room_check):
                 return ""
             self.decision = await self.classify(text, conversation, language, followup=bool(history))
             if self.decision == "defer":

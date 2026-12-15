@@ -11,7 +11,7 @@ from nex.conversation.public_dialogue import (
     VOICE_OPENING,
 )
 from nex.conversation.reply import compose
-from nex.conversation.routing_prompt import route_turn
+from nex.conversation.routing_prompt import SPOKEN_OFF, route_turn
 from nex.conversation.tools import Evidence
 
 
@@ -20,6 +20,33 @@ def turn(text, **kwargs):
 
 
 class SpokenPlanningTests(unittest.IsolatedAsyncioTestCase):
+    async def test_warmed_route_keeps_model_choices_and_omits_unused_output(self):
+        for language, question in (("en", "Can you explain tides?"), ("auto", "Why does the sea rise?")):
+            request = Turn("sample", "mac", question, language, "UTC", spoken=True, thinking_mode="off")
+            decision = {"capabilities": ["answer"], "time_basis": "supplied"}
+            if language == "auto":
+                decision["language"] = "en"
+            generate = AsyncMock(return_value=json.dumps(decision))
+            plan = await choose(request, generate)
+            generate.assert_awaited_once()
+            messages = generate.await_args.args[0]
+            self.assertEqual(messages[0]["content"], SPOKEN_OFF)
+            self.assertEqual(json.loads(messages[1]["content"])["latest_message"], question)
+            schema = messages.response_format["json_schema"]["schema"]
+            self.assertEqual(set(schema["required"]), set(decision))
+            self.assertEqual(set(schema["properties"]), set(decision))
+            self.assertEqual(plan.tools, ())
+            self.assertEqual(request.language, "en")
+
+    async def test_routing_uses_the_model_clock_scope_and_passes_private_tools_to_the_gate(self):
+        request = turn("How late is it?", thinking_mode="off")
+        generate = AsyncMock(return_value='{"capabilities":["answer"],"time_basis":"time_only"}')
+        await choose(request, generate)
+        self.assertEqual(request.time_basis, "time_only")
+        request = turn("Find my saved schedule.", thinking_mode="off")
+        generate.return_value = '{"capabilities":["pages"],"time_basis":"supplied"}'
+        self.assertTrue((await choose(request, generate)).private)
+
     async def test_default_conditions_need_only_one_decision_and_keep_location_permission(self):
         for question in ("Is it raining out there?", "How cold is it outside right now?"):
             generate = AsyncMock(return_value='{"capabilities":["weather_here_now"],"language":"en"}')

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from ..pdf.document import TOOL_DESCRIPTION as PDF_DESCRIPTION
 from .clock_tool import DESCRIPTION as CLOCK_DESCRIPTION
 from .clock_tool import FIELDS as CLOCK_FIELDS
-from .routing_prompt import VOICE_ROUTE, WEB_GUIDANCE
+from .routing_prompt import VOICE_ROUTE, WEB_GUIDANCE, WEB_QUERY
 
 CLARITY = VOICE_ROUTE
 
@@ -91,7 +91,7 @@ conversation, the device's current time or date, and clarification. Examples:
 "Any unread emails about the class trip?" -> {"tools":[{"name":"gmail","query":"class trip","unread":true}]}
 "What's on my schedule tomorrow?" -> {"tools":[{"name":"agenda","query":"tomorrow"}]}
 "Check Google Calendar next Tuesday" -> {"tools":[{"name":"calendar","query":"next Tuesday"}]}
-""" + WEB_GUIDANCE + """
+""" + WEB_GUIDANCE + WEB_QUERY + """
 Use weather for outdoor conditions, even for earlier today. Use Python for requested code or computation.
 When pasted_program is present, the application can run the full supplied source.
 Resolve references using relevant history and relative dates using the device clock. Calendar queries accept

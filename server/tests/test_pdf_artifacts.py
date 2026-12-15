@@ -11,7 +11,7 @@ from pypdfium2 import PdfDocument
 
 from conversation_fixtures import unlock
 from nex.assistant import Assistant
-from nex.conversation.catalog import CLARITY, INSTRUCTIONS, REVIEW_SCHEDULE
+from nex.conversation.catalog import INSTRUCTIONS, REVIEW_SCHEDULE
 from nex.conversation.goal_management_prompts import SELECT_GOAL
 from nex.conversation.pdf_tool import save
 from nex.conversation.plan import choose, validated
@@ -163,7 +163,8 @@ class PDFWorkflowTests(unittest.TestCase):
     def test_private_voice_picks_the_pdf_tool_and_file_survives_missing_final_reply(self):
         turn = make_turn(str(uuid4()), "iphone", "Can you make my notes into a PDF?", "en", "UTC", spoken=True)
         async def select(messages, _tokens):
-            if messages[0]["content"].startswith(CLARITY):
+            if messages[0]["content"].startswith(ROUTE_HEADER):
+                self.assertEqual(json.loads(messages[1]["content"])["latest_message"], turn.text)
                 return "CLEAR"
             self.assertEqual(json.loads(messages[1]["content"])["question"], turn.text)
             return '{"tools":[{"name":"create_pdf"}]}'

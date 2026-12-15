@@ -1,6 +1,7 @@
 import asyncio
 import importlib.util
 import json
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -88,6 +89,61 @@ class RecordingPickupTests(unittest.IsolatedAsyncioTestCase):
     async def control(self, listener, text):
         listener.ws.receive.return_value = {"type": "websocket.receive", "text": text}
         await listener.receive()
+
+    async def test_room_and_recognition_overlap_but_background_speech_cannot_open_a_turn(self):
+        overlap = threading.Barrier(2, timeout=3)
+
+        def busy(audio, context):
+            overlap.wait()
+            return True
+
+        def recognize():
+            overlap.wait()
+            return "How far away is the Moon?"
+
+        self.attention.room = Mock(busy=Mock(side_effect=busy))
+        self.mac.listener.finish.side_effect = recognize
+        await self.mac.input.receive(self.frame)
+        await self.mac.input.flush()
+        self.attention.room.busy.assert_called_once_with(self.frame, b"")
+        self.assertIsNone(self.mac.input.room_check)
+        self.assertIsNone(self.events(self.mac)[-1]["ticket"])
+        self.dialogue.classify.assert_not_called()
+
+    async def test_partial_wake_still_checks_the_room_if_the_final_address_changes(self):
+        self.attention.room = Mock(busy=Mock(return_value=True))
+        self.mac.listener.feed.return_value = "Hey Nex"
+        self.mac.listener.finish.return_value = "Which route would you take?"
+        await self.mac.input.receive(self.frame)
+        await self.mac.input.flush()
+        self.attention.room.busy.assert_called_once_with(self.frame, b"")
+        self.assertIsNone(self.events(self.mac)[-1]["ticket"])
+        self.dialogue.classify.assert_not_called()
+
+    async def test_cancelled_endpoint_discards_pending_room_evidence(self):
+        loop = asyncio.get_running_loop()
+        started, release = asyncio.Event(), threading.Event()
+
+        def busy(audio, context):
+            loop.call_soon_threadsafe(started.set)
+            return release.wait(3)
+
+        self.attention.room = Mock(busy=Mock(side_effect=busy))
+        self.mac.listener.finish.return_value = "How far is that?"
+        await self.mac.input.receive(self.frame)
+        endpoint = asyncio.create_task(self.mac.input.flush())
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            check = self.mac.input.room_check
+            endpoint.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await endpoint
+            self.assertTrue(check.cancelled())
+            self.assertIsNone(self.mac.input.room_check)
+            self.dialogue.classify.assert_not_called()
+            self.assertFalse(self.events(self.mac))
+        finally:
+            release.set()
 
     async def test_wake_hint_requires_negotiation_and_real_audio_and_cannot_bypass_attention(self):
         with self.assertRaises(ValueError):

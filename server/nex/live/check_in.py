@@ -126,7 +126,7 @@ class LiveCheckIn:
 
     async def resolve(self, session, text, audio):
         text = await self.gate.resolve(text, audio, session.input.context, session.language,
-                                       history=session.history[-4:])
+                                       history=session.history[-4:], room_check=session.input.room_check)
         decision = self.gate.decision
         if decision in ("decline", "defer", "unavailable"):
             self.ending = True
