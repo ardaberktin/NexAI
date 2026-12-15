@@ -8,7 +8,7 @@ from ..goal_schedule import following_run
 from ..recall_dates import time_key
 from ..workspace_features import require
 from ..workspace_schema import WorkspaceConflict
-from .definition import MAX_STATE, decode, encode, validate
+from .definition import MAX_STATE, decode, encode, text, validate
 from .records import (
     PageRecords,
     check_revision,
@@ -36,13 +36,14 @@ def _drop(db, page_id):
     db.execute("INSERT INTO retired_pages VALUES(?)", (page_id,))
 
 
-def _draft(db, row, doc, history, now):
+def _draft(db, row, doc, history, now, pending_prompt=""):
     if row["document"] is None:
         db.execute("UPDATE pages SET title=?,search_title=?,icon=? WHERE id=?",
                    (doc["title"], doc["title"].casefold(), doc["icon"], row["id"]))
     db.execute("UPDATE pages SET draft=?,draft_counter=draft_counter+1,draft_revision=draft_counter+1,"
-               "updated=?,version=version+1,conversation=? WHERE id=?",
-               (encode(doc), now, encode(history[-20:]) if history is not None else row["conversation"], row["id"]))
+               "updated=?,version=version+1,conversation=?,pending_prompt=COALESCE(?,pending_prompt) WHERE id=?",
+               (encode(doc), now, encode(history[-20:]) if history is not None else row["conversation"],
+                pending_prompt, row["id"]))
 
 
 def _save(db, row, doc, anchor):
@@ -57,7 +58,8 @@ def _save(db, row, doc, anchor):
     due = following_run(start, interval, zone, anchor)
     db.execute(
         """UPDATE pages SET title=?,search_title=?,icon=?,updated=?,version=version+1,revision=revision+1,
-           previous=document,document=?,draft=NULL,draft_revision=0,conversation='[]',scheduled_at=?,next_run=?,
+           previous=document,document=?,draft=NULL,draft_revision=0,conversation='[]',pending_prompt='',
+           scheduled_at=?,next_run=?,
            snapshot=?,refreshed=?,data_revision=data_revision+?,refresh_id=?,requested=?,lease_until=NULL WHERE id=?""",
         (doc["title"], doc["title"].casefold(), doc["icon"], now, encode(doc), start, due,
          row["snapshot"] if same else "{}", row["refreshed"] if same else None, int(not same),
@@ -74,13 +76,19 @@ def _create(db, page_id, doc, now):
 
 class Pages(PageRecords):
     def write(self, page_id, document, revision, draft_revision, *, request_id,
-              conversation=None, prompt="", save=False, signature=None):
+              conversation=None, prompt="", save=False, signature=None, pending_prompt=None):
         doc = validate(document)
         if save and not (doc["html"] + doc["javascript"]).strip():
             raise ValueError("Add HTML or JavaScript to the Page before saving.")
         page_id = identifier(page_id)
         operation = "save" if save else "draft"
-        signature = signature or fingerprint(page_id, doc, revision, draft_revision, prompt)
+        # Older editors omit the composer field. Only explicit changes replace its contents.
+        if pending_prompt is not None:
+            text(pending_prompt, "Page description", 8000)
+        if signature is None:
+            signature = fingerprint(page_id, doc, revision, draft_revision, prompt)
+            if pending_prompt is not None:
+                signature = fingerprint(signature, pending_prompt)
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = find(db, page_id, required=False)
@@ -92,7 +100,7 @@ class Pages(PageRecords):
             if save:
                 _save(db, row, doc, anchor)
             else:
-                _draft(db, row, doc, conversation, time_key(anchor))
+                _draft(db, row, doc, conversation, time_key(anchor), pending_prompt)
             record(db, request_id, page_id, operation, signature, draft=not save)
             _directory_changed(db)
             return detail(find(db, page_id))
@@ -112,8 +120,8 @@ class Pages(PageRecords):
             if operation == "delete" or (operation == "discard" and not row["revision"]):
                 _drop(db, page_id)
             elif operation == "discard":
-                db.execute("UPDATE pages SET draft=NULL,draft_revision=0,conversation='[]',version=version+1 WHERE id=?",
-                           (page_id,))
+                db.execute("UPDATE pages SET draft=NULL,draft_revision=0,conversation='[]',pending_prompt='',"
+                           "version=version+1 WHERE id=?", (page_id,))
             elif operation == "duplicate":
                 doc = json.loads(row["document"] or row["draft"])
                 doc.update(title=doc["title"][:93] + " (copy)", frequency_minutes=0)

@@ -193,7 +193,7 @@ struct GoalDetailView: View {
     }
 
     private func activity(_ entries: [GoalActivity]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        LazyVStack(alignment: .leading, spacing: 16) {
             Text("Activity").font(.headline).accessibilityAddTraits(.isHeader)
             if entries.isEmpty { Text("Updates will appear here.").foregroundStyle(.secondary) }
             ForEach(entries) { item in
@@ -205,7 +205,7 @@ struct GoalDetailView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(item.title).font(.subheadline.weight(.semibold))
                         if !item.detail.isEmpty {
-                            Text(item.detail).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                            MarkdownMessageBody(item.detail).font(.subheadline).foregroundStyle(.secondary)
                         }
                         Text(NexDate.display(item.created)).font(.caption).foregroundStyle(.secondary)
                     }

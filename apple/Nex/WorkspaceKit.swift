@@ -129,6 +129,7 @@ struct WorkspaceEmpty: View {
     let title: LocalizedStringKey
     let symbol: String
     let detail: LocalizedStringKey
+    var detailFont: Font = .subheadline
 
     var body: some View {
         VStack(spacing: 12) {
@@ -136,7 +137,7 @@ struct WorkspaceEmpty: View {
                 .padding(9)
                 .background(WorkspaceStyle.accent.opacity(0.045), in: RoundedRectangle(cornerRadius: 20))
             Text(title).font(.system(.title3, design: .rounded, weight: .semibold))
-            Text(detail).font(.subheadline).foregroundStyle(.secondary).lineSpacing(3).frame(maxWidth: 360)
+            Text(detail).font(detailFont).foregroundStyle(.secondary).lineSpacing(3).frame(maxWidth: 360)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)

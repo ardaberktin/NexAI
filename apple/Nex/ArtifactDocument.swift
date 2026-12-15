@@ -72,7 +72,11 @@ private struct TextArtifactDocument: View {
 
     @ViewBuilder private var documentText: some View {
         if let failure { WorkspaceIssue(message: failure) }
-        Text(artifact.text).textSelection(.enabled)
+        if artifact.kind == "goal" {
+            MarkdownMessageBody(artifact.text)
+        } else {
+            Text(artifact.text).textSelection(.enabled)
+        }
     }
 }
 

@@ -77,6 +77,11 @@ enum MessageBodyCheck {
         precondition(columns.map(\.alignment) == [.left, .right])
         precondition(table.children[1].children.map(\.kind) == [.tableCell(columnIndex: 0)])
         precondition(markdown.preview.hasPrefix("Résumé\nBold"))
+        let preview = markdown.formattedPreview
+        precondition(preview[preview.range(of: "Bold")!].inlinePresentationIntent?.contains(.stronglyEmphasized) == true)
+        precondition(preview[preview.range(of: "Reference")!].link == nil)
+        precondition(String(preview.characters).contains("Two · 2"))
+        precondition(MessageMarkdown("**Progress**\n\n- *One*\n- Two").preview == "Progress\nOne\nTwo")
         precondition(MessageMarkdown("An unfinished **reply").preview == "An unfinished **reply")
     }
 }

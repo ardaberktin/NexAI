@@ -132,10 +132,14 @@ struct GoalsView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(goal.title).font(.headline)
-                        Text(goal.error ?? goal.latest ?? summary(goal))
-                            .font(.subheadline)
-                            .foregroundStyle(goal.error == nil ? Color.secondary : Color.orange)
-                            .lineLimit(3)
+                        if let latest = goal.latest, goal.error == nil {
+                            GoalUpdatePreview(text: latest).equatable()
+                        } else {
+                            Text(goal.error ?? summary(goal))
+                                .font(.subheadline)
+                                .foregroundStyle(goal.error == nil ? Color.secondary : Color.orange)
+                                .lineLimit(3)
+                        }
                     }
                     Spacer(minLength: 6)
                     Image(systemName: "chevron.right")
@@ -184,5 +188,16 @@ struct GoalsView: View {
             error = nil
         } catch { self.error = error.localizedDescription }
         changing.remove(goal.id)
+    }
+}
+
+private struct GoalUpdatePreview: View, Equatable {
+    let text: String
+
+    var body: some View {
+        Text(MessageMarkdown(text).formattedPreview)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(3)
     }
 }

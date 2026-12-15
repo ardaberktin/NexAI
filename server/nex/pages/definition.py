@@ -108,7 +108,10 @@ def declarations(raw, *, actions=False):
             tool = item.get("tool")
             if (set(item) != {"id", "tool"} or not isinstance(tool, str)
                     or (tool not in WRITE_TOOLS and not is_alias(tool))):
-                raise ValueError("Choose a supported account operation or connected tool.")
+                raise ValueError(
+                    "A Page action needs only id and tool for a connected write. "
+                    "For local controls, omit the action and use nex.saveState in JavaScript."
+                )
         else:
             _check_binding(item)
     return items

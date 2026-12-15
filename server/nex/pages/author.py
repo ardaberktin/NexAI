@@ -13,8 +13,8 @@ from .prompts import (
     DESIGN,
     FILES,
     GUIDANCE,
-    MANIFEST,
     SOURCE,
+    manifest_schema,
     source_prompt,
     structured,
 )
@@ -94,7 +94,8 @@ async def propose_draft(store, document, question, history, generate, *, diagnos
     def check(plan):
         return plan, _proposal(plan, document, menu, question, context.get("selected_day"))
 
-    plan, result = await structured(generate, DESIGN, inputs, MANIFEST, 1000, check)
+    schema = manifest_schema(menu, inputs["current"])
+    plan, result = await structured(generate, DESIGN, inputs, schema, 1000, check)
     candidate, message, mode = result
     if mode != "draft":
         return result

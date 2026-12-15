@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from nex.accounts.credentials import Credentials
 from nex.pages.storage import Pages
+from nex.workspace_schema import migrate_workspace
 from test_account_writes import write_grant
 from test_hosted_accounts import PASSWORD, HostedAccountFixture
 
@@ -116,6 +117,54 @@ class PageRoutes(HostedAccountFixture):
                        {"bindings_json": '[{"id":"a","source":"gmail","url":"https://example.test"}]'}):
             self.call("PUT", self.path, change("save", document=BOOKS | fields), 400)
         self.assertFalse(self.call("GET")["items"])
+
+    def test_failed_page_then_keep_reopen_and_retry_from_another_device(self):
+        prompt = "A page for favorite book tracking."
+        empty = {"title": "Untitled"}
+        self.generate.return_value = '{"mode":"draft","message":"Invalid","files":["bad"]}'
+        failed = self.call("PUT", self.path, change("ask", document=empty, question=prompt), 422)
+        self.assertIn("Page", failed["error"])
+        self.assertFalse(self.call("GET")["items"])
+        keep = change("draft", document=empty, pending_prompt=prompt)
+        draft = self.call("PUT", self.path, keep)
+        self.assertEqual(self.call("PUT", self.path, keep), draft)
+        self.call("PUT", self.path, keep | {"pending_prompt": "Edited"}, 409)
+        self.call("PUT", self.path, change("draft", 0, 1, document=empty, pending_prompt="🌱" * 2001), 400)
+        self.assertNotIn(prompt, str(self.call("GET")))
+        mac = self.register_device("mac")
+        session = self.unlock(mac)
+        opened = self.request("GET", ROOT + self.path, mac["token"], workspace=session)
+        self.assertEqual(opened["pending_prompt"], prompt)
+        self.assertEqual(opened["conversation"], [])
+        self.assertNotIn("pending_prompt", opened["draft"])
+        self.generate.side_effect = [
+            json.dumps({"mode": "draft", "title": "Books", "files": ["html", "css", "javascript"],
+                        "message": "Try the list.", "brief": "Show the list."}),
+            *(json.dumps({"source": value}) for value in ("<main>Books</main>", "main{}", "let books = []")),
+        ]
+        retry = change("ask", 0, 1, document=opened["draft"], question=opened["pending_prompt"])
+        result = self.request("PUT", ROOT + self.path, mac["token"], workspace=session, body=retry)
+        self.assertEqual(self.call("PUT", self.path, retry), result)
+        self.assertEqual(result["pending_prompt"], "")
+        self.assertIn("Books", result["draft"]["html"])
+        self.assertEqual([item["text"] for item in result["conversation"]], [prompt, "Try the list."])
+
+    def test_existing_drafts_migrate_and_clear_pending_text_on_save_or_discard(self):
+        self.call("PUT", self.path, change("draft", document=BOOKS))
+        with self.store.connect() as db:
+            db.execute("ALTER TABLE pages DROP COLUMN pending_prompt")
+            migrate_workspace(db, self.store.root)
+        migrated = self.call("GET", self.path)
+        self.assertEqual(migrated["pending_prompt"], "")
+        self.assertEqual(migrated["draft"]["html"], BOOKS["html"])
+        self.call("PUT", self.path, change("draft", 0, 1, document=BOOKS, pending_prompt="Edit later"))
+        legacy = self.call("PUT", self.path, change("draft", 0, 2, document=BOOKS))
+        self.assertEqual(legacy["pending_prompt"], "Edit later")
+        saved = self.call("PUT", self.path, change("save", 0, 3, document=BOOKS))
+        self.assertEqual(saved["pending_prompt"], "")
+        self.call("PUT", self.path, change("draft", 1, document=BOOKS, pending_prompt="Another edit"))
+        self.call("POST", self.path, change("discard", 1, 4))
+        self.assertEqual(self.call("GET", self.path)["pending_prompt"], "")
 
     def prepare_email(self):
         write_grant(Credentials(self.store.root), "google", {"gmail": True})

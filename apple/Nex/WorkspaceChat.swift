@@ -10,8 +10,10 @@ final class WorkspaceChat: ObservableObject {
     }
 
     var hasLocalWork: Bool {
-        sending || pending != nil || !draft.isEmpty || !attachments.isEmpty || tools != .init()
+        sending || pending != nil || hasDraft || tools != .init()
     }
+
+    var hasDraft: Bool { !draft.isEmpty || !attachments.isEmpty }
 
     @Published var draft = "" {
         didSet { if draft.isEmpty { privateDraftBackup = nil } }
@@ -63,8 +65,12 @@ final class WorkspaceChat: ObservableObject {
     func insertReply(to message: WorkspaceMessage) {
         guard message.offersReply, let text = message.copyableText else { return }
         if (message.isPrivate || message.goalUpdateID != nil) && !replyingPrivately { privateDraftBackup = draft }
-        draft = draft.isEmpty ? text + "\n\n" : draft + "\n\n" + text + "\n\n"
+        appendPrompt(text + "\n\n")
         replyInsertion += 1
+    }
+
+    func appendPrompt(_ text: String) {
+        draft = draft.isEmpty ? text : draft + "\n\n" + text
     }
 
     func clearPrivateReply() {
