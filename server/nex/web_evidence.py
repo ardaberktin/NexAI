@@ -81,6 +81,8 @@ def page_previews(pages, question):
     for page in visible:
         text = page["excerpt"]
         preview = {"number": page["number"], "title": page["title"][:115], "excerpt": text[:min(145, sample)]}
+        if host := urlsplit(page.get("url", "")).hostname:
+            preview["host"] = host
         if len(text) > PREVIEW_LENGTH:
             preview["more"] = matching_passage(text[min(640, len(text) // 3):], question, limit=sample)
             # Let the reader compare the actual detail available beyond an article's headline.

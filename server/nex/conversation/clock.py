@@ -52,7 +52,11 @@ def reply_context(data, basis):
 def clock_context(instructions, data, basis):
     data = reply_context(data, basis)
     if not CLOCK_FIELDS.isdisjoint(data):
-        instructions += "\n" + CLOCK_GUIDANCE
+        if isinstance(data.get("tools", {}).get("web"), list):
+            instructions += ("\nUse the device clock only to interpret timing in the request. "
+                             "It cannot establish location, source dates or availability.")
+        else:
+            instructions += "\n" + CLOCK_GUIDANCE
     return instructions, data
 
 

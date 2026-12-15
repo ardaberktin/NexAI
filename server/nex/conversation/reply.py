@@ -60,7 +60,6 @@ from .reply_instructions import (
     VERIFY_GOAL_PDF_REMOVAL,
     VERIFY_GOAL_STATUS,
     VERIFY_UNSAVED_GOAL,
-    WEB_ONLY,
     WRITE,
     WRITE_GOAL,
     WRITE_GOAL_CLARIFICATION,  # noqa: F401 -- used by existing conversation fixtures
@@ -77,6 +76,7 @@ from .reply_instructions import (
     WRITE_UNSAVED_GOAL,
     WRITE_WEATHER,
     WRITE_WEB,
+    web_context,
     with_preferences,
 )
 from .schedule_pattern import unsupported_schedule
@@ -454,9 +454,10 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
     current_tools = data["tools"]
     watch_with_search = goal is not None and "gmail" in evidence and goal.data.get("watch_provider") == "gmail"
     web_only = evidence.keys() == {"web"} and bool(evidence["web"].sources)
-    instructions = WEB_ONLY if web_only else WRITE
-    if web_only and not turn.attachments and evidence["web"].web_coverage != "standard":
-        data["web_coverage"] = evidence["web"].web_coverage
+    instructions = WRITE
+    if web_only:
+        coverage = "standard" if turn.attachments else evidence["web"].web_coverage
+        instructions, data = web_context(data, coverage)
     if goal and "gmail" in evidence:
         instructions, data = mail_schedule_reply(data, goal, watch=watch_with_search)
     if clarify:
