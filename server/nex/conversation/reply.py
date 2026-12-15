@@ -28,6 +28,7 @@ from .agent import (
     decide_next_step,
     has_recoverable_gap,
 )
+from .browser_evidence import visit_explicit, visit_results
 from .catalog import PUBLIC
 from .clock_tool import clock_call, compose_clock
 from .connected_tool import connected_evidence, unsupported_change
@@ -190,6 +191,11 @@ async def _run_tool(store, turn, plan, tool, generate, private, coordinates, wri
         turn.text, tool.get("url", ""), tainted=taint.tainted, private_context=private or turn.private_chat,
     ):
         return Evidence({"unavailable": "Provide an explicit public HTTPS address in your request to browse."})
+    if (name == "browser" and turn.agent_loop and turn.can_combine_web_steps and not private
+            and not taint.tainted and tool.get("action", "open") == "open" and len(plan.tools) == 1
+            and (live := await visit_explicit(store, turn, tool["url"], generate))):
+        taint.mark(name)
+        return live
     if name == "manage_goal":
         return await manage_goal(store, turn, generate, tool.get("operation"),
                                  format_only=tool.get("format_only", False))
@@ -255,6 +261,11 @@ async def collect(store, turn, plan, generate, private, coordinates):
             and not (evidence.keys() & SINGLE_PASS_ONLY)
             and (has_recoverable_gap(evidence, plan.tools) or "browser" in evidence or evidence.keys() == {"web"})):
         available = allowed_followup_tools(turn, private=private)
+        if evidence.keys() == {"browser"} and evidence["browser"].data.get("status"):
+            return evidence
+        browser = ("browser" in available and not turn.attachments and not turn.goal_update
+                   and not turn.recalled_chat and not turn.private_reply
+                   and not any(item.get("private") for item in turn.history))
         if evidence.keys() == {"web"} and evidence["web"].sources:
             available = {"web"}
         if "python" in evidence and evidence["python"].data.get("source_kind") == "supplied":
@@ -266,10 +277,13 @@ async def collect(store, turn, plan, generate, private, coordinates):
             next_tools = await decide_next_step(
                 turn.text, evidence, executed, available, generate, local_time=context["local_time"],
                 followup_failures=failed_searches, final=step == MAX_CHAT_STEPS,
-                auto_history=context["history"] if classify else None,
+                auto_history=context["history"] if classify else None, browser=browser,
+                browser_history=context["history"] if turn.can_combine_web_steps else (),
             )
             if isinstance(next_tools, PageSelection):
                 next_tools.apply(evidence["web"])
+                if browser and next_tools.browse:
+                    await visit_results(store, turn, evidence["web"], generate)
                 break
             if not next_tools:
                 break
@@ -465,6 +479,10 @@ async def compose(turn, evidence, generate, *, clarify=False, clarification_tool
     watch_with_search = goal is not None and "gmail" in evidence and goal.data.get("watch_provider") == "gmail"
     web_only = evidence.keys() == {"web"} and bool(evidence["web"].sources)
     instructions = WRITE
+    if evidence.keys() == {"web"} and (status := evidence["web"].browser_status):
+        if status["status"] == "stopped" or not web_only:
+            return None
+        data["browser_status"] = status
     if web_only:
         coverage = "standard" if turn.attachments else evidence["web"].web_coverage
         instructions, data = web_context(data, coverage)
@@ -696,7 +714,10 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None, s
         return reply(turn, text, "local_model") if text else reply(turn, "", "model_unavailable")
     if plan.error:
         return reply(turn, "", "model_unavailable")
-    evidence = await collect(store, turn, plan, generate, private, coordinates)
+    try:
+        evidence = await collect(store, turn, plan, generate, private, coordinates)
+    except ThinkingUnavailable:
+        return reply(turn, "", "model_unavailable")
     model_tools = {"activities", "clock", "create_pdf", "manage_goal", "skill", "goal", "pages"}
     if any(isinstance(item.data, dict) and item.data.get("status") == "model_unavailable"
            for name, item in evidence.items() if name in model_tools):

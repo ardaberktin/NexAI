@@ -98,13 +98,13 @@ struct CitationButtons: View {
                 HStack(spacing: 6) {
                     ForEach(WebLookup.sourceIndices(in: citationText, count: sources.count), id: \.self) { index in
                         let identifier = sources[index]
-                        if let url = URL(string: identifier), url.scheme == "https" {
+                        if let url = WebLookup.website(identifier) {
                             Link(destination: url) {
                                 Label(url.host() ?? "Page", systemImage: "arrow.up.right")
                                     .font(.caption.weight(.medium)).padding(.horizontal, 10).padding(.vertical, 8)
                                     .background(.quaternary, in: Capsule())
                             }
-                        } else {
+                        } else if !identifier.contains("://") {
                             Button {
                                 Task { await open(identifier) }
                             } label: {

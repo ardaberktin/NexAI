@@ -31,6 +31,15 @@ calculations. Finding examples is direct unless the request requires comparing o
 A count of distinct outcomes calls for explain_each and direct. Finding candidates matching constraints
 calls for shortlist and direct."""
 
+LIVE_READING = """
+Choose action browse to visit a website, interact with search controls or find actionable options.
+For dates, prices, availability or individual listings, use browse with coverage shortlist. Select
+the provider's own destination or results page FIRST, preferably one with substantial readable
+content on the local site. A market report, a general statistic or an intermediary cannot supply
+individual options from a named provider. A second page may be a backup. Use read for static
+reference questions and guides. Refer only to numbered results. Never propose an arbitrary URL.
+For relative dates select device_clock and preserve the time period for filtering."""
+
 SEARCH_AGAIN = """
 Only a page address supplied by the user may be opened directly. For a linked page, search for its
 title or link label and the public subject. Avoid repeating a failed lookup."""
@@ -42,17 +51,18 @@ class PageSelection:
     coverage: str = "standard"
     work: str | None = None
     time_basis: str | None = None
+    browse: bool = False
 
     @classmethod
-    def read(cls, chosen, visible, coverage="standard", *, work=None, time_basis=None):
+    def read(cls, chosen, visible, coverage="standard", *, work=None, time_basis=None, browse=False):
         if coverage not in COVERAGE or not isinstance(chosen, list) or not 1 <= len(chosen) <= 2:
             return None
         if any(type(number) is not int or number not in visible for number in chosen):
             return None
         numbers = tuple(dict.fromkeys(chosen))
         if work in WORK and time_basis in DECISION_SCHEMA["properties"]["time_basis"]["enum"]:
-            return cls(numbers, coverage, work, time_basis)
-        return cls(numbers, coverage)
+            return cls(numbers, coverage, work, time_basis, browse)
+        return cls(numbers, coverage, browse=browse)
 
     def apply(self, web):
         # Retain all source IDs so sparse selections still open the original pages.
@@ -62,7 +72,7 @@ class PageSelection:
         web.web_decision = {"work": self.work, "time_basis": self.time_basis} if self.work else None
 
 
-def reading_schema(pages, tool_calls, *, final=False, classify=False):
+def reading_schema(pages, tool_calls, *, final=False, classify=False, browser=False):
     def choice(action, field, value):
         return {"type": "object", "additionalProperties": False, "required": ["action", field],
                 "properties": {"action": {"enum": [action]}, field: value}}
@@ -74,12 +84,14 @@ def reading_schema(pages, tool_calls, *, final=False, classify=False):
     if classify:
         read["properties"].update(DECISION_SCHEMA["properties"])
         read["required"].extend(DECISION_SCHEMA["required"])
+    if browser:
+        read["properties"]["action"]["enum"].insert(0, "browse")
     if final:
         return read
     return {"anyOf": [read, choice("call_tools", "tools", tool_calls | {"minItems": 1, "maxItems": 2})]}
 
 
-def web_step(prompt, payload, evidence, executed, goal_state):
+def web_step(prompt, payload, evidence, executed, goal_state, *, browser=False):
     calls = map(dict, sorted(executed))
     payload["attempted_queries"] = [call["query"] for call in calls if call.get("name") == "web" and "query" in call]
     web = evidence.get("web")
@@ -90,4 +102,4 @@ def web_step(prompt, payload, evidence, executed, goal_state):
     # Keep the request next to the selection decision after a long index of untrusted text.
     payload["latest_request"] = payload.pop("latest_request")
     numbers = tuple(page["number"] for page in previews)
-    return READ_PAGES + SEARCH_AGAIN, numbers
+    return READ_PAGES + (LIVE_READING if browser else SEARCH_AGAIN), numbers

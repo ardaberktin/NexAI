@@ -20,10 +20,10 @@ PAGES = [
     Page("Harbour", "https://example.org/harbour", "Harbour House has a balcony. Enter dates to check rates."),
     Page("Garden", "https://example.org/garden", "Garden Loft lists $180 per night. " + "A garden view. " * 24),
 ]
-HARBOUR = {"page": 2, "sentence": "Harbour House has a balcony."}
-GARDEN = {"page": 3, "sentence": "Garden Loft lists $180 per night."}
+HARBOUR = {"page": 2, "candidate": "Harbour House", "sentence": "Harbour House has a balcony."}
+GARDEN = {"page": 3, "candidate": "Garden Loft", "sentence": "Garden Loft lists $180 per night."}
 QUOTED = HARBOUR | {"quotation": "House has a balcony"}
-FOLLOW_UP = "I couldn't confirm availability for next week. Which dates and how many guests?"
+FOLLOW_UP = "I couldn't confirm availability for next week. How many guests are traveling?"
 
 
 def draft(*claims, follow_up=FOLLOW_UP):
@@ -61,12 +61,30 @@ class WebShortlistTests(unittest.IsolatedAsyncioTestCase):
                 schema = writer.response_format["json_schema"]["schema"]
                 self.assertIn("follow_up", schema["required"])
                 claims = schema["properties"]["claims"]
-                self.assertEqual((claims["minItems"], claims["maxItems"]), (1, 3))
-                self.assertEqual(set(claims["items"]["properties"]), {"page", "sentence"})
+                self.assertEqual((claims.get("minItems", 0), claims["maxItems"]), (0, 3))
+                self.assertEqual(set(claims["items"]["required"]), {"page", "candidate", "sentence"})
                 expected = f"{HARBOUR['sentence']} [2]\n\n{GARDEN['sentence']} [3]\n\n{FOLLOW_UP}"
                 self.assertEqual((result["engine"], result["text"]), ("web_lookup", expected))
                 self.assertEqual(payload(review)["reply"], expected)
                 self.assertEqual([page["number"] for page in payload(review)["cited_pages"]], [2, 3])
+
+    async def test_market_statistics_can_answer_a_request_for_a_total(self):
+        question = "How many short-term listings are active in Victoria?"
+        page = Page("Survey", "https://example.org/report", "The survey counts 368 active listings in Victoria.")
+        choice = {"action": "read", "read_pages": [1], "coverage": "standard",
+                  "work": "direct", "time_basis": "supplied"}
+        sentence = "The survey reports 368 active listings in Victoria."
+        ordinary = {"claims": [{"page": 1, "sentence": sentence, "items": []}]}
+        generate = AsyncMock(side_effect=[json.dumps(choice), json.dumps(ordinary), "YES"])
+        turn = make_turn(str(uuid4()), "mac", question, "en", "UTC", agent_loop=True, thinking_mode="auto")
+        plan = Plan(({"name": "web", "query": "active listing count Victoria"},))
+        with TemporaryDirectory() as folder, patch("nex.web_answers.lookup", return_value=[page]):
+            result = await run(Store(folder, 0, 2**20), turn, plan, generate)
+        self.assertEqual(result["text"], sentence + " [1]")
+        reader, writer, review = [payload(call.args[0]) for call in generate.await_args_list]
+        self.assertEqual(reader["latest_request"], question)
+        self.assertNotIn("web_coverage", writer)
+        self.assertEqual(review["reply"], result["text"])
 
     async def test_rejected_availability_repaired_from_a_short_snippet(self):
         unsupported = HARBOUR | {"sentence": "Harbour House is available next week."}
@@ -90,6 +108,11 @@ class WebShortlistTests(unittest.IsolatedAsyncioTestCase):
             draft(GARDEN, follow_up="Harbour House also costs $180."),
             draft(GARDEN, follow_up="a" * 501),
             draft(HARBOUR | {"page": 1}),
+            draft(HARBOUR | {"candidate": ""}),
+            draft(HARBOUR | {"candidate": "Garden Loft", "sentence": "Garden Loft has a balcony."}),
+            draft(HARBOUR | {"sentence": "A listing with a balcony."}),
+            draft(HARBOUR | {"sentence": "Harbour House: https://example.org/other"}),
+            draft({"page": 2, "sentence": "Victoria has many short-term listings."}),
             draft(follow_up=FOLLOW_UP),
         ]
         for first in invalid:

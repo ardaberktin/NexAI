@@ -55,12 +55,12 @@ extension Controller {
                                    private_reply: access == .privateReply ? true : nil,
                                    device_clock: clock,
                                    attachments: attachments.isEmpty ? nil : attachments)
-        var answer: Reply = try await api.send("/v1/chat", body: request, timeout: 220)
+        var answer: Reply = try await api.send("/v1/chat", body: request, timeout: NexAPI.chatTimeout)
         if answer.engine == "weather_location_request", context == nil {
             request.weather_location = await WeatherLocationResult.current(for: id)
             try Task.checkCancellation()
             guard privacy.generation == opening, privacy.unlocked else { throw CancellationError() }
-            answer = try await api.send("/v1/chat", body: request, timeout: 220)
+            answer = try await api.send("/v1/chat", body: request, timeout: NexAPI.chatTimeout)
         }
         guard privacy.generation == opening else { throw CancellationError() }
         if let status = answer.statusMessage { throw NexError.api(503, status) }

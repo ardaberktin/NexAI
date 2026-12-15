@@ -362,6 +362,7 @@
 		75DF00000000000000000062 /* PictureSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DF00000000000000000061; };
 		75DE00000000000000000022 /* ChatStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000021; };
 		75DE00000000000000000032 /* ComputerPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000031; };
+		75DEB0000000000000000032 /* StudioActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DEB0000000000000000031; };
 		75DE00000000000000000042 /* MemoryImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000041; };
 		75DE00000000000000000052 /* MemoryTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000051; };
 		75DE00000000000000000062 /* NexPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000061; };
@@ -378,6 +379,7 @@
 		75DF00000000000000000063 /* PictureSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DF00000000000000000061; };
 		75DE00000000000000000023 /* ChatStudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000021; };
 		75DE00000000000000000033 /* ComputerPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000031; };
+		75DEB0000000000000000033 /* StudioActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DEB0000000000000000031; };
 		75DE00000000000000000043 /* MemoryImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000041; };
 		75DE00000000000000000053 /* MemoryTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000051; };
 		75DE00000000000000000063 /* NexPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DE00000000000000000061; };
@@ -706,6 +708,7 @@
 		75DF00000000000000000061 /* PictureSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PictureSource.swift; sourceTree = "<group>"; };
 		75DE00000000000000000021 /* ChatStudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatStudio.swift; sourceTree = "<group>"; };
 		75DE00000000000000000031 /* ComputerPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComputerPanel.swift; sourceTree = "<group>"; };
+		75DEB0000000000000000031 /* StudioActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioActivity.swift; sourceTree = "<group>"; };
 		75DE00000000000000000041 /* MemoryImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryImport.swift; sourceTree = "<group>"; };
 		75DE00000000000000000051 /* MemoryTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryTransfer.swift; sourceTree = "<group>"; };
 		75DE00000000000000000061 /* NexPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NexPicture.swift; sourceTree = "<group>"; };
@@ -969,6 +972,7 @@
 				75DF00000000000000000061 /* PictureSource.swift */,
 				75DE00000000000000000021 /* ChatStudio.swift */,
 				75DE00000000000000000031 /* ComputerPanel.swift */,
+				75DEB0000000000000000031 /* StudioActivity.swift */,
 				75DE00000000000000000041 /* MemoryImport.swift */,
 				75DE00000000000000000051 /* MemoryTransfer.swift */,
 				75DE00000000000000000061 /* NexPicture.swift */,
@@ -1419,6 +1423,7 @@
 				75DF00000000000000000062 /* PictureSource.swift */,
 				75DE00000000000000000022 /* ChatStudio.swift */,
 				75DE00000000000000000032 /* ComputerPanel.swift */,
+				75DEB0000000000000000032 /* StudioActivity.swift */,
 				75DE00000000000000000042 /* MemoryImport.swift */,
 				75DE00000000000000000052 /* MemoryTransfer.swift */,
 				75DE00000000000000000062 /* NexPicture.swift */,
@@ -1622,6 +1627,7 @@
 				75DF00000000000000000063 /* PictureSource.swift */,
 				75DE00000000000000000023 /* ChatStudio.swift */,
 				75DE00000000000000000033 /* ComputerPanel.swift */,
+				75DEB0000000000000000033 /* StudioActivity.swift */,
 				75DE00000000000000000043 /* MemoryImport.swift */,
 				75DE00000000000000000053 /* MemoryTransfer.swift */,
 				75DE00000000000000000063 /* NexPicture.swift */,

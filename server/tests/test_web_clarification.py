@@ -32,7 +32,7 @@ class SearchClarificationTests(unittest.IsolatedAsyncioTestCase):
         page = Page("Stay", "https://example.org/stay", "An island retreat away from the city.")
         choice = {"action": "read", "read_pages": [1], "coverage": "shortlist",
                   "work": "direct", "time_basis": "supplied"}
-        claim = {"page": 1, "sentence": "This island retreat is in Victoria."}
+        claim = {"page": 1, "candidate": "island retreat", "sentence": "This island retreat is in Victoria."}
         first = {"claims": [claim], "follow_up": "When are you arriving?"}
         retry = first | {"claims": [claim | {"quotation": "island retreat"}]}
         generate = AsyncMock(side_effect=[json.dumps(choice), json.dumps(first), "NO",

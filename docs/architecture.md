@@ -121,3 +121,20 @@ The unlocked inbox reports the sender’s Private Chat choice (`private_message`
 The shared capability router offers `create_image` as a private tool. The archive stores the resulting PNG in the private request transaction domain. Dismissing a private request removes its image. Clearing Main chat or deleting a side chat preserves the PNG by request ID until normal private retention expires, without retaining the prompt or answer. The image and portrait endpoints require the active workspace and keep binary data out of the timeline and model prompts. The memory import preview extracts facts without tools. Clients that send a document revision also get a model comparison against a bounded set of complete About you bullets. The server validates matched IDs and returns the original and proposed text for review. The app applies only selected changes to that revision. A context save refreshes the searchable facts and removes superseded document entries. Older clients retain the additions-only preview.
 
 The archive process publishes transient tool activity through a conditional wait on `/v1/workspace/studio/activity`. Frames and gestures never enter history. The server resolves the workspace and controlling device from authentication, checks the current browser ID and grants a renewable input lease to one device. Interactive page contents return to the model as untrusted browser evidence. Ordinary search uses concurrent text reads and reports actual progress independently of the browser. The managed model bridge prefers Excalibur for completions, streams and embeddings. Only the owner can use the optional Mac relay on failure, and a stream that already emitted a delta cannot restart on a different model.
+
+## Interactive public browsing
+
+Typed Chat can open an explicit page or select a numbered public search result. The model chooses
+the next action in `conversation/browser_actions.py`. The source for a visit comes from the authorized
+search results, and the action refers to a control on the current page. Keep the Playwright session
+in the archive process so streaming and takeover share the same activity. The browser gets at most
+six actions in 90 seconds. Control renews every five seconds while the unlocked panel is active.
+The 12-second lease expires after contact is lost. A takeover invalidates an in-flight model decision.
+
+The isolated Chromium has no direct network access. `studio/browser_transport.py` mediates bounded,
+cookie-free public HTTPS GETs, including public static assets and same-origin JSON reads. Keep
+the ordinary text reader's stricter URL policy independent. The browser exposes individual DOM
+links, structured public lists and, on supported stay pages, dated listing cards. The provider
+adapter reads only public page data, checks the returned date filters and excludes alternate stays.
+The model decides when to use those capabilities. `conversation/browser_evidence.py` preserves
+the link and details of each result together and sends them through normal web citation review.

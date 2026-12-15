@@ -6,6 +6,8 @@ from threading import Condition
 from time import monotonic
 from uuid import uuid4
 
+from .browser_transport import public_text
+
 _changed = Condition()
 _active = {}
 LEASE = 12
@@ -20,6 +22,8 @@ class Activity:
         self.inputs = deque()
         self.owner = None
         self.until = 0
+        self.epoch = 0
+        self.stopped = False
 
     def update(self, **fields):
         with _changed:
@@ -28,46 +32,82 @@ class Activity:
             _changed.notify_all()
 
     def snapshot(self, device):
-        return dict(self.fields, kind=self.kind, id=self.id, cursor=f"{self.id}-{self.revision}",
+        data = dict(self.fields, kind=self.kind, id=self.id, cursor=f"{self.id}-{self.revision}",
                     controlled=self.owner is not None, mine=self.owner == device)
+        if self.owner and data.get("interactive"):
+            data["phase"] = "paused"
+        if not data["mine"]:
+            data.pop("input_error", None)
+        return data
 
     def command(self, device, data):
         action = data.get("action")
         with _changed:
             if self.kind != "browser" or not self.fields.get("frame") or self.fields.get("finished"):
                 raise ValueError("The browser is no longer active.")
+            self.expire()
+            if action == "renew":
+                if self.owner == device:
+                    self.until = monotonic() + LEASE
+                return {"ok": self.owner == device}
             if self.owner and self.owner != device:
                 raise ValueError("Another device is controlling this page.")
+            if action in ("stop", "type", "enter") and not self.fields.get("interactive"):
+                raise ValueError("That browser control is unavailable.")
+            if action in ("type", "enter") and self.owner != device:
+                raise ValueError("Take control on this device first.")
+            if action == "stop":
+                self.inputs.clear()
+                self.stopped = True
+                self.update(finished=True)
+                return {"ok": True}
             if action == "resume":
                 if self.owner != device:
                     raise ValueError("Take control on this device first.")
-                self.inputs.append(("resume",))
+                if not self.inputs or self.inputs[-1] != ("resume",):
+                    self.inputs.append(("resume",))
             else:
                 command = validate_input(action, data)
-                if len(self.inputs) >= 12:
+                if len(self.inputs) >= 12 or (self.inputs and self.inputs[-1] == ("resume",)):
                     raise ValueError("Wait for the page to respond.")
+                if not self.owner:
+                    self.epoch += 1
                 self.owner = device
                 self.until = monotonic() + LEASE
                 if command:
                     self.inputs.append(command)
-            self.update()
+            self.update(input_error=None)
             return {"ok": True}
+
+    def expire(self):
+        if self.owner and monotonic() >= self.until:
+            self.inputs.clear()
+            self.owner = None
+            self.update(input_error=None, phase="reading")
 
     def next_input(self, finish=False):
         with _changed:
+            if self.stopped:
+                return ("stop",)
+            self.expire()
             if self.inputs:
                 command = self.inputs.popleft()
                 if command[0] != "resume":
                     return command
                 self.until = 0
-                self.inputs.clear()
-            if self.owner and monotonic() >= self.until:
-                self.owner = None
-                self.update()
+                self.expire()
             if finish and not self.owner:
                 self.update(finished=True)
                 return ("finish",)
             return None
+
+    def accept_decision(self, epoch, *, finish=False):
+        """Commit a decision only if no takeover intervened during observation or inference."""
+        with _changed:
+            if self.stopped or self.owner or self.epoch != epoch:
+                return False
+            self.update(phase="acting", finished=finish)
+            return True
 
 
 def validate_input(action, data):
@@ -79,7 +119,9 @@ def validate_input(action, data):
             return (action, *point)
     if action == "scroll" and type(delta := data.get("delta")) in (float, int) and -2 <= delta <= 2:
         return (action, delta)
-    if action == "back":
+    if action == "type" and public_text(data.get("text")):
+        return (action, data["text"])
+    if action in ("enter", "back"):
         return (action,)
     raise ValueError("Choose a valid page gesture.")
 

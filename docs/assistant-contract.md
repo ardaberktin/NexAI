@@ -186,3 +186,22 @@ For multi-turn Chat, spoken conversations on devices, recordings and worker runs
 Use the [voice latency benchmark](../server/tests/voice_latency/README.md) to compare time to first
 reply audio across recorded, live and proactive conversations. Keep the host, models and thinking
 mode the same across runs. Check playback gaps and completed answers alongside the timings.
+
+## Live browsing in Chat
+
+When the user wants individual options, the page reader can choose to browse a numbered search
+result. The model receives the request, eligible history, local calendar, current page, controls and
+prior action outcomes. It can search using public terms from the request, click a control, scroll,
+wait, go back, apply a supported public date filter or finish. A new observation follows each action.
+The browser follows only validated public reads. It cannot sign in, book, pay or submit external writes.
+
+The unlocked Mac or iPhone can take over, type into public search inputs, scroll and navigate,
+then resume Nex on the same page. A takeover invalidates decisions based on earlier observations.
+Stop discards the browser results. Search Off also disables live browsing. Browser activity and
+control events are transient. Public citations retain the linked evidence in the archive, while
+Private Chat uses links in the protected answer.
+
+A shortlist identifies individual options and checks each detail against its own source. The
+model can use a relative period to choose an initial search window. Report its scope clearly.
+A dated search result is evidence of what the site displayed at the time of the visit. Prices and
+availability can change. A date in a URL alone cannot establish either one.

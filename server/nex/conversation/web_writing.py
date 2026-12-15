@@ -15,6 +15,9 @@ Do not pad an incomplete set with guesses."""
 
 
 def draft_instructions(instructions, coverage, retry):
+    instructions += """
+When the person wants candidates, identify specific options from the requested provider with
+their distinguishing details. A market statistic or a category page cannot replace an option."""
     if coverage == "explain_each":
         return instructions + BREAKDOWN + "\nReturn one source-bound claim. The app adds the citation."
     if coverage == "brief":

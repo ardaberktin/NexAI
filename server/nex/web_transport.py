@@ -119,15 +119,15 @@ def open_response(parts, deadline, *, accept="text/html, application/xhtml+xml, 
     raise WebReadError("The public site couldn’t be reached over HTTPS.")
 
 
-def body_bytes(response, connection, deadline):
+def body_bytes(response, connection, deadline, *, limit=MAX_BODY):
     content = bytearray()
-    while len(content) < MAX_BODY:
+    while len(content) < limit:
         active_socket = connection.sock or getattr(getattr(response.fp, "raw", None), "_sock", None)
         if active_socket is not None:
             active_socket.settimeout(remaining(deadline))
         else:
             remaining(deadline)
-        chunk = response.read1(min(32_768, MAX_BODY - len(content)))
+        chunk = response.read1(min(32_768, limit - len(content)))
         if not chunk:
             break
         content.extend(chunk)

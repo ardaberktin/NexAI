@@ -15,7 +15,7 @@ def request(api, method, path, query, device, problem):
         if method == "GET":
             return activity.observe(store, api.client_identity.id, query.get("cursor"))
         if method == "POST":
-            return activity.control(store, api.client_identity.id, api.object(512))
+            return activity.control(store, api.client_identity.id, api.object(3_000))
     if resource == "memory" and method == "POST":
         data = api.object(24_000)
         try:
