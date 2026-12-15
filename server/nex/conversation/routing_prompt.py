@@ -84,7 +84,8 @@ Choose web for changing or uncertain public facts and for explicit searches. No 
 word is needed. For follow-ups asking for missing details from an earlier public lookup, resolve the
 subject from the conversation and choose web again. A general explanation can use stable knowledge.
 Respect requests to stay offline.
-Never send private details to public search.
+Never send private details to public search."""
+WEB_QUERY = """
 For web alone, include search with a concise public query naming the subject, version and requested
 detail. For distinct options seek the full list and differences. Copy explicit search terms or URLs
 verbatim. Omit search for dated news editions, headlines, ambiguous or private context, or other
@@ -205,13 +206,21 @@ For an interactive Nex Page that uses the tool, select pages alone and defer its
 """
 
 
-def routing_prompt(context="", guidance=ROUTE_EXAMPLES, weather=WEATHER_MENU):
+def routing_prompt(context="", guidance=ROUTE_EXAMPLES, weather=WEATHER_MENU, query=WEB_QUERY):
     # Keep the public evidence decision visible even on surfaces that omit the examples.
-    return ROUTE_HEADER + context + ROUTE_CAPABILITIES + weather + SHARED_MENU + guidance + "\n" + WEB_GUIDANCE
+    return ROUTE_HEADER + context + ROUTE_CAPABILITIES + weather + SHARED_MENU + guidance + "\n" + WEB_GUIDANCE + query
 
 
 ROUTE = routing_prompt()
 VOICE_ROUTE = routing_prompt(guidance="", weather=VOICE_WEATHER_MENU) + VOICE_GUIDANCE
+SPOKEN_MENU = routing_prompt(guidance="", weather=VOICE_WEATHER_MENU, query="") + VOICE_GUIDANCE + """
+The web planner supplies search terms separately. Omit search. Omit language when the input
+already specifies en or tr. Use answer for time and date readings. Reserve clock for alarms and timers.
+Return one line of minified JSON without spaces or line breaks."""
+SPOKEN_TIME = CHOOSE_TIME + """
+Use supplied whenever the answer is independent of the current date and time. General knowledge,
+explanations and self-contained calculations do not require the device clock."""
+SPOKEN_OFF = SPOKEN_MENU + "\n" + SPOKEN_TIME
 CHAT_ROUTE = routing_prompt(OFFER_RECALL)
 LONG_CHAT_ROUTE = routing_prompt(OFFER_RECALL, LONG_CHAT_GUIDANCE)
 RECALLED_CHAT_ROUTE = routing_prompt(USE_RECALL + "\n", guidance="")
@@ -324,10 +333,15 @@ async def route_turn(turn, generate, data, *, allow_recall=False):
     previous = turn.history[-1] if turn.history else {}
     web_summary = ("web" in general and previous.get("engine") == "web_lookup"
                    and not previous.get("private") and not turn.recalled_chat)
+    compact = voice_weather and not (turn.mcp_tools or turn.tool_modes.disabled or turn.goal_update or goal)
+    if compact:
+        instructions = SPOKEN_MENU
+        fields = ["capabilities", "language"] if turn.preference == "auto" else ["capabilities"]
+        schema = schema | {"required": fields, "properties": {k: schema["properties"][k] for k in fields}}
     if web_summary:
         instructions += WEB_FOLLOW_UP
     if turn.thinking_mode in (None, "off"):
-        instructions += "\n" + CHOOSE_TIME
+        instructions += "\n" + (SPOKEN_TIME if compact else CHOOSE_TIME)
         schema = with_time_basis(schema)
         limit += 12
     raw = await generate(model_messages(instructions, request, schema=schema), limit)

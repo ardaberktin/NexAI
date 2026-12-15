@@ -117,6 +117,29 @@ class ForegroundPriorityTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(options["chat_template_kwargs"]["enable_thinking"], enabled)
                     self.assertEqual(options.get("reasoning_budget_tokens"), 50 if enabled else None)
 
+    async def test_audio_holds_background_work_without_restarting_the_current_writer(self):
+        from nex.live.dialogue import Dialogue
+        from nex.live.voice_priority import VoicePriority
+
+        priority = VoicePriority()
+        bridge = Dialogue(None, "/unused", None, priority=priority)
+        self.addAsyncCleanup(bridge.close)
+        bridge.complete = AsyncMock(return_value="completed")
+        priority.update("turn", True)
+        priority.audio("first", True)
+        priority.update("turn", False)
+        self.assertFalse(priority.busy.is_set())
+        self.assertFalse(priority.idle.is_set())
+        background = asyncio.create_task(bridge.background_text([], 10))
+        await asyncio.sleep(0)
+        bridge.complete.assert_not_awaited()
+        priority.audio("second", True)
+        priority.audio("first", False)
+        self.assertFalse(priority.idle.is_set())
+        priority.audio("second", False)
+        self.assertEqual(await asyncio.wait_for(background, 1), "completed")
+        bridge.complete.assert_awaited_once()
+
     async def test_pickup_preempts_other_workspace_background_until_all_voice_activity_finishes(self):
         from nex.live.dialogue import Dialogue
         from nex.live.voice_priority import VoicePriority

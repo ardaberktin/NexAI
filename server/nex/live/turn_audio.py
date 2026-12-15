@@ -21,7 +21,7 @@ LOG = logging.getLogger(__name__)
 
 
 class TurnAudio:
-    def __init__(self, listener, started, finished, progress, *, room_context=False,
+    def __init__(self, listener, started, finished, progress, *, room_for_turn=None,
                  on_words=None, matches_words=has_spoken_text, on_partial=None, on_sustained=None):
         self.listener = listener
         self.started = started
@@ -40,7 +40,9 @@ class TurnAudio:
         self.turn_id = None
         self.raw = bytearray()
         self.silence = 0
-        self.room_audio = bytearray() if room_context else None
+        self.room_for_turn = room_for_turn
+        self.room_audio = bytearray() if room_for_turn else None
+        self.room_check = None
         self.context = b""
 
     async def receive(self, packet, *, archive_only=False):
@@ -136,9 +138,19 @@ class TurnAudio:
             self.room_audio.extend(audio)
             del self.room_audio[:-INPUT_RATE * 16]
         silence, self.silence = self.silence, 0
-        started = monotonic()
-        tentative = await asyncio.to_thread(self.listener.finish)
-        LOG.debug("Voice endpoint silence_ms=%.0f final_recognition_ms=%.0f",
-                  silence * 1000 / INPUT_RATE, (monotonic() - started) * 1000)
-        self.listener.smart.clear()
-        await self.finished(identifier, self.start_time, self.position, audio, tentative)
+        # Final recognition and room analysis use separate models and the same completed audio.
+        # Only the gate consumes the result, after transcript and playback checks.
+        if self.room_for_turn and (room := self.room_for_turn()) is not None:
+            self.room_check = asyncio.create_task(asyncio.to_thread(room.busy, bytes(audio), self.context))
+        try:
+            started = monotonic()
+            tentative = await asyncio.to_thread(self.listener.finish)
+            LOG.debug("Voice endpoint silence_ms=%.0f final_recognition_ms=%.0f",
+                      silence * 1000 / INPUT_RATE, (monotonic() - started) * 1000)
+            self.listener.smart.clear()
+            await self.finished(identifier, self.start_time, self.position, audio, tentative)
+        finally:
+            if self.room_check is not None:
+                task, self.room_check = self.room_check, None
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)

@@ -193,3 +193,18 @@ class LiveInvitationTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("turn", self.kinds())
         self.assertIn("check_in_unavailable", self.kinds())
         self.speech.speak.assert_called_once()
+
+    async def test_room_failure_during_recognition_still_blocks_the_check_in(self):
+        from pipecat.audio.vad.vad_analyzer import VADState
+
+        room = self.state.attention.room = Mock(busy=Mock(side_effect=RuntimeError()))
+        session = await self.open()
+        session.listening.vad.analyze_audio = AsyncMock(return_value=VADState.SPEAKING)
+        session.listening.finish.return_value = "Sure"
+        await session.receive_audio(bytes(1024))
+        await session.input.flush()
+        room.busy.assert_called_once_with(bytes(1024), b"")
+        self.dialogue.classify.assert_not_called()
+        self.assertNotIn("turn", self.kinds())
+        self.assertIn("check_in_unavailable", self.kinds())
+        self.assertIsNone(session.input.room_check)

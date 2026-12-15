@@ -52,8 +52,10 @@ class Session:
         self.preview = None
         if gate and local_chime and early_pickup:
             self.preview = PickupPreview(dialogue, self.preview_context, self.preview_cue)
+        attention = getattr(gate, "attention", None)
         self.input = TurnAudio(self.listening, self.start_turn, self.finish_turn,
-                               self.progress if archive_progress else None, room_context=gate is not None,
+                               self.progress if archive_progress else None,
+                               room_for_turn=(lambda: attention.room) if attention else None,
                                on_partial=self.preview.consider if self.preview else None,
                                on_sustained=self.pause_reply if playback_pause else None,
                                on_words=self.chime_for_words if local_chime and gate is None else None)
@@ -150,7 +152,8 @@ class Session:
             text = transcript = await self.check_in.resolve(self, text, audio)
         else:
             if self.gate:
-                text = await self.gate.resolve(text, audio, self.input.context, self.language, history=self.history[-4:])
+                text = await self.gate.resolve(text, audio, self.input.context, self.language,
+                                               history=self.history[-4:], room_check=self.input.room_check)
             text, transcript = await self.wake_transcript(text, audio)
         if candidate_start is not None:
             if not has_spoken_text(text):
@@ -283,11 +286,13 @@ class Session:
         answer = self.check_in.answer if self.check_in and self.check_in.response else live_answer
 
         async def drained():
+            self.dialogue.priority.audio(output, False)
             if turn.speech_ready.is_set() and output.sent:
                 self.speech_finished = True
                 self.remember(turn, reply(" ".join(output.sent), turn.language))
                 await self.event("speech_end", id=turn.id)
 
+        self.dialogue.priority.audio(output, True)
         speaking = asyncio.create_task(output.play(drained))
         clock = asyncio.create_task(self.read_clock(turn.id)) if self.clock_supported and answer is live_answer else None
 
@@ -325,6 +330,7 @@ class Session:
                 await speaking
             await self.event("reply", id=turn.id, reply=result)
         finally:
+            self.dialogue.priority.audio(output, False)
             speaking.cancel()
             if clock:
                 clock.cancel()

@@ -64,6 +64,12 @@ PREVIEW_TIMEOUT = 1.8
 FINAL_TIMEOUT = 8.0
 
 
+async def room_busy(room, audio, context, pending):
+    if pending is not None:
+        return await pending
+    return await asyncio.to_thread(room.busy, bytes(audio), context)
+
+
 async def addressed(dialogue, transcript, recent=(), conversation=(), *, partial=False):
     if not 1 <= len(transcript.strip()) <= 480:
         return False
@@ -123,7 +129,8 @@ class Attention:
         now = monotonic()
         return [item for at, item in self.recent[device] if now - at < 25]
 
-    async def check(self, device, language, raw, live_active, *, context=b"", streaming_text=None, wake_token=None):
+    async def check(self, device, language, raw, live_active, *, context=b"", streaming_text=None, wake_token=None,
+                    room_check=None):
         if live_active.locked():
             return None
         async with self.busy:
@@ -156,7 +163,7 @@ class Attention:
                     target = transcript
                 accepting = bool(words(target))
             else:
-                accepting = await self.automatic_request(target, recent, raw, context)
+                accepting = await self.automatic_request(target, recent, raw, context, room_check)
             if not accepting or live_active.locked():
                 return None
             history.clear()
@@ -179,9 +186,9 @@ class Attention:
             return checked
         return fast
 
-    async def automatic_request(self, question, recent, raw, context):
+    async def automatic_request(self, question, recent, raw, context, room_check=None):
         if not question.strip() or len(question) > 480:
             return False
-        if self.room is not None and await asyncio.to_thread(self.room.busy, raw, context):
+        if self.room is not None and await room_busy(self.room, raw, context, room_check):
             return False
         return await addressed(self.dialogue, question, recent)

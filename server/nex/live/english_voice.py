@@ -1,5 +1,6 @@
 """Local text preparation and synthesis for the English live voice."""
 
+import os
 import re
 from threading import Lock
 
@@ -28,7 +29,7 @@ class EnglishVoice:
                 kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(
                     model=str(assets / "model.onnx"), voices=str(assets / "voices.bin"),
                     tokens=str(assets / "tokens.txt"),
-                ), num_threads=2,
+                ), num_threads=min(4, os.cpu_count() or 2),
             ),
         ))
 

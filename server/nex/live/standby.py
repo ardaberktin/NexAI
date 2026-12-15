@@ -32,10 +32,17 @@ class Standby:
         if early_pickup and wake_chime:
             self.preview = PickupPreview(state.attention.dialogue, self.preview_context, self.heard_request)
         self.onset = monotonic()
-        self.input = TurnAudio(self.listener, self.started, self.finished, None, room_context=True,
+        self.input = TurnAudio(self.listener, self.started, self.finished, None, room_for_turn=self.room_for_turn,
                                on_words=self.heard_name if wake_chime else None, matches_words=WAKE_PREFIX.match,
                                on_partial=self.preview.consider if self.preview else None)
         self.accepted = False
+
+    def room_for_turn(self):
+        # A named wake usually skips the room gate. If the final text changes,
+        # attention still performs its usual check on demand.
+        if self.state.active.locked() or self.input.heard_words:
+            return None
+        return self.state.attention.room
 
     async def started(self, _identifier, start):
         self.onset = monotonic()
@@ -80,7 +87,7 @@ class Standby:
             await self.heard_name(_identifier)
         ticket = await self.state.attention.check(
             self.device, self.language, bytes(audio), self.state.active,
-            context=self.input.context, streaming_text=text, wake_token=self.wake_token,
+            context=self.input.context, streaming_text=text, wake_token=self.wake_token, room_check=self.input.room_check,
         )
         if self.wake_chime and not ticket:
             await self.keep_wake_during_pause(_identifier)
