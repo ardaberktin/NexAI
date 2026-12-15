@@ -73,7 +73,9 @@ struct NexApp: App {
             break
         case .background, .inactive:
             if privacy.presentingBiometrics { privacy.cancelBiometrics() }
-            privacy.autoLock.leave { [weak model] in model?.lockWorkspace() }
+            privacy.autoLock.leave(temporarilyInactive: phase == .inactive) { [weak model] in
+                model?.lockWorkspace()
+            }
         @unknown default:
             model.lockWorkspace()
         }

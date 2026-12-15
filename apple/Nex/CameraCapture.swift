@@ -9,16 +9,6 @@ final class CameraCapture: @unchecked Sendable {
     private var streams: [String: CameraStream] = [:]
     private let finalizing = DispatchGroup()
 
-    func enrollmentSources(in scope: String) async throws -> [CameraSource] {
-        guard await AVCaptureDevice.requestAccess(for: .video) else {
-            throw NexError.capture("Allow camera access for Nex in Privacy & Security settings.")
-        }
-        try Task.checkCancellation()
-        let sources = await discover(in: scope, forEnrollment: true)
-        guard !sources.isEmpty else { throw NexError.capture("Connect a camera and try again.") }
-        return sources
-    }
-
     func discover(in scope: String, forEnrollment: Bool = false) async -> [CameraSource] {
         await withCheckedContinuation { completion in
             queue.async {

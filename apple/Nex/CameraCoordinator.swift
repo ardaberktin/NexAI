@@ -103,13 +103,25 @@ final class CameraCoordinator: ObservableObject {
     }
 
     func enrollmentSources() async throws -> [CameraSource] {
-        guard let scope else { throw CancellationError() }
-        let opening = revision
-        let sources = try await capture.enrollmentSources(in: scope)
-        try Task.checkCancellation()
-        guard opening == revision, privacy?.unlocked == true, privacy?.connected == true, !privatePause else {
+        guard let scope, let privacy, privacy.unlocked, privacy.connected, !privatePause else {
             throw CancellationError()
         }
+        let opening = revision
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+            _ = await privacy.autoLock.requestPermission {
+                await AVCaptureDevice.requestAccess(for: .video)
+            }
+        }
+        try Task.checkCancellation()
+        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
+            throw NexError.capture("Allow camera access for Nex in Privacy & Security settings.")
+        }
+        let sources = await capture.discover(in: scope, forEnrollment: true)
+        try Task.checkCancellation()
+        guard opening == revision, privacy.unlocked, privacy.connected, !privatePause else {
+            throw CancellationError()
+        }
+        guard !sources.isEmpty else { throw NexError.capture("Connect a camera and try again.") }
         return sources
     }
 

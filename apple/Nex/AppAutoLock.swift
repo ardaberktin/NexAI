@@ -31,6 +31,7 @@ final class AppAutoLock: ObservableObject {
     private var deadline: ContinuousClock.Instant?
     private var expiry: Task<Void, Never>?
     private var attemptedUnlock = false
+    private var requestingPermission = false
 
     init(deviceSlot: String? = nil, defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -59,7 +60,18 @@ final class AppAutoLock: ObservableObject {
         self.delay = delay
     }
 
-    func leave(at now: ContinuousClock.Instant = .now, lock: @escaping @MainActor () -> Void) {
+    /// A system permission dialog can resign active without leaving the app.
+    /// Background transitions must still run the normal lock policy.
+    func requestPermission(_ prompt: @MainActor () async -> Bool) async -> Bool {
+        guard !requestingPermission, !isAway else { return false }
+        requestingPermission = true
+        defer { requestingPermission = false }
+        return await prompt()
+    }
+
+    func leave(at now: ContinuousClock.Instant = .now, temporarilyInactive: Bool = false,
+               lock: @escaping @MainActor () -> Void) {
+        if temporarilyInactive && requestingPermission { return }
         guard !isAway else { return }
         isAway = true
         attemptedUnlock = false

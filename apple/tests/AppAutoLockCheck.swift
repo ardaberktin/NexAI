@@ -7,6 +7,7 @@ struct AppAutoLockCheck {
         let suite = "Nex.AppAutoLockCheck.\(UUID())"
         guard let defaults = UserDefaults(suiteName: suite) else { fatalError("Could not create test preferences") }
         defer { defaults.removePersistentDomain(forName: suite) }
+        await checkCameraPermission(defaults)
         let policy = AppAutoLock(defaults: defaults)
         let start = ContinuousClock.now
         var locks = 0
@@ -79,5 +80,33 @@ struct AppAutoLockCheck {
         watch.forget()
         precondition(!watch.canResume("paired-workspace"))
         print("App auto-lock checks passed")
+    }
+
+    @MainActor
+    private static func checkCameraPermission(_ defaults: UserDefaults) async {
+        let policy = AppAutoLock(defaults: defaults)
+        var locks = 0
+        let lock: @MainActor () -> Void = { locks += 1 }
+        for answer in [true, false] {
+            let allowed = await policy.requestPermission {
+                policy.leave(temporarilyInactive: true, lock: lock)
+                await Task.yield()
+                precondition(!policy.isAway && locks == 0, "Camera prompt closed enrollment")
+                return answer
+            }
+            policy.enter(lock: lock)
+            precondition(allowed == answer && locks == 0)
+        }
+        policy.leave(temporarilyInactive: true, lock: lock)
+        precondition(locks == 1 && policy.isAway, "Ordinary inactivity must still lock")
+        policy.enter(lock: lock)
+
+        _ = await policy.requestPermission {
+            policy.leave(temporarilyInactive: true, lock: lock)
+            policy.leave(lock: lock)
+            precondition(locks == 2 && policy.isAway, "Backgrounding during permission must lock")
+            return false
+        }
+        policy.enter(lock: lock)
     }
 }
