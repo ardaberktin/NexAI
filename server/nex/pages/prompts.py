@@ -95,7 +95,8 @@ Use inline inputs and status elements. The sandbox disables prompt(), alert() an
 Preview state is temporary and actions are disabled. Handle failures visibly. No Markdown fences."""
 
 JS_GUIDANCE = """Return JavaScript only. Implement the brief using the actual related_files.html controls and IDs.
-The DOM and window.nex are ready. Start immediately without DOMContentLoaded, load or a first data event.
+Use only IDs listed in html_ids. Never assume an extra element exists. If needed, create a new element
+with document.createElement and append it. The DOM and window.nex are ready. Start immediately without DOMContentLoaded, load or a first data event.
 Use inline fields, buttons and status text. The sandbox blocks prompt(), alert() and confirm(). No libraries,
 network, browser storage, navigation or script tags. Never insert user data with innerHTML.
 
@@ -124,7 +125,8 @@ render();
 
 Read nex.state INSIDE render and INSIDE each edit. Every save replaces the state object. Never cache rows
 at startup. Register handlers once OUTSIDE render. Initial state is {}. Await saves before rerendering.
-Implement all requested behavior, including visible errors. Adapt the example to this Page without placeholders.
+Implement the requested behavior, adapting the example to the Page. Use only the supplied html_ids for
+document.getElementById. No placeholders or queries for missing elements.
 nex.data contains declared datasets keyed by binding ID. A missing dataset has no rows. Use dataset.items,
 check complete and status, show citations as text. When configuration.actions is empty, never use
 nex.requestAction. Otherwise invoke nex.requestAction(id, input) only in a click handler for a declared

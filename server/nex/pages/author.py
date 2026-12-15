@@ -7,7 +7,7 @@ from ..model_context import direct_generation
 from ..recall_dates import time_zone
 from .author_edits import edit_file
 from .definition import MAX_SOURCE, encode, text, validate
-from .markup import BodyFragment, check_script
+from .markup import BodyFragment, check_script, element_ids
 from .planning import capabilities, check_capabilities
 from .prompts import (
     DESIGN,
@@ -112,6 +112,7 @@ async def propose_draft(store, document, question, history, generate, *, diagnos
                                   for key in FILES if key != file}}
         if file == "javascript":
             data["contracts"] = _selected(menu, config)
+            data["html_ids"] = element_ids(candidate["html"])
 
         def check_source(value, key=file):
             return _source(key, value)
