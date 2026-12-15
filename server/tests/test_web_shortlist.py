@@ -13,6 +13,7 @@ from nex.conversation.sync import make_turn
 from nex.store import Store
 from nex.web_html import Page
 
+DECLINE = json.dumps({"question": ""})
 QUESTION = "Find Airbnbs for me in Victoria BC for next week."
 PAGES = [
     Page("Overview", "https://example.org/overview", "A guide to Victoria."),
@@ -93,7 +94,7 @@ class WebShortlistTests(unittest.IsolatedAsyncioTestCase):
         ]
         for first in invalid:
             with self.subTest(first=first):
-                result, _ = await self.lookup(first, draft(QUOTED | {"quotation": "Garden Loft lists"}))
+                result, _ = await self.lookup(first, draft(QUOTED | {"quotation": "Garden Loft lists"}), DECLINE)
                 self.assertEqual((result["engine"], result["text"]), ("web_verification_failed", ""))
 
     async def test_drop_the_whole_unsupported_lead_and_verify_the_rest(self):
@@ -104,7 +105,7 @@ class WebShortlistTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["text"], GARDEN["sentence"] + " [3]\n\n" + FOLLOW_UP)
         self.assertEqual(payload(review)["reply"], result["text"])
         self.assertEqual([page["number"] for page in payload(review)["cited_pages"]], [3])
-        rejected, _ = await self.lookup(first, "NO", draft(QUOTED), "NO")
+        rejected, _ = await self.lookup(first, "NO", draft(QUOTED), "NO", DECLINE)
         self.assertEqual(rejected["engine"], "web_verification_failed")
 
     async def test_repair_invalid_scope_on_quoted_retry_and_verify_complete_answer(self):
@@ -124,10 +125,17 @@ class WebShortlistTests(unittest.IsolatedAsyncioTestCase):
                                ('{"follow_up":"See [1]"}', "web_verification_failed"),
                                ('{"follow_up":"December 18?"}', "web_verification_failed")):
             with self.subTest(repair=repair):
-                reply, _ = await self.lookup(None, retry, repair)
+                fallback = [DECLINE] if status == "web_verification_failed" else []
+                reply, _ = await self.lookup(None, retry, repair, *fallback)
                 self.assertEqual((reply["text"], reply["engine"]), ("", status))
-        rejected, _ = await self.lookup(None, retry, '{"follow_up":"A pool is included."}', "NO")
+        rejected, _ = await self.lookup(None, retry, '{"follow_up":"A pool is included."}', "NO", DECLINE)
         self.assertEqual((rejected["text"], rejected["engine"]), ("", "web_verification_failed"))
+
+    async def test_unavailable_clarification_writer_or_reviewer_is_a_model_error(self):
+        for responses in ([None], ['{"question":"Which dates?"}', "  "]):
+            with self.subTest(responses=responses):
+                result, _ = await self.lookup(draft(HARBOUR), "NO", draft(QUOTED), "NO", *responses)
+                self.assertEqual((result["engine"], result["text"]), ("model_unavailable", ""))
 
     async def test_final_model_timeout_is_distinct_from_a_rejected_answer(self):
         result, _ = await self.lookup(None, None)
@@ -138,7 +146,8 @@ class WebShortlistTests(unittest.IsolatedAsyncioTestCase):
     async def test_exact_quote_does_not_override_a_negative_or_missing_verdict(self):
         for verdict in ("NO", "uncertain", None):
             with self.subTest(verdict=verdict), self.assertLogs("nex.conversation.web_citations") as log:
-                result, _ = await self.lookup(draft(HARBOUR), "NO", draft(QUOTED), verdict)
+                fallback = [DECLINE] if verdict else []
+                result, _ = await self.lookup(draft(HARBOUR), "NO", draft(QUOTED), verdict, *fallback)
                 status = "model_unavailable" if verdict is None else "web_verification_failed"
                 self.assertEqual((result["engine"], result["text"]), (status, ""))
                 reason = "rejected" if verdict == "NO" else "invalid_verdict"

@@ -92,6 +92,7 @@ from .web_citations import (
     verified_web,
     web_draft,
 )
+from .web_clarification import search_clarification
 from .web_reading import PageSelection
 from .web_table import TableDraft
 from .word_order import comparison_task
@@ -702,10 +703,12 @@ async def run(store, turn, plan, generate, *, private=False, coordinates=None, s
         text = await compose(turn, evidence, generate, clarify=plan.clarify, clarification_tool=plan.clarification_tool,
                              preferences=preferences, active_memory=active_memory, verify_actions=verify_actions,
                              stream_answer=None if private else stream_answer)
+        if text is None:
+            if question := await search_clarification(turn, evidence, generate):
+                return reply(turn, question, "local_model")
+            return reply(turn, "", "web_verification_failed", sources)
     except ThinkingUnavailable:
         text = ""
-    if text is None:
-        return reply(turn, "", "web_verification_failed", sources)
     if text and turn.private_chat and (web := evidence.get("web")) and web.sources:
         text = link_private_citations(text, web.data)
     answer = reply(turn, text, engine, sources) if text else reply(turn, "", "model_unavailable")
