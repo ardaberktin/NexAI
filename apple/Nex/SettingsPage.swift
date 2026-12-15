@@ -3,6 +3,9 @@ import SwiftUI
 struct SettingsPage: View {
     @ObservedObject var model: Controller
     let category: SettingsCategory
+    // A Form can recycle the enrollment row while its preview is onscreen.
+    @State private var faceProfile: FaceProfile?
+    @State private var previewingFace = false
 
     var body: some View {
         Form {
@@ -15,7 +18,8 @@ struct SettingsPage: View {
                 SpeechRecordingSettings(model: model)
                 if model.serverProfile != nil {
                     VoiceEnrollment(model: model, privacy: model.privacy)
-                    FaceEnrollment(model: model, privacy: model.privacy, cameras: model.cameras)
+                    FaceEnrollment(model: model, privacy: model.privacy, cameras: model.cameras,
+                                   profile: $faceProfile, previewing: $previewingFace)
                 }
             case .proactive:
                 ProactiveSettings(model: model, privacy: model.privacy)
@@ -72,6 +76,14 @@ struct SettingsPage: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .sheet(isPresented: $previewingFace) { facePreview }
+    }
+
+    private var facePreview: some View {
+        FaceEnrollmentPreview(model: model, privacy: model.privacy, cameras: model.cameras,
+                              camera: model.cameras.enrollment, replacing: faceProfile?.enrolled == true) {
+            faceProfile = $0
+        }
     }
 }
 

@@ -33,8 +33,8 @@ struct FaceEnrollment: View {
     @ObservedObject var privacy: AppPrivacy
     @ObservedObject var cameras: CameraCoordinator
     @Environment(\.scenePhase) private var scene
-    @State private var profile: FaceProfile?
-    @State private var previewing = false
+    @Binding var profile: FaceProfile?
+    @Binding var previewing: Bool
     @State private var confirmingDelete = false
     @State private var deleting = false
     @State private var operation: Task<Void, Never>?
@@ -57,10 +57,6 @@ struct FaceEnrollment: View {
             Text("Enroll once for all devices signed in to your Nex account. Enabled cameras check for your face. Your server keeps an encrypted template and discards the enrollment image.")
         }
         .disabled(deleting)
-        .sheet(isPresented: $previewing) {
-            FaceEnrollmentPreview(model: model, privacy: privacy, cameras: cameras, camera: cameras.enrollment,
-                                  replacing: profile?.enrolled == true) { profile = $0 }
-        }
         .task(id: canRefresh) {
             guard canRefresh else { return }
             while !Task.isCancelled {
@@ -69,7 +65,7 @@ struct FaceEnrollment: View {
             }
         }
         .onChange(of: privacy.connected) { _, connected in if !connected { reset() } }
-        .onDisappear(perform: reset)
+        .onDisappear { operation?.cancel() }
     }
 
     private var canRefresh: Bool {
