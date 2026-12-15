@@ -94,6 +94,9 @@ jobs:
           xcrun swiftc -warnings-as-errors -o .build/chat-activity-check apple/tests/ChatActivityCheck.swift \
             apple/Nex/{ChatActivity,WorkspaceAPI,Types,PrivateChat,WebLookup,ClockAlert,ChatSpeech,ChatThinking,ChatDay,MemoryTransfer}.swift
           .build/chat-activity-check
+          xcrun swiftc -warnings-as-errors -o .build/activity-check-in-check \
+            apple/tests/ActivityCheckInCheck.swift apple/Nex/ActivityCheckInDelivery.swift
+          .build/activity-check-in-check
       - name: Check microphone selection and active input
         if: matrix.scheme == 'Nex macOS'
         run: |

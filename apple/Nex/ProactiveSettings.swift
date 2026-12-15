@@ -95,7 +95,10 @@ private struct CoachingForm: View {
             } header: {
                 Text("Check-ins")
             } footer: {
-                Text("Anyone nearby may hear a general invitation. Personal speech requires an unlocked workspace and your private voice policy. It pauses recordings on your devices. Restart recording afterward.")
+                Text("Nex uses recent activity to decide whether to stay quiet, wait for a better moment, show a private card or speak if you allow it.")
+                if preferences.spoken {
+                    Text("Anyone nearby may hear a general invitation. Personal speech requires an unlocked workspace and your private voice policy. It pauses recordings on your devices. Restart recording afterward.")
+                }
             }
             if preferences.enabled { timing; personalization }
             Section {
@@ -124,9 +127,9 @@ private struct CoachingForm: View {
     }
 
     private var timing: some View {
-        Section("Timing · \(NexDate.timeZone)") {
-            Stepper("Check every \(preferences.interval) min", value: $preferences.interval, in: 1...60)
-            Stepper("At least \(preferences.cooldown) min apart", value: $preferences.cooldown, in: 1...1440)
+        Section {
+            Stepper("Revisit ongoing activity after \(preferences.interval) min", value: $preferences.interval, in: 1...60)
+            Stepper("Check-ins at least \(preferences.cooldown) min apart", value: $preferences.cooldown, in: 1...1440)
             Toggle("Quiet hours", isOn: $preferences.quiet)
             if preferences.quiet {
                 hour("From", value: $preferences.start)
@@ -145,6 +148,10 @@ private struct CoachingForm: View {
                     }
                 }
             }
+        } header: {
+            Text("Timing · \(NexDate.timeZone)")
+        } footer: {
+            Text("Nex can reconsider sooner when your activity changes or it sees a better moment. It needs fresh observations to check in.")
         }
     }
 
@@ -166,12 +173,16 @@ private struct CoachingForm: View {
         saving = true
         defer { saving = false }
         preferences.zone = NexDate.timeZone
+        let generation = model.privacy.generation
         do {
             let response: CoachingSnapshot = try await model.connection().send(
                 "/v1/workspace/activity-coaching", method: "PUT", body: preferences)
+            guard generation == model.privacy.generation, !Task.isCancelled else { return }
             saved = response
             preferences = response.settings
             issue = nil
+            // Start or stop delivery on this device without waiting for periodic sync.
+            try? await model.refreshStatus()
         } catch { issue = error.localizedDescription }
     }
 }

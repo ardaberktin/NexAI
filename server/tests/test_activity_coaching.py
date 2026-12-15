@@ -24,7 +24,7 @@ class ActivityCoachingTests(unittest.TestCase):
         self.store = Store(Path(directory.name), 0, 2**20)
         self.anchor = datetime.now(UTC)
         self.settings = coaching.DEFAULTS | {"enabled": True, "quiet": False, "address": "Owner"}
-        self.generate = Mock(return_value=json.dumps({"engage": True, "message": "A synthetic check-in", "habit": "Water"}))
+        self.generate = Mock(return_value=json.dumps({"decision": "speak", "message": "A synthetic check-in", "habit": "Water"}))
         self.observe(self.anchor)
         self.encrypted = self.enterContext(patch("nex.vision.storage.encrypted", return_value=True))
 
@@ -84,7 +84,7 @@ class ActivityCoachingTests(unittest.TestCase):
 
     def test_silence_and_generation_error_never_deliver(self):
         coaching.settings(self.store, self.settings)
-        for index, raw in enumerate((None, '{"engage":false}', '{"engage":"yes","message":"invalid"}')):
+        for index, raw in enumerate((None, '{"decision":"silent"}', '{"engage":"yes","message":"invalid"}')):
             self.generate.return_value = raw
             at = self.anchor + timedelta(minutes=index * 6)
             self.observe(at)

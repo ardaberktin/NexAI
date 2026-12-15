@@ -1,17 +1,22 @@
 import SwiftUI
 
-private struct ActivityCheckIn: Decodable {
-    let message: String?
-    let prompt: String?
+private struct CheckInCard: Identifiable {
+    let id = UUID()
+    let message: String
     let habit: String?
-    let speech: String?
+}
+
+private struct CheckInScope: Equatable {
+    let workspace: String?
+    let generation: UUID
+    let unlocked: Bool
 }
 
 struct ActivityCheckInMonitor: ViewModifier {
     @ObservedObject var model: Controller
     @ObservedObject var privacy: AppPrivacy
     @Environment(\.scenePhase) private var scene
-    @State private var current: ActivityCheckIn?
+    @State private var current: CheckInCard?
     @State private var entry: String?
     @State private var editor = false
 
@@ -24,11 +29,16 @@ struct ActivityCheckInMonitor: ViewModifier {
         privacy.unlocked && privacy.connected && scene == .active && !privacy.autoLock.isAway
     }
 
+    private var scope: CheckInScope {
+        CheckInScope(workspace: available && !model.statusUnavailable ? model.serverProfile?.workspaceScope : nil,
+                     generation: privacy.generation, unlocked: visible)
+    }
+
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
-                if visible, available, let item = current, let message = item.message {
-                    checkIn(message, habit: item.habit).privacySensitive()
+                if visible, available, let current {
+                    checkIn(current.message, habit: current.habit).privacySensitive()
                 }
             }
             .sheet(isPresented: $editor) {
@@ -36,13 +46,18 @@ struct ActivityCheckInMonitor: ViewModifier {
             }
             .onChange(of: privacy.generation) { clear() }
             .onChange(of: available) { if !available { clear() } }
-            .task(id: available ? model.serverProfile?.workspaceScope : nil) {
-                guard available else { return }
+            .task(id: current?.id) {
+                guard let id = current?.id else { return }
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                if current?.id == id { current = nil }
+            }
+            .task(id: scope) {
+                guard scope.workspace != nil else { return }
                 while !Task.isCancelled {
-                    if current == nil, !editor, model.canStartChatSpeech, !model.privateVoice.active, !model.privateVoice.remotePause {
+                    if current == nil, !editor, model.canStartChatSpeech, !model.hasPendingVoiceRequest {
                         await receive()
                     }
-                    do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
                 }
             }
     }
@@ -85,23 +100,28 @@ struct ActivityCheckInMonitor: ViewModifier {
     }
 
     private func receive() async {
-        let opening = privacy.generation
-        let showDetails = visible
+        let opening = scope
         do {
-            let item: ActivityCheckIn = try await model.connection().send(
-                "/v1/privacy/check-in", body: ["unlocked": showDetails])
-            guard !Task.isCancelled, opening == privacy.generation, available, !model.privateVoice.active else { return }
-            if showDetails && visible { current = item.message == nil ? nil : item }
+            let api = try model.connection()
+            let item = try await ActivityCheckIn.claim(using: api, unlocked: opening.unlocked)
+            func eligible() -> Bool {
+                !Task.isCancelled && opening == scope && available && !editor && !model.hasPendingVoiceRequest
+                    && (try? model.connection()) === api
+            }
+            guard eligible(), model.canStartChatSpeech else { return }
+            if opening.unlocked, let message = item.message {
+                current = CheckInCard(message: message, habit: item.habit)
+            }
+            let cardID = current?.id
+            func isCurrent() -> Bool { eligible() && current?.id == cardID }
             let language = model.language == .auto ? "en" : model.language.rawValue
-            if showDetails, visible, let speech = item.speech, let message = item.message {
-                let handled = await PrivateCheckInPlayback.play(speech, text: message, language: language, on: model)
+            if opening.unlocked, let speech = item.speech, let message = item.message {
+                let handled = await PrivateCheckInPlayback.play(
+                    speech, text: message, language: language, on: model, isCurrent: isCurrent)
                 if handled { return }
             }
-            // This prompt is generated without any personal input, even on an unlocked device.
-            if let prompt = item.prompt, model.canStartChatSpeech, showDetails == visible,
-               !model.privateVoice.active, !model.privateVoice.remotePause, opening == privacy.generation, !Task.isCancelled {
-                await model.speak(Reply(text: prompt, language: language, sources: [], engine: "local_model"))
-            }
+            await item.playInvitation(on: model, using: api, unlocked: opening.unlocked,
+                                      language: language, isCurrent: isCurrent)
         } catch {
             // Offline clients retry on the next poll. Pending check-ins expire on the server.
         }
@@ -118,14 +138,14 @@ private enum PrivateCheckInPlayback {
         let renew: Bool
     }
 
-    static func play(_ id: String, text: String, language: String, on model: Controller) async -> Bool {
-        let opening = model.privacy.generation
+    static func play(_ id: String, text: String, language: String, on model: Controller,
+                     isCurrent: () -> Bool) async -> Bool {
         let initialRoute = PrivateVoiceDevice.headphones
         let player = DeviceSpeech()
         defer { player.stop() }
         var started = false
         func eligible() -> Bool {
-            !Task.isCancelled && model.privacy.generation == opening && model.privacy.connected &&
+            isCurrent() && model.privacy.connected &&
                 model.privacy.unlocked && !model.privacy.autoLock.isAway && !PrivateVoiceDevice.locked &&
                 PrivateVoiceDevice.headphones == initialRoute && !model.privateVoice.active &&
                 model.liveState == nil && !model.playing && !model.capture.voice &&
@@ -142,10 +162,11 @@ private enum PrivateCheckInPlayback {
             guard eligible() else { return false }
             let data = try await model.serverSpeech(text, language: language, using: api)
             let deadline = ContinuousClock.now.advanced(by: .seconds(32))
-            guard eligible(), try await authorized(renew: false) else { return false }
+            guard eligible(), model.canStartChatSpeech, try await authorized(renew: false) else { return false }
             // Give recorders on other devices time to observe the private suppression window.
             try await Task.sleep(for: .seconds(1.5))
-            guard eligible(), !model.capture.recording, try await authorized(renew: true), eligible() else { return true }
+            guard eligible(), !model.capture.recording, try await authorized(renew: true),
+                  eligible(), !model.capture.recording else { return true }
             try player.play(data, isReply: true) {}
             started = true
             let renewal = Task { @MainActor in
@@ -157,7 +178,7 @@ private enum PrivateCheckInPlayback {
                 }
             }
             defer { renewal.cancel() }
-            while player.active, eligible(), ContinuousClock.now < deadline {
+            while player.active, eligible(), !model.capture.recording, ContinuousClock.now < deadline {
                 try await Task.sleep(for: .milliseconds(100))
             }
         } catch {

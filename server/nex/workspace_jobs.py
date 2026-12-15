@@ -50,7 +50,9 @@ def start_workspace_jobs(store, engines, settings, stop, *, enabled=lambda: True
 
     jobs = (
         (lambda: recognize_screen(store, engines.generate_background), "screen observations", 15),
-        (lambda: evaluate(store, engines.generate_background), "activity check-ins", 30),
+        # The live service writes observations in another process. Watch for new activity
+        # across that boundary. Only an eligible change or a fresh follow-up runs inference.
+        (lambda: evaluate(store, engines.generate_background), "activity check-ins", 3),
         (PageRefresh(store, engines.generate_page).run, "page refresh", 1),
         (build_edition, "daily feed", 5),
         (lambda: ideas.run(engines.generate_background), "workspace ideas", 2),

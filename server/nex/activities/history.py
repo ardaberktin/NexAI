@@ -24,6 +24,8 @@ def invalidate(db, start, end):
         )
     db.execute("DELETE FROM daybook_batches")
     db.execute("DELETE FROM workspace_ideas")
+    db.execute("DELETE FROM activity_review")
+    db.execute("DELETE FROM activity_speech")
     db.execute("UPDATE activity_policy SET revision=revision+1,last_text=NULL,pending=NULL,expires=NULL,"
                "prompt=NULL,suggestion=NULL")
     visibility.disable(db, "activities")

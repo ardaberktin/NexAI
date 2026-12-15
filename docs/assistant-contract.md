@@ -128,6 +128,12 @@ replace the spoken opening or send more audio. The saved answer stays with the o
 
 Answers and goal briefings explain the implications of relevant evidence and can offer a specific next step. When a typed message follows a visible goal update, the client can supply its ID. Within an unlocked workspace, Nex decides whether the message refers to that update. A related reply uses the delivered update as quoted context in the private inbox. An offer in an update cannot authorize an external operation.
 
+## Proactive Assistance
+
+After a change in observed activity, Nex weighs the current evidence, recent context and the cost of interrupting. The model chooses silence, waiting, a private display or speech. A wait requires a fresh decision. Elapsed time alone never authorizes a message. Timing preferences, privacy and device availability constrain delivery. The server compares the activity used for the decision with the latest evidence when publishing, claiming and authorizing speech. A stale decision cannot carry over to a new situation.
+
+Generate a general spoken invitation in isolation from private evidence. A client requesting `revalidate` confirms its single-use invitation through `/v1/privacy/check-in/confirm` after synthesis and before either playback path. Personal speech requires its own renewable authorization. An unavailable decision leaves an operational status. If only the invitation fails, the private card remains available without speech.
+
 ## Pages
 
 Offer Pages through the shared private tool workflow in Chat, live voice and recorded requests.
