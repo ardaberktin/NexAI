@@ -7,7 +7,7 @@ from ..model_context import direct_generation
 from ..recall_dates import time_zone
 from .author_edits import edit_file
 from .definition import MAX_SOURCE, encode, text, validate
-from .markup import BodyFragment
+from .markup import BodyFragment, check_script
 from .planning import capabilities, check_capabilities
 from .prompts import (
     DESIGN,
@@ -28,8 +28,8 @@ def _source(file, value):
         return BodyFragment(source).extract()
     elif file == "css" and ("@import" in source.lower() or "<style" in source.lower()):
         raise ValueError("Write CSS only, without imports or style tags.")
-    elif file == "javascript" and "<script" in source.lower():
-        raise ValueError("Write JavaScript only, without script tags.")
+    elif file == "javascript":
+        check_script(source)
     return source
 
 

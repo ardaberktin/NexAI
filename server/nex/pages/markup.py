@@ -1,6 +1,20 @@
-"""Keep only the body fragment from a model's HTML step. WebKit enforces isolation."""
+"""Check generated source for common WebKit incompatibilities. WebKit enforces isolation."""
 
+import re
 from html.parser import HTMLParser
+
+# Skip ordinary strings and comments when checking for unsupported dialog calls.
+_SCRIPT_TOKENS = re.compile(
+    r"""//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`"""
+    r"|(?P<dialog>(?<![\w$.])(?:window\s*\.\s*)?(?:prompt|alert|confirm)\s*\()"
+)
+
+
+def check_script(source):
+    if "<script" in source.lower():
+        raise ValueError("Write JavaScript only, without script tags.")
+    if any(token.lastgroup == "dialog" for token in _SCRIPT_TOKENS.finditer(source)):
+        raise ValueError("WebKit blocks browser dialogs. Use inline inputs, buttons and status text in the Page.")
 
 
 class BodyFragment(HTMLParser):

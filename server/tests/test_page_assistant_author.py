@@ -131,6 +131,23 @@ class PageAuthorTests(unittest.TestCase):
             self.assertEqual(self.step(step)[1]["related_files"]["html"], body)
         self.assertEqual(BodyFragment(body + "<script>unused()</script>").extract(), body)
 
+    def test_browser_dialogs_require_inline_controls_and_only_retry_the_script(self):
+        fields = '<input id="name"><button id="add">Add</button>'
+        script = ("// No prompt() needed here.\n"
+                  "document.getElementById('add').addEventListener('click', async () => "
+                  "await nex.saveState({name: document.getElementById('name').value}))")
+        for unsupported in ("const value = prompt('Name');", "window.confirm ('Continue?')", "alert('Done')"):
+            with self.subTest(unsupported=unsupported):
+                doc, _ = self.draft("Track items I add", [
+                    PLAN, {"source": fields}, {"source": CSS}, {"source": unsupported}, {"source": script},
+                ])
+                self.assertEqual(self.generate.await_count, 5)
+                repair = self.step(4)[1]
+                self.assertEqual(repair["file"], "javascript")
+                self.assertEqual(repair["related_files"]["html"], fields)
+                self.assertIn("inline inputs", repair["validation_error"])
+                self.assertEqual(doc["javascript"], script)
+
     def test_invalid_markup_still_requires_repair(self):
         for source in ("<script>onlyCode()</script>", "<iframe></iframe>", "<body><button onclick='f()'>Go</button>",
                        "<p>Content</p><style>unfinished"):
