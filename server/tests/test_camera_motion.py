@@ -20,7 +20,7 @@ MOTION = {"samples": 7, "duration_ms": 1200, "fingers_above_wrist": 4,
           "horizontal_span_percent": 24, "vertical_span_percent": 0,
           "horizontal_reversals": 2, "vertical_reversals": 0}
 PATH = {"frames": 7, "seconds": 1.2, "fingers_raised_above_wrist": 4,
-        "movement": [{"motion": "side to side", "direction_changes": 2, "span_percent": 24}]}
+        "simultaneous_motion": {"side to side": {"direction_changes": 2, "span_percent": 24}}}
 
 
 class CameraMotionTests(HostedAccountFixture):
@@ -86,10 +86,15 @@ class CameraMotionTests(HostedAccountFixture):
 
     def test_trajectory_separates_a_single_sweep_from_repeated_movement(self):
         motion = MOTION | {"horizontal_reversals": 0, "vertical_span_percent": 35, "vertical_reversals": 3}
-        self.assertEqual(trajectory(motion)["movement"], [
-            {"motion": "up and down", "direction_changes": 3, "span_percent": 35},
-            {"motion": "horizontal", "direction_changes": 0, "span_percent": 24},
-        ])
+        self.assertEqual(trajectory(motion)["simultaneous_motion"], {
+            "up and down": {"direction_changes": 3, "span_percent": 35},
+            "horizontal": {"direction_changes": 0, "span_percent": 24},
+        })
+
+    def test_small_drift_does_not_create_an_extra_action(self):
+        self.assertEqual(trajectory(MOTION | {"vertical_span_percent": 5}), PATH)
+        self.frame(-1, MOTION | {"horizontal_span_percent": 5}, status=400)
+        self.assertFalse(self.observer.motion.samples)
 
     def test_unclear_older_frame_does_not_hide_an_inflight_observation(self):
         record_camera(self.store, identifier=str(uuid4()), device="mac", source=CAMERA["source"],

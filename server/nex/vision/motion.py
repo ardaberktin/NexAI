@@ -13,6 +13,8 @@ from .storage import require_encrypted
 # Two seconds of measurements, plus up to half a second for local detection.
 LOOKBACK = 2.5
 FRESH = timedelta(seconds=8)
+# Match the Apple tracker. A smaller excursion on the other axis can just be drift.
+MIN_SPAN_PERCENT = 6
 # Keep the original question's evidence through slow routing and voice handoff.
 # The eight-second capture window stays anchored to the question, never the reply.
 BUFFER_SECONDS = 2 * CHAT_MODEL_TIMEOUT + int(FRESH.total_seconds())
@@ -28,25 +30,25 @@ def validated(value):
         return None
     if (not isinstance(value, dict) or value.keys() != FIELDS.keys()
             or any(type(value[k]) is not int or not low <= value[k] <= high for k, (low, high) in FIELDS.items())
-            or max(value["horizontal_reversals"], value["vertical_reversals"]) > value["samples"] - 2):
+            or max(value["horizontal_reversals"], value["vertical_reversals"]) > value["samples"] - 2
+            or max(value["horizontal_span_percent"], value["vertical_span_percent"]) < MIN_SPAN_PERCENT):
         raise ValueError("Invalid camera motion measurements.")
     return value
 
 
 def trajectory(measurements):
-    """Present the largest movement first. Gesture recognition belongs to the model."""
-    axes = [
-        {"motion": label if measurements[f"{axis}_reversals"] else axis,
-         "direction_changes": measurements[f"{axis}_reversals"],
-         "span_percent": measurements[f"{axis}_span_percent"]}
-        for axis, label in (("horizontal", "side to side"), ("vertical", "up and down"))
-        if measurements[f"{axis}_span_percent"]
-    ]
+    """Both axes summarize the same interval. Gesture recognition belongs to the model."""
+    axes = {}
+    for axis, repeated in (("horizontal", "side to side"), ("vertical", "up and down")):
+        span = measurements[f"{axis}_span_percent"]
+        if span >= MIN_SPAN_PERCENT:
+            changes = measurements[f"{axis}_reversals"]
+            axes[repeated if changes else axis] = {"direction_changes": changes, "span_percent": span}
     return {
         "fingers_raised_above_wrist": measurements["fingers_above_wrist"],
-        "movement": sorted(axes, key=lambda item: item["span_percent"], reverse=True),
         "seconds": measurements["duration_ms"] / 1000,
         "frames": measurements["samples"],
+        "simultaneous_motion": axes,
     }
 
 
