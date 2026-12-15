@@ -35,6 +35,8 @@ Use `systemctl --user status nex-storage.service nex.service` for startup status
 
 The installer leaves model selection and large asset downloads to the operator. Use `export NEX_DATA="$HOME/.local/share/nex-data"` while the storage service is active before following the [model setup](../README.md#configure-chat-and-transcription) or voice instructions below.
 
+For a Linux host with versioned releases, see [release storage](release-storage.md) for preflight checks, shared environments and rollback retention.
+
 ## Live voice
 
 Start the archive service first. The staged x86-64 Linux configuration installs pinned CPU speech dependencies, accepts `NEX_STAGE_VULKAN=1` for an optional Vulkan llama.cpp runtime, and downloads the upstream models into your private archive.

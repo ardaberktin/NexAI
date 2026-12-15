@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a new Nex activation every five minutes
+
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=20s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Retire superseded Nex releases after verified deployment
+ConditionPathExists=%h/.local/share/nex/current/source-commit
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/nex-release prune --apply --on-change
+Nice=15
+IOSchedulingClass=idle
+UMask=0077

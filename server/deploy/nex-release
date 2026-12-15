@@ -1,0 +1,57 @@
+#!/usr/bin/python3 -B
+"""Host-side commands for serialized release preparation and safe retention."""
+
+import argparse
+import fcntl
+import os
+import time
+from pathlib import Path
+
+from release_storage.retention import prune
+from release_storage.space import check_space
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    cleanup = commands.add_parser("prune")
+    cleanup.add_argument(
+        "--on-change", action="store_true", help="skip an already checked activation"
+    )
+    cleanup.add_argument("--apply", action="store_true", help="delete listed releases")
+    cleanup.add_argument(
+        "--abandoned",
+        action="append",
+        default=[],
+        metavar="RELEASE_NAME",
+        help="explicitly include an obsolete staging directory",
+    )
+    commands.add_parser("prepare").add_argument("target", type=Path)
+    commands.add_parser("seed")
+    args = parser.parse_args()
+    os.umask(0o077)
+    root = Path.home() / ".local/share/nex"
+    check_space()
+    with (root / ".nex-deploy.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.command == "prune":
+            stamp = root / ".retention-checked"
+            current = str((root / "current").resolve(strict=True))
+            if (
+                args.on_change
+                and stamp.exists()
+                and stamp.read_text() == current
+                and time.time() - stamp.stat().st_mtime < 86400
+            ):
+                return
+            prune(root, args.apply, args.abandoned)
+            if args.apply:
+                stamp.write_text(current)
+        else:
+            from release_storage.environments import prepare
+
+            print(prepare(root, getattr(args, "target", None)))
+
+
+if __name__ == "__main__":
+    main()
