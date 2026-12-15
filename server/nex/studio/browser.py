@@ -126,7 +126,7 @@ async def drive(page, reader, task, decide, pages, browser_error):
             continue
         await settle_redirect(reader)
         state = await observation(page, reader)
-        state.update(step=step, remaining=MAX_ACTIONS - step, resumed=resumed, outcome=outcome)
+        state.update(step=step, remaining=MAX_ACTIONS - step, resumed=resumed, outcome=outcome, epoch=epoch)
         if task.epoch != epoch or task.owner or task.stopped:
             continue
         if resumed:
@@ -166,6 +166,10 @@ async def interact(page, reader, task, decide, pages, browser_error):
         for future in (agent, video):
             future.cancel()
         await asyncio.gather(agent, video, return_exceptions=True)
+        # A deadline or interruption during handoff can preempt the next observation.
+        # No earlier result is eligible once the user has changed the tab.
+        if pages and pages[-1]["epoch"] != task.epoch:
+            pages.clear()
 
 
 async def run_browser(store, url, decide, pages):

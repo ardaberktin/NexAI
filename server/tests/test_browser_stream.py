@@ -91,6 +91,17 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.page.mouse.wheel.assert_awaited_once_with(0, 250)
         self.assertTrue(self.task.fields["finished"])
 
+    async def test_timeout_during_takeover_discards_previous_page(self):
+        async def decide(state):
+            self.task.command("phone", {"action": "take"})
+            await asyncio.Future()
+
+        with self.assertRaises(TimeoutError):
+            async with asyncio.timeout(0.15):
+                await self.interact(decide)
+        self.assertEqual(self.task.owner, "phone")
+        self.assertEqual(self.pages, [])
+
     async def test_stop_cancels_pending_model_without_issuing_another_action(self):
         cancelled = asyncio.Event()
 

@@ -79,7 +79,7 @@ async def visit_results(store, turn, web, generate):
         if result["status"] != "error" or result["pages"]:
             break
     web.browser_status = browser_status(result)
-    if result["status"] == "stopped":
+    if result["status"] == "stopped" or (result["status"] == "timeout" and not result["pages"]):
         web.data, web.sources = [], []
         return web
     entries = result_pages(result["pages"], web.web_coverage == "shortlist")
@@ -104,8 +104,8 @@ async def visit_explicit(store, turn, url, generate):
         result = await explore(store, public_url(url), Navigator(turn, generate))
     except WebReadError:
         return None
-    if result["status"] == "stopped":
-        return Evidence({"status": "stopped"}, engine="browser")
+    if result["status"] in ("stopped", "timeout") and not result["pages"]:
+        return Evidence({"status": result["status"]}, engine="browser")
     if not result["pages"]:
         return None
     current = result["pages"][-1]
