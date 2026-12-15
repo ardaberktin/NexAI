@@ -187,6 +187,8 @@ CREATE INDEX IF NOT EXISTS workspace_skills_approved ON workspace_skills(approve
 
 def migrate_workspace(db, root):
     db.execute("BEGIN IMMEDIATE")
+    if "pending_prompt" not in {column["name"] for column in db.execute("PRAGMA table_info(pages)")}:
+        db.execute("ALTER TABLE pages ADD COLUMN pending_prompt TEXT NOT NULL DEFAULT ''")
     feed_columns = {column["name"] for column in db.execute("PRAGMA table_info(feed_settings)")}
     for column in ("prompt", "deferred_until_day"):
         if column not in feed_columns:

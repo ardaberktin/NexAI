@@ -27,6 +27,7 @@ private struct WorkspaceRoot: View {
     #endif
     @State private var goalDraft: GoalDraft?
     @State private var selectedGoal: String?
+    @State private var pendingPrompt: String?
 
     private var availableTabs: [WorkspaceTab] {
         WorkspaceTab.allCases.filter { $0 != .pages && $0.isAvailable(in: model.workspaceFeatures) }
@@ -84,10 +85,12 @@ private struct WorkspaceRoot: View {
             .onReceive(chat.$directory) { if let snapshot = $0 { chats.apply(snapshot) } }
             .onChange(of: chats.directory, refreshRemovedChats)
             .onChange(of: ObjectIdentifier(chat)) {
+                pendingPrompt = nil
                 if model.chatSpeechID != nil { model.stopPlayback() }
             }
             .onReceive(privacy.$items) { chats.reconcilePrivate($0) }
             .onChange(of: privacy.generation) {
+                pendingPrompt = nil
                 pages.reset()
                 chats.clearPrivateReplies()
                 model.stopPrivateChatSpeech()
@@ -180,6 +183,14 @@ private struct WorkspaceRoot: View {
             }
         } else {
             destination
+                .alert("Add to your draft?", isPresented: Binding(
+                    get: { pendingPrompt != nil }, set: { if !$0 { pendingPrompt = nil } }
+                ), presenting: pendingPrompt) { text in
+                    Button("Add to draft") { addToDraft(text) }
+                    Button("Cancel", role: .cancel) { }
+                } message: { _ in
+                    Text("“\(chats.selected.title)” has an unsent draft. The prompt will go at the end. You can edit it before sending.")
+                }
         }
     }
 
@@ -235,7 +246,15 @@ private struct WorkspaceRoot: View {
     }
 
     private func compose(_ text: String) {
-        chat.draft = text
+        if chat.hasDraft {
+            pendingPrompt = text
+        } else {
+            addToDraft(text)
+        }
+    }
+
+    private func addToDraft(_ text: String) {
+        chat.appendPrompt(text)
         selectTab(.chat)
     }
 

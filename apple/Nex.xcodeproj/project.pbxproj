@@ -31,17 +31,23 @@
 		AEAC00000000000000000002 /* AppleModelRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEAC00000000000000000001 /* AppleModelRecovery.swift */; };
 		0D562CC3FACD989833E65BCD /* MicrophoneStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE51C5927CC5C22F59BC7EE3 /* MicrophoneStream.swift */; };
 		114EC8CF03725983ADA28E14 /* ArchiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D92014BFCE2B289CA1B415 /* ArchiveView.swift */; };
+		CD4400E7AB25000000000002 /* ArchiveSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD4400E7AB25000000000000 /* ArchiveSearch.swift */; };
+		CD4400E7AB25000000000102 /* RecordingPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD4400E7AB25000000000100 /* RecordingPlayback.swift */; };
 		1630094A107233B8EDC46836 /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A393EF8B647B2D45F55A0B36 /* Capture.swift */; };
 		1C2D0109D75382F1BAB01E10 /* Spool.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD9889CB334F5C4EC02DDBF /* Spool.swift */; };
 		26DBF2FB1C174F38A4481746 /* Controller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B1E7F81B7C88D84BB1E5D24 /* Controller.swift */; };
 		2C7FDDC5B40F5AE903DDF58E /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 72CD9268C5BFC9EEF5D8C701 /* Cocoa.framework */; };
 		2E3408D8F0A4039DFE62E71F /* Assets-macOS.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 982BCD2037969E03414666D7 /* Assets-macOS.xcassets */; };
 		397E63A6F77019267B50A5A2 /* ArchiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D92014BFCE2B289CA1B415 /* ArchiveView.swift */; };
+		CD4400E7AB25000000000001 /* ArchiveSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD4400E7AB25000000000000 /* ArchiveSearch.swift */; };
+		CD4400E7AB25000000000101 /* RecordingPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD4400E7AB25000000000100 /* RecordingPlayback.swift */; };
 		3E3D68E892C272F44B6A91B9 /* DeviceSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4EAAD35D71AB2FE0FAB8A0 /* DeviceSpeech.swift */; };
+		CD4400E7AB25000000000201 /* OfflineRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD4400E7AB25000000000200 /* OfflineRecognition.swift */; };
 		46D608514C3797ADFD944785 /* TranscriptEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52710A6F38A5B87D1C0340B4 /* TranscriptEditor.swift */; };
 		49D9E9CABF27A49CF2D4E703 /* ListenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD9CE14007C48AB8AF481EDE /* ListenView.swift */; };
 		6FD1E0A863E3F10D67610A43 /* NexApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E3958FC59DCFF13933D07F /* NexApp.swift */; };
 		752BAC1659C4D8CABD56568E /* DeviceSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4EAAD35D71AB2FE0FAB8A0 /* DeviceSpeech.swift */; };
+		CD4400E7AB25000000000202 /* OfflineRecognition.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD4400E7AB25000000000200 /* OfflineRecognition.swift */; };
 		79A83028086DFA3C7D976126 /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A393EF8B647B2D45F55A0B36 /* Capture.swift */; };
 		7CAF9471BA17177A3379A2CC /* RecordingSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC261451793AF0FFCC2D242F /* RecordingSegments.swift */; };
 		7EEB9A8221EC0496905EDB19 /* Types.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB17DEE0831E942DC796E9B /* Types.swift */; };
@@ -315,6 +321,7 @@
 		4D5F477F354028D3B43D0572 /* PageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5F477F354028D3B43D0571; };
 		8D388D94BE2915AE7C12E982 /* PageCodeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D388D94BE2915AE7C12E981; };
 		DA4C46BE2E720805A7AE4622 /* PageEditorControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA4C46BE2E720805A7AE4621; };
+		AC905D9A35769032B7C801D2 /* PageDraftConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC905D9A35769032B7C801D1; };
 		6AF34FF1ED461491D7A3A1C2 /* PageApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF34FF1ED461491D7A3A1C1; };
 		0C39E32F18893A99E4812922 /* PageRuntimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C39E32F18893A99E4812921; };
 		65B452D5EFC33181A88C1522 /* PageWebSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B452D5EFC33181A88C1521; };
@@ -333,6 +340,7 @@
 		4D5F477F354028D3B43D0573 /* PageEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5F477F354028D3B43D0571; };
 		8D388D94BE2915AE7C12E983 /* PageCodeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D388D94BE2915AE7C12E981; };
 		DA4C46BE2E720805A7AE4623 /* PageEditorControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA4C46BE2E720805A7AE4621; };
+		AC905D9A35769032B7C801D3 /* PageDraftConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC905D9A35769032B7C801D1; };
 		6AF34FF1ED461491D7A3A1C3 /* PageApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AF34FF1ED461491D7A3A1C1; };
 		0C39E32F18893A99E4812923 /* PageRuntimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C39E32F18893A99E4812921; };
 		65B452D5EFC33181A88C1523 /* PageWebSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65B452D5EFC33181A88C1521; };
@@ -528,7 +536,10 @@
 		6B1E7F81B7C88D84BB1E5D24 /* Controller.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Controller.swift; sourceTree = "<group>"; };
 		72CD9268C5BFC9EEF5D8C701 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
 		7A4EAAD35D71AB2FE0FAB8A0 /* DeviceSpeech.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceSpeech.swift; sourceTree = "<group>"; };
+		CD4400E7AB25000000000200 /* OfflineRecognition.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OfflineRecognition.swift; sourceTree = "<group>"; };
 		80D92014BFCE2B289CA1B415 /* ArchiveView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ArchiveView.swift; sourceTree = "<group>"; };
+		CD4400E7AB25000000000000 /* ArchiveSearch.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ArchiveSearch.swift; sourceTree = "<group>"; };
+		CD4400E7AB25000000000100 /* RecordingPlayback.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingPlayback.swift; sourceTree = "<group>"; };
 		8880C94BFF0EDD923DFE38D3 /* Info-macOS.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = "Info-macOS.plist"; sourceTree = "<group>"; };
 		982BCD2037969E03414666D7 /* Assets-macOS.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = "Assets-macOS.xcassets"; sourceTree = "<group>"; };
 		A393EF8B647B2D45F55A0B36 /* Capture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
@@ -671,6 +682,7 @@
 		4D5F477F354028D3B43D0571 /* PageEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageEditor.swift; sourceTree = "<group>"; };
 		8D388D94BE2915AE7C12E981 /* PageCodeEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageCodeEditor.swift; sourceTree = "<group>"; };
 		DA4C46BE2E720805A7AE4621 /* PageEditorControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageEditorControls.swift; sourceTree = "<group>"; };
+		AC905D9A35769032B7C801D1 /* PageDraftConversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageDraftConversation.swift; sourceTree = "<group>"; };
 		6AF34FF1ED461491D7A3A1C1 /* PageApproval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageApproval.swift; sourceTree = "<group>"; };
 		0C39E32F18893A99E4812921 /* PageRuntimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageRuntimeView.swift; sourceTree = "<group>"; };
 		65B452D5EFC33181A88C1521 /* PageWebSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageWebSession.swift; sourceTree = "<group>"; };
@@ -812,6 +824,8 @@
 			isa = PBXGroup;
 			children = (
 				80D92014BFCE2B289CA1B415 /* ArchiveView.swift */,
+				CD4400E7AB25000000000000 /* ArchiveSearch.swift */,
+				CD4400E7AB25000000000100 /* RecordingPlayback.swift */,
 				A393EF8B647B2D45F55A0B36 /* Capture.swift */,
 				3CA3FD10A31A42EE901BCD03 /* CaptureAudio.swift */,
 				0D47FE3984805D0ACF6E3901 /* Connection.swift */,
@@ -831,6 +845,7 @@
 				4096438F1E123709C280F1A5 /* VoiceEnrollment.swift */,
 				6B1E7F81B7C88D84BB1E5D24 /* Controller.swift */,
 				7A4EAAD35D71AB2FE0FAB8A0 /* DeviceSpeech.swift */,
+				CD4400E7AB25000000000200 /* OfflineRecognition.swift */,
 				AD9CE14007C48AB8AF481EDE /* ListenView.swift */,
 				32E3958FC59DCFF13933D07F /* NexApp.swift */,
 				A7527C652D86FA8745E8B9B4 /* SettingsView.swift */,
@@ -929,6 +944,7 @@
 				4D5F477F354028D3B43D0571 /* PageEditor.swift */,
 				8D388D94BE2915AE7C12E981 /* PageCodeEditor.swift */,
 				DA4C46BE2E720805A7AE4621 /* PageEditorControls.swift */,
+				AC905D9A35769032B7C801D1 /* PageDraftConversation.swift */,
 				6AF34FF1ED461491D7A3A1C1 /* PageApproval.swift */,
 				0C39E32F18893A99E4812921 /* PageRuntimeView.swift */,
 				65B452D5EFC33181A88C1521 /* PageWebSession.swift */,
@@ -1238,6 +1254,8 @@
 				496E1D08C963C4F840EE199C /* PhoneWatchSettings.swift in Sources */,
 				62DF2674EA9EC41C34FF01E1 /* PhoneWatchWorkspace.swift in Sources */,
 				397E63A6F77019267B50A5A2 /* ArchiveView.swift in Sources */,
+				CD4400E7AB25000000000001 /* ArchiveSearch.swift in Sources */,
+				CD4400E7AB25000000000101 /* RecordingPlayback.swift in Sources */,
 				1630094A107233B8EDC46836 /* Capture.swift in Sources */,
 				3CA3FD10A31A42EE901BCD01 /* CaptureAudio.swift in Sources */,
 				049AE7542C29392753ECF295 /* Connection.swift in Sources */,
@@ -1257,6 +1275,7 @@
 				D7805CAFAF6342731D691FDB /* VoiceEnrollment.swift in Sources */,
 				B74E058883D431C8D53ABF58 /* Controller.swift in Sources */,
 				3E3D68E892C272F44B6A91B9 /* DeviceSpeech.swift in Sources */,
+				CD4400E7AB25000000000201 /* OfflineRecognition.swift in Sources */,
 				49D9E9CABF27A49CF2D4E703 /* ListenView.swift in Sources */,
 				8FCCA97E6C0E657C23367244 /* NexApp.swift in Sources */,
 				8A915428EA83E6D42343296F /* SettingsView.swift in Sources */,
@@ -1374,6 +1393,7 @@
 				4D5F477F354028D3B43D0572 /* PageEditor.swift */,
 				8D388D94BE2915AE7C12E982 /* PageCodeEditor.swift */,
 				DA4C46BE2E720805A7AE4622 /* PageEditorControls.swift */,
+				AC905D9A35769032B7C801D2 /* PageDraftConversation.swift */,
 				6AF34FF1ED461491D7A3A1C2 /* PageApproval.swift */,
 				0C39E32F18893A99E4812922 /* PageRuntimeView.swift */,
 				65B452D5EFC33181A88C1522 /* PageWebSession.swift */,
@@ -1434,6 +1454,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				114EC8CF03725983ADA28E14 /* ArchiveView.swift in Sources */,
+				CD4400E7AB25000000000002 /* ArchiveSearch.swift in Sources */,
+				CD4400E7AB25000000000102 /* RecordingPlayback.swift in Sources */,
 				79A83028086DFA3C7D976126 /* Capture.swift in Sources */,
 				3CA3FD10A31A42EE901BCD02 /* CaptureAudio.swift in Sources */,
 				A83CD02E6B9F80D1A07E46E5 /* Connection.swift in Sources */,
@@ -1455,6 +1477,7 @@
 				EB29694B11850C77F66D2615 /* VoiceEnrollment.swift in Sources */,
 				26DBF2FB1C174F38A4481746 /* Controller.swift in Sources */,
 				752BAC1659C4D8CABD56568E /* DeviceSpeech.swift in Sources */,
+				CD4400E7AB25000000000202 /* OfflineRecognition.swift in Sources */,
 				A16C881E96386DDF16C25E55 /* ListenView.swift in Sources */,
 				6FD1E0A863E3F10D67610A43 /* NexApp.swift in Sources */,
 				916493B868C0F01A5C47A79A /* SettingsView.swift in Sources */,
@@ -1573,6 +1596,7 @@
 				4D5F477F354028D3B43D0573 /* PageEditor.swift */,
 				8D388D94BE2915AE7C12E983 /* PageCodeEditor.swift */,
 				DA4C46BE2E720805A7AE4623 /* PageEditorControls.swift */,
+				AC905D9A35769032B7C801D3 /* PageDraftConversation.swift */,
 				6AF34FF1ED461491D7A3A1C3 /* PageApproval.swift */,
 				0C39E32F18893A99E4812923 /* PageRuntimeView.swift */,
 				65B452D5EFC33181A88C1523 /* PageWebSession.swift */,

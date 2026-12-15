@@ -64,8 +64,15 @@ struct ActivitiesView: View {
     }
 
     @ViewBuilder private func timeline(_ day: ActivityDay, periods: [RecordedActivity]) -> some View {
+        Divider()
         HStack {
-            Text("Timeline").font(.title2.weight(.semibold))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Timeline").font(.title2.weight(.semibold))
+                Text(WorkspaceDate.edition(context.day))
+                    .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             Spacer()
             Picker("Recording device", selection: $device) {
                 Text("All devices").tag(String?.none)

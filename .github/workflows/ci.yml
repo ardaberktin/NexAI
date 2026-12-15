@@ -51,6 +51,12 @@ jobs:
       - name: Check local read-aloud language selection
         if: matrix.scheme == 'Nex macOS'
         run: swift test --package-path apple/NexVoiceCapture --filter SpokenLanguageTests
+      - name: Check Archive previews and recording failure recovery
+        if: matrix.scheme == 'Nex macOS'
+        run: |
+          xcrun swiftc -warnings-as-errors -o .build/archive-check-ci apple/tests/ArchiveCheck.swift \
+            apple/Nex/{AppleModelRecovery,ArchiveSearch,DeviceSpeech,Types}.swift
+          .build/archive-check-ci
       - name: Check Chat history and message actions
         if: matrix.scheme == 'Nex macOS'
         run: |
@@ -58,6 +64,9 @@ jobs:
             apple/tests/WorkspaceChatSyncCheck.swift \
             apple/Nex/{WorkspaceChat,WorkspaceChats,WorkspaceAPI,Types,PrivateChat,WebLookup,ClockAlert,ChatSpeech,ChatThinking,ChatDay,MemoryTransfer}.swift
           .build/chat-sync-check
+          xcrun swiftc -warnings-as-errors -o .build/message-body-check \
+            apple/tests/MessageBodyCheck.swift apple/Nex/{MessageBody,MessageMarkdown}.swift
+          .build/message-body-check
           xcrun swiftc -warnings-as-errors -o .build/chat-image-check \
             apple/tests/ChatImageCheck.swift apple/Nex/{ImagePlacement,PictureSource}.swift
           .build/chat-image-check

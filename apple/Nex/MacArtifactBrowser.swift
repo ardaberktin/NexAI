@@ -50,11 +50,7 @@ struct MacArtifactBrowser: View {
                 .foregroundStyle(WorkspaceStyle.accent)
                 .frame(width: 20)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.title).font(.headline).lineLimit(2)
-                Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary)
-                Text(NexDate.display(item.date)).font(.caption).foregroundStyle(.secondary)
-            }
+            ArtifactLabel(item: item)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)

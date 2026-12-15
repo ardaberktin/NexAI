@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS pages (
     updated TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, revision INTEGER NOT NULL DEFAULT 0,
     draft_revision INTEGER NOT NULL DEFAULT 0, draft_counter INTEGER NOT NULL DEFAULT 0,
     document TEXT, draft TEXT, previous TEXT, conversation TEXT NOT NULL DEFAULT '[]',
+    pending_prompt TEXT NOT NULL DEFAULT '',
     state TEXT NOT NULL DEFAULT '{}', state_revision INTEGER NOT NULL DEFAULT 0,
     snapshot TEXT NOT NULL DEFAULT '{}', data_revision INTEGER NOT NULL DEFAULT 0, refreshed TEXT,
     refresh_id TEXT, requested TEXT, lease_until TEXT, scheduled_at TEXT, next_run TEXT

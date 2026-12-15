@@ -65,6 +65,7 @@ def detail(row):
             suffix = f" ({missing})" if missing else ""
             issues.append(f"{name} · {value['status']}{suffix}")
     return {"summary": {key: row[key] for key in SUMMARY.split(",")},
+            "pending_prompt": row["pending_prompt"],
             "document": json.loads(row["document"] or row["draft"]),
             "draft": json.loads(row["draft"]) if row["draft"] else None, "conversation": json.loads(row["conversation"]),
             "state_json": row["state"], "state_revision": row["state_revision"], "data_json": row["snapshot"],

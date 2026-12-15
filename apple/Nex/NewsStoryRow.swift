@@ -26,15 +26,7 @@ struct NewsStoryRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let url = story.image {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        Color.clear
-                            .frame(height: 176)
-                            .overlay { image.resizable().scaledToFill() }
-                            .clipShape(RoundedRectangle(cornerRadius: 15))
-                            .accessibilityHidden(true)
-                    }
-                }
+                storyImage(url)
             }
             HStack(spacing: 17) {
                 Button(saved ? "Remove bookmark" : "Save story", systemImage: saved ? "bookmark.fill" : "bookmark") {
@@ -54,6 +46,25 @@ struct NewsStoryRow: View {
         }
         .padding(.vertical, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func storyImage(_ url: URL) -> some View {
+        Rectangle()
+            .fill(.quaternary)
+            .frame(height: 176)
+            .overlay {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else if phase.error != nil {
+                        Image(systemName: "photo").font(.largeTitle).foregroundStyle(.tertiary)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 15))
+            .accessibilityHidden(true)
     }
 
     private var symbol: String {

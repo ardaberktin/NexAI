@@ -25,7 +25,7 @@ struct PageEditorControls: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             TextField("Page title", text: $document.title)
-                .font(.title3.weight(.semibold))
+                .font(.title2.weight(.semibold))
                 .textFieldStyle(.plain)
             Menu {
                 Picker("Scheduled refresh", selection: $document.frequencyMinutes) {
@@ -48,62 +48,6 @@ struct PageEditorControls: View {
 
     private var choices: [String] {
         icons.contains(document.icon) ? icons : [document.icon] + icons
-    }
-}
-
-struct PageDraftConversation: View {
-    let turns: [PageDetail.Turn]
-    @Binding var prompt: String
-    let busy: Bool
-    let ask: () -> Void
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        VStack(spacing: 12) {
-            ScrollViewReader { reader in
-                ScrollView {
-                    if turns.isEmpty {
-                        WorkspaceEmpty(title: "Build a Page with Nex", symbol: "wand.and.stars",
-                                       detail: "Describe what you want to see, which sources to use and how the Page should work.")
-                    } else {
-                        VStack(spacing: 14) {
-                            ForEach(turns.indices, id: \.self) { index in
-                                turn(turns[index])
-                            }
-                            Color.clear.frame(height: 1).id("end")
-                        }
-                    }
-                }
-                .onChange(of: turns.last?.text, initial: true) { reader.scrollTo("end", anchor: .bottom) }
-            }
-            if busy { ProgressView("Working on the draft…") }
-            HStack(alignment: .bottom, spacing: 8) {
-                TextField(turns.isEmpty ? "Describe your Page" : "Ask for a change", text: $prompt, axis: .vertical)
-                    .lineLimit(2...6)
-                    .textFieldStyle(.plain)
-                    .focused($focused)
-                Button("Ask Nex", systemImage: "arrow.up.circle.fill") {
-                    focused = false
-                    ask()
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(WorkspaceStyle.accent)
-                .font(.title)
-                .labelStyle(.iconOnly)
-                .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
-            }
-            .padding(12)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
-        }
-    }
-
-    private func turn(_ item: PageDetail.Turn) -> some View {
-        let outgoing = item.role == "user"
-        return Text(verbatim: item.text)
-            .textSelection(.enabled)
-            .padding(outgoing ? 10 : 0)
-            .background(outgoing ? WorkspaceStyle.accent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12))
-            .frame(maxWidth: .infinity, alignment: outgoing ? .trailing : .leading)
     }
 }
 

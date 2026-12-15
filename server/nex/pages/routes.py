@@ -54,10 +54,13 @@ def _ask(app, pages, page_id, data, problem):
     try:
         candidate, answer = asyncio.run(author_draft(pages.store, doc, question, history, generate,
                                                      diagnostic=diagnostic))
+    except ValueError as exc:
+        raise problem(422, "The generated Page failed validation. Retry or describe a simpler first version.") from exc
     finally:
         app.chat_slot.release()
     history += [{"role": "user", "text": question}, {"role": "assistant", "text": answer}]
-    return pages.write(page_id, candidate, rev, draft, request_id=request_id, conversation=history, signature=signature)
+    return pages.write(page_id, candidate, rev, draft, request_id=request_id, conversation=history,
+                       signature=signature, pending_prompt="")
 
 
 def _change(api, pages, page_id, method, problem):
@@ -74,7 +77,7 @@ def _change(api, pages, page_id, method, problem):
     if operation not in ("draft", "save"):
         raise ValueError("Choose a valid Page edit.")
     return pages.write(page_id, data.get("document"), revision, draft, request_id=data["request_id"],
-                       save=operation == "save")
+                       save=operation == "save", pending_prompt=data.get("pending_prompt") if operation == "draft" else None)
 
 
 def _version(query):

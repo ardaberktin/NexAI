@@ -4,6 +4,8 @@ struct ArchiveView: View {
     @ObservedObject var model: Controller
     let mediaOnly: Bool
     @State private var query = ""
+    @State private var filters = ArchiveFilters()
+    @State private var requestID = UUID()
     @State private var memories: [MemoryItem] = []
     @State private var recordings: [Recording] = []
     @State private var selection: MemoryItem?
@@ -53,6 +55,7 @@ struct ArchiveView: View {
         }
         #endif
         .task(id: browsingAudio) { await load() }
+        .onChange(of: filters) { Task { await load() } }
         .onChange(of: model.serverProfile != nil) { _, connected in
             if connected { Task { await load() } }
         }
@@ -84,18 +87,15 @@ struct ArchiveView: View {
                     .onSubmit { Task { await load() } }
                 Button("Search") { Task { await load() } }.disabled(loading)
             }
-            if memories.isEmpty && !loading {
+            ArchiveFilterBar(filters: $filters)
+            if loading {
+                ProgressView("Searching archive…")
+            } else if memories.isEmpty && error == nil {
                 Text("No matching memories.").foregroundStyle(.secondary)
             }
             ForEach(memories) { item in
                 Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(NexDate.display(item.started) + " · " + item.kind.capitalized)
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(item.text).lineLimit(4)
-                    Button("Open") { selection = item }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                ArchiveMatch(item: item) { selection = item }
             }
         }
     }
@@ -128,12 +128,7 @@ struct ArchiveView: View {
                 if clip.audioAvailable == false {
                     Text("Audio expired").font(.caption).foregroundStyle(.secondary)
                 } else {
-                    Button("Play recording", systemImage: "play") {
-                        Task {
-                            do { try await model.play(clip.id) }
-                            catch { self.error = error.localizedDescription }
-                        }
-                    }.disabled(model.playing)
+                    RecordingPlayback(model: model, id: clip.id)
                 }
                 Button("Edit transcript") { editing = clip }
             }
@@ -145,23 +140,26 @@ struct ArchiveView: View {
 
     private func load(older: Bool = false) async {
         guard model.serverProfile != nil else { return }
+        let request = UUID()
+        requestID = request
         let audio = browsingAudio
         error = nil
         loading = true
-        defer { if audio == browsingAudio { loading = false } }
+        defer { if request == requestID { loading = false } }
         do {
             if audio {
                 let cursor = older ? recordings.last.map { $0.started + "," + $0.id } : nil
                 let page = try await model.clips(before: cursor)
-                guard audio == browsingAudio else { return }
+                guard request == requestID, !Task.isCancelled else { return }
                 recordings = older ? recordings + page : page
                 canLoadMore = page.count >= 35
             } else {
-                let found = try await model.journal(query)
-                if audio == browsingAudio { memories = found }
+                memories = []
+                let found = try await model.journal(query, filters: filters)
+                if request == requestID, !Task.isCancelled { memories = found }
             }
         } catch {
-            if audio == browsingAudio { self.error = error.localizedDescription }
+            if request == requestID, !Task.isCancelled { self.error = error.localizedDescription }
         }
     }
 }
@@ -199,9 +197,7 @@ struct SourceSheet: View {
                     if item.audioAvailable == false {
                         Text("Audio expired").font(.caption).foregroundStyle(.secondary)
                     } else {
-                        Button(model.playing ? "Stop playback" : "Play recording", systemImage: "play") {
-                            Task { await togglePlayback() }
-                        }
+                        RecordingPlayback(model: model, id: item.id)
                     }
                     Button("Edit transcript") { editing = true }
                 }
@@ -225,15 +221,6 @@ struct SourceSheet: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 270)
         #endif
-    }
-
-    private func togglePlayback() async {
-        if model.playing {
-            model.stopPlayback()
-        } else {
-            do { try await model.play(item.id) }
-            catch { self.error = error.localizedDescription }
-        }
     }
 
     private func readWeb(_ index: Int?) async {

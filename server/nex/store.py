@@ -122,6 +122,13 @@ def search_prefixes(value):
     return list(dict.fromkeys(prefixes))
 
 
+def search_terms(query):
+    terms = search_prefixes(query)
+    if query and not terms:
+        return re.findall(r"[^\W_]+", normalized(query), re.UNICODE)[:8]
+    return terms
+
+
 def excerpt(value, limit=700):
     return value if len(value) <= limit else value[:limit].rstrip() + "…"
 
@@ -391,13 +398,15 @@ class Store:
                         "audio_available": clip["audio_state"] == "available"}
             return None
 
-    def search(self, query, limit=24, day=None, *, evidence_only=False, exclude=None, bounds=None, chat_id="main", offset=0):
-        terms = search_prefixes(query)
-        if query and not terms:
-            terms = re.findall(r"[^\W_]+", normalized(query), re.UNICODE)[:8]
+    def search(self, query, limit=24, day=None, *, evidence_only=False, exclude=None, bounds=None,
+               chat_id="main", offset=0, kind=None):
+        terms = search_terms(query)
         filters = ["m.kind <> 'web'", "(? IS NULL OR substr(m.started,1,10)=?)",
                    "(? IS NULL OR m.id<>?)", DISTINCT_NOTE]
         params = (day, day, exclude, exclude)
+        if kind:
+            filters.append("m.kind=?")
+            params += (kind,)
         if bounds:
             filters.extend(("m.started>=?", "m.started<?"))
             params += bounds
