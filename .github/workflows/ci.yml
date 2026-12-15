@@ -58,6 +58,8 @@ jobs:
             apple/tests/WorkspaceChatSyncCheck.swift \
             apple/Nex/{WorkspaceChat,WorkspaceChats,WorkspaceAPI,Types,PrivateChat,WebLookup,ClockAlert,ChatSpeech,ChatThinking,ChatDay,MemoryTransfer}.swift
           .build/chat-sync-check
+          xcrun swiftc -warnings-as-errors -o .build/browser-check apple/tests/BrowserCheck.swift apple/Nex/StudioActivity.swift
+          .build/browser-check
           xcrun swiftc -warnings-as-errors -o .build/chat-image-check \
             apple/tests/ChatImageCheck.swift apple/Nex/{ImagePlacement,PictureSource}.swift
           .build/chat-image-check

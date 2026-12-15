@@ -1,20 +1,5 @@
 import SwiftUI
 
-struct StudioActivity: Decodable {
-    let cursor: String
-    let unchanged: Bool?
-    let id: String?
-    let kind: String?
-    let total: Int?
-    let checked: Int?
-    let opened: Int?
-    let host: String?
-    let frame: Data?
-    let controlled: Bool?
-    let mine: Bool?
-    let finished: Bool?
-}
-
 struct ChatStudio: View {
     let model: Controller
     @ObservedObject var privacy: AppPrivacy
@@ -49,7 +34,7 @@ struct ChatStudio: View {
             // Pick up the matching request and chat immediately, ahead of the regular inbox poll.
             if status?.kind == "image" { try? await privacy.refresh(model) }
         }
-        .task(id: enabled) {
+        .task(id: enabled ? privacy.generation : nil) {
             status = nil
             if enabled { await observe() }
         }
@@ -62,7 +47,7 @@ struct ChatStudio: View {
                 var query: [URLQueryItem] = []
                 if let cursor = status?.cursor { query.append(.init(name: "cursor", value: cursor)) }
                 let update: StudioActivity = try await model.connection().get(
-                    "/v1/workspace/studio/activity", query: query, timeout: 14)
+                    StudioActivity.path, query: query, timeout: 14)
                 guard !Task.isCancelled, generation == privacy.generation else { return }
                 if update.unchanged != true { status = update }
             } catch NexError.api(404, _) {

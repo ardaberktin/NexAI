@@ -83,12 +83,16 @@ game, show, event or organization. This includes yes/no questions, features, cou
 Choose web for changing or uncertain public facts and for explicit searches. No search request or time
 word is needed. For follow-ups asking for missing details from an earlier public lookup, resolve the
 subject from the conversation and choose web again. A general explanation can use stable knowledge.
+Use web to find actual options on a website, including time-limited offers and inventory.
+A search can open the provider's site in the live browser. With no explicit URL choose web alone.
+Use the local calendar to interpret relative dates. Optional preferences need not delay a search.
 Respect requests to stay offline.
 Never send private details to public search."""
 WEB_QUERY = """
 For web alone, include search with a concise public query naming the subject, version and requested
 detail. For a defined set seek the full list and differences. For open-ended searches preserve
-the requested provider, location and public criteria. Copy explicit search terms or URLs
+the requested provider, location and public criteria. Seek the provider's actual inventory page
+using the destination and category, leaving date filters to the browser. Copy explicit search terms or URLs
 verbatim. Omit search for dated news editions, headlines, ambiguous or private context, or other
 capabilities. Those requests use a separate planner."""
 WEB_FOLLOW_UP = """

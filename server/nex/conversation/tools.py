@@ -50,6 +50,7 @@ class Evidence:
     recall_cursor: dict | None = None
     web_coverage: str = "standard"
     web_decision: dict | None = None
+    browser_status: dict | None = None
 
 
 def bounded(value, limit):

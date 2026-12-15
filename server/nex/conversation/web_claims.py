@@ -9,8 +9,10 @@ LIST_ENTRY = {
 }
 
 
-def claim_schema(pages, *, quotation, limit=6, include_items=True, explain_each=False):
+def claim_schema(pages, *, quotation, limit=6, include_items=True, explain_each=False, candidate=None):
     properties = {"page": {"enum": list(pages)}}
+    if candidate:
+        properties["candidate"] = candidate
     if quotation:
         properties["quotation"] = {"type": "string"}
     if explain_each:

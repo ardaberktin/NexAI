@@ -55,6 +55,12 @@ enum WorkspaceChatSyncCheck {
         precondition(WebLookup.sourceIndices(in: "[5] [2][5] [0] [18]", count: 6) == [4, 1, 0, 2, 3, 5])
         precondition(WebLookup.sourceIndices(in: "No markers", count: 3) == [0, 1, 2])
         precondition(WebLookup.sourceIndices(in: "[1]", count: 0).isEmpty)
+        let page = "https://stay.example.com/rooms/42?date=2026-12-21"
+        precondition(WebLookup.website(page)?.absoluteString == page)
+        for unsafe in ["file:///etc", "http://stay.example.com", "https://device.local", "https://127.0.0.1",
+                       "https://localhost", "https://id@example.org", "https://example.org:8765"] {
+            precondition(WebLookup.website(unsafe) == nil)
+        }
         for loseResponse in [false, true] {
             let model = Controller()
             let chat = WorkspaceChat()

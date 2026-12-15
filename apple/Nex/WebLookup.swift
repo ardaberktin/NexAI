@@ -1,6 +1,16 @@
 import SwiftUI
 
 enum WebLookup {
+    /// Only offer external navigation for the public source URLs returned by the archive.
+    static func website(_ value: String) -> URL? {
+        guard let url = URL(string: value, encodingInvalidCharacters: false),
+              url.scheme?.lowercased() == "https", url.user() == nil, url.password() == nil,
+              url.port == nil || url.port == 443, let host = url.host()?.lowercased(),
+              host.wholeMatch(of: #/(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*/#) != nil else { return nil }
+        let local = [".local", ".localhost", ".internal", ".lan", ".home", ".ts.net", ".onion", ".arpa", ".test"]
+        return local.contains(where: host.hasSuffix) ? nil : url
+    }
+
     /// Keep the original one-based citation labels while showing referenced pages first.
     static func sourceIndices(in text: String, count: Int) -> [Int] {
         let indices = 0..<count
@@ -28,6 +38,11 @@ struct WebPageContent: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
+            if let destination = WebLookup.website(url) {
+                Link(destination: destination) {
+                    Label("Open website", systemImage: "arrow.up.right.square")
+                }
+            }
         }
         Text(item.text).textSelection(.enabled)
         Button(loading ? "Reading…" : "Read current page", systemImage: "arrow.clockwise") { read(nil) }
