@@ -4,8 +4,9 @@ import Foundation
 enum LiveInterruptionCheck {
     static func main() {
         checkQueue()
+        checkChime()
         checkMicrophone()
-        print("Playback pause, resume, interruption, speaker echo and overlapping microphone audio passed.")
+        print("Playback pause, resume, interruption, pickup chime, speaker echo and overlapping microphone audio passed.")
     }
 
     static func pcm(_ samples: [Int16]) -> Data {
@@ -31,6 +32,31 @@ enum LiveInterruptionCheck {
         precondition(!player.isAudible)
         player.append(pcm([70, 80]))
         precondition(read() == [70, 80])
+    }
+
+    static func checkChime() {
+        let player = PhonePlayback(rate: 48_000)
+        func read(_ frames: Int) -> [Int16] {
+            var samples = [Int16](repeating: -1, count: frames)
+            player.read(into: &samples, frames: frames)
+            return samples
+        }
+
+        player.append(pcm([100, 200]))
+        player.playChime(pcm([1, 3, 5]))
+        player.setPaused(true)
+        precondition(read(3) == [1, 2, 3])
+        player.clear()
+        precondition(!player.isAudible)
+        precondition(read(4) == [4, 5, 5, 0] && !player.isAudible)
+
+        player.playChime(pcm([1, 3, 5]))
+        precondition(read(1) == [1])
+        player.playChime(pcm([7, 9]))
+        player.playChime(Data([0]))
+        player.append(pcm([10, 20, 30]))
+        precondition(read(6) == [7, 8, 9, 9, 10, 15])
+        precondition(read(5) == [20, 25, 30, 30, 0])
     }
 
     static func checkMicrophone() {

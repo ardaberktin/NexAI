@@ -61,6 +61,10 @@ While recording, **Using** identifies the active microphone. Switching inputs br
 
 ## Optional local wake model
 
+Adjust **Settings → Voice & Recording → Acknowledgement chime volume** on each device.
+The default is 30%. Set it to 0% to mute the chime while keeping spoken replies.
+The chime follows the current speaker or headset and the device volume.
+
 During recording, **Live Conversation**, **Respond without a wake word** and **Continuous listening
 while recording** together enable early pickup. The wake detector can signal Excalibur while you are
 still speaking. Excalibur coordinates the chime between the Mac and iPhone and can also recognize

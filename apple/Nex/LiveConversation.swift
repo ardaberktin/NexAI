@@ -210,7 +210,7 @@ final class LiveConversation {
                 case .data(let data):
                     guard !awaitingCheckInReply || invitationPlaying else { throw URLError(.badServerResponse) }
                     // Earlier servers send their pickup as audio between turn and turn_end.
-                    if awaitingTurnEnd && (openingChimed || chime.play()) { continue }
+                    if awaitingTurnEnd && (openingChimed || chime.play(through: audio)) { continue }
                     onState?(.speaking)
                     audio?.play(data)
                 case .string(let json):
@@ -253,9 +253,9 @@ final class LiveConversation {
             onState?(.listening)
             if let id = event.id, let start = event.start { archive?.start(id: id, sample: start) }
         case "chime":
-            if event.id == currentTurnID, !openingChimed { chime.play() }
+            if event.id == currentTurnID, !openingChimed { chime.play(through: audio) }
         case "pickup_chime":
-            if automaticSession, !awaitingTurnEnd, audio?.isAudible == false { chime.play() }
+            if automaticSession, !awaitingTurnEnd, let audio, !audio.isAudible { chime.play(through: audio) }
         case "turn_end":
             awaitingTurnEnd = false
             if let id = event.id, let transcript = event.transcript, !transcript.isEmpty {
@@ -366,7 +366,7 @@ final class LiveConversation {
                 self.recoverAudio()
             }
         }
-        chime.prepare()
+        if !next.usesEchoCancellation { chime.prepare() }
         if !awaitingCheckInReply { onState?(.listening) }
         inputCheck = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))

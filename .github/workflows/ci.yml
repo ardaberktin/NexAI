@@ -136,6 +136,9 @@ jobs:
           xcrun swiftc -warnings-as-errors -O -o .build/live-interruption-check \
             apple/tests/LiveInterruptionCheck.swift apple/Nex/{LiveEchoFilter,PhonePlayback}.swift
           .build/live-interruption-check
+          xcrun swiftc -warnings-as-errors -o .build/chime-check \
+            apple/tests/QuestionChimeCheck.swift apple/Nex/QuestionChime.swift
+          .build/chime-check
           xcrun swiftc -warnings-as-errors -o .build/standby-recovery-check \
             apple/tests/StandbyRecoveryCheck.swift apple/Nex/ContinuousVoice.swift
           .build/standby-recovery-check

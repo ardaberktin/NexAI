@@ -4,9 +4,10 @@ import Foundation
 import OSLog
 
 @MainActor
-final class LiveAudio {
+final class LiveAudio: ChimeOutput {
     private var engine = AVAudioEngine()
     private var player = AVAudioPlayerNode()
+    private var chimePlayer: AVAudioPlayerNode?
     private let output = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
     private let playback = PlaybackGate()
     private let log = Logger(subsystem: "com.ardaberktin.nex", category: "LiveAudio")
@@ -61,8 +62,13 @@ final class LiveAudio {
             throw NexError.capture("Live voice could not open this microphone format.")
         }
 
-        engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: self.output)
+        try connect(player)
+        if voiceProcessing {
+            // Keep pickup independent of pause/stop events for the preceding reply.
+            let cue = AVAudioPlayerNode()
+            try connect(cue)
+            chimePlayer = cue
+        }
         let encoder = try LivePCMEncoder(rate: format.sampleRate, filterEcho: !voiceProcessing, output: output)
         self.encoder = encoder
         try MicrophoneTap.install(on: input, sampleRate: format.sampleRate,
@@ -75,10 +81,19 @@ final class LiveAudio {
         usesEchoCancellation = voiceProcessing
     }
 
-    func play(_ data: Data) {
+    private func connect(_ node: AVAudioPlayerNode) throws {
+        engine.attach(node)
+        if #available(macOS 27, *) {
+            try engine.connectNode(node, to: engine.mainMixerNode, format: output)
+        } else {
+            engine.connect(node, to: engine.mainMixerNode, format: output)
+        }
+    }
+
+    private func buffer(for data: Data) -> AVAudioPCMBuffer? {
         guard !data.isEmpty, data.count.isMultiple(of: 2),
               let buffer = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: AVAudioFrameCount(data.count / 2)),
-              let samples = buffer.floatChannelData?[0] else { return }
+              let samples = buffer.floatChannelData?[0] else { return nil }
         buffer.frameLength = buffer.frameCapacity
         data.withUnsafeBytes { bytes in
             for index in 0..<Int(buffer.frameLength) {
@@ -86,6 +101,27 @@ final class LiveAudio {
                 samples[index] = Float(sample) / 32_768
             }
         }
+        return buffer
+    }
+
+    func playChime(_ data: Data) -> Bool {
+        guard let chimePlayer, engine.isRunning, let buffer = buffer(for: data) else { return false }
+        chimePlayer.scheduleBuffer(buffer, at: nil, options: .interrupts)
+        if chimePlayer.isPlaying { return true }
+        if #available(macOS 27, *) {
+            do { try chimePlayer.playAudio() }
+            catch {
+                chimePlayer.stop()
+                return false
+            }
+        } else {
+            chimePlayer.play()
+        }
+        return true
+    }
+
+    func play(_ data: Data) {
+        guard let buffer = buffer(for: data) else { return }
         let generation = playback.enqueue()
         encoder?.referencePlayback(data)
         player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [playback] _ in
@@ -126,6 +162,8 @@ final class LiveAudio {
         encoder?.stop()
         encoder = nil
         interrupt()
+        chimePlayer?.stop()
+        chimePlayer = nil
         engine.stop()
         if installed {
             engine.inputNode.removeTap(onBus: 0)
