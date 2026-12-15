@@ -29,7 +29,7 @@ struct CameraControls: View {
                 }
                 ForEach(cameras.local + cameras.remote) { source in
                     Divider()
-                    CameraRow(cameras: cameras, source: source)
+                    CameraRow(cameras: cameras, previews: cameras.previews, source: source)
                 }
                 #if os(macOS)
                 Toggle("Keep cameras on while locked", isOn: $cameras.continueLocked)
@@ -88,6 +88,7 @@ private struct CameraQueueStatus: View {
 
 private struct CameraRow: View {
     @ObservedObject var cameras: CameraCoordinator
+    @ObservedObject var previews: CameraPreviews
     let source: CameraSource
     @State private var saveVideo = false
 
@@ -113,8 +114,13 @@ private struct CameraRow: View {
                       systemImage: mode == .record ? "record.circle.fill" : "eye.fill")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(mode == .record ? Color.red : .accentColor)
-                if let data = cameras.frames[source.id]?.jpeg ?? remote?.preview {
-                    CameraPreview(jpeg: data)
+                if let feed = previews[source] {
+                    LiveCameraPreview(feed: feed)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 206)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                } else if source.server, let data = remote?.preview {
+                    ServerCameraPreview(jpeg: data)
                 }
             } else if pending {
                 ProgressView("Starting camera…").controlSize(.small)
@@ -132,7 +138,7 @@ private struct CameraRow: View {
     }
 }
 
-private struct CameraPreview: View {
+private struct ServerCameraPreview: View {
     let jpeg: Data
 
     private var image: Image? {

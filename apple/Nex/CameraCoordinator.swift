@@ -13,7 +13,6 @@ final class CameraCoordinator: ObservableObject {
     @Published private(set) var inventory: CameraInventory?
     @Published private(set) var starting = [String: UUID]()
     @Published private(set) var sessions = [String: CameraSession]()
-    @Published private(set) var frames = [String: CameraFrame]()
     @Published private(set) var latency: Double?
     @Published private(set) var problem: String?
     @Published var continueLocked = false
@@ -22,7 +21,9 @@ final class CameraCoordinator: ObservableObject {
     }
 
     private let capture = CameraCapture()
+    private var frames = [String: CameraFrame]()
     let uploads = CameraUploads()
+    let previews = CameraPreviews()
     private var scope: String?
     private weak var api: NexAPI?
     private weak var privacy: AppPrivacy?
@@ -33,6 +34,31 @@ final class CameraCoordinator: ObservableObject {
     private var stops = [UUID: Task<Void, Never>]()
     private var presence = false
     private var revision = UUID()
+
+    #if os(macOS)
+    private var screenObservers = Set<AnyCancellable>()
+
+    init() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        observe(.session, on: workspace, hide: NSWorkspace.sessionDidResignActiveNotification,
+                show: NSWorkspace.sessionDidBecomeActiveNotification)
+        observe(.sleep, on: workspace, hide: NSWorkspace.screensDidSleepNotification,
+                show: NSWorkspace.screensDidWakeNotification)
+        observe(.screenLock, on: DistributedNotificationCenter.default(),
+                hide: .init("com.apple.screenIsLocked"), show: .init("com.apple.screenIsUnlocked"))
+    }
+
+    private func observe(_ reason: CameraPreviews.Blocker, on center: NotificationCenter,
+                         hide: Notification.Name, show: Notification.Name) {
+        center.publisher(for: hide).map { _ in true }
+            .merge(with: center.publisher(for: show).map { _ in false })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] hidden in
+                self?.previews.setBlocked(hidden, by: reason)
+                if hidden { self?.lock() }
+            }.store(in: &screenObservers)
+    }
+    #endif
 
     var active: Bool { !sessions.isEmpty || !starting.isEmpty }
     var recording: Bool { sessions.values.contains { $0.mode == .record } }
@@ -54,6 +80,7 @@ final class CameraCoordinator: ObservableObject {
         presence = false
         problem = nil
         continueLocked = false
+        previews.setBlocked(true, by: .workspace)
         self.privacy = privacy
         self.scope = scope
         api = connection
@@ -62,14 +89,11 @@ final class CameraCoordinator: ObservableObject {
         privacy.$access.sink { [weak self] access in
             if access != .unlocked { self?.lock() }
         }.store(in: &observers)
-        #if os(macOS)
-        let workspace = NSWorkspace.shared.notificationCenter
-        Publishers.Merge3(
-            workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification),
-            workspace.publisher(for: NSWorkspace.screensDidSleepNotification),
-            DistributedNotificationCenter.default().publisher(for: .init("com.apple.screenIsLocked"))
-        ).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.lock() }.store(in: &observers)
-        #else
+        privacy.$access.combineLatest(privacy.$connected)
+            .sink { [weak self] access, connected in
+                self?.previews.setBlocked(access != .unlocked || !connected, by: .workspace)
+            }.store(in: &observers)
+        #if os(iOS)
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in self?.stopAll() }.store(in: &observers)
         #endif
@@ -137,7 +161,7 @@ final class CameraCoordinator: ObservableObject {
                 sessions[source.id] = session
                 renew(session, api: api)
                 if !source.server {
-                    capture.start(session, save: { [weak self, weak api] segment in
+                    capture.start(session, preview: previews.start(session), save: { [weak self, weak api] segment in
                         guard let self, let api, self.api === api, !self.privatePause else { return }
                         if let failure = await self.uploads.enqueue(segment) {
                             self.fail(session, message: failure)
@@ -162,6 +186,7 @@ final class CameraCoordinator: ObservableObject {
             observations.removeValue(forKey: session.id)?.cancel()
             leases.removeValue(forKey: session.id)?.cancel()
             checks.removeValue(forKey: session.id)?.cancel()
+            previews.stop(session)
             frames[source.id] = nil
             if !source.server { capture.stop(session.id) }
         }

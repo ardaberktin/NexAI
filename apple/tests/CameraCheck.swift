@@ -17,6 +17,7 @@ enum CameraCheck {
 
         let source = CameraSource(id: String(repeating: "a", count: 64), name: "Synthetic camera", deviceID: "local")
         let session = CameraSession(source: source, mode: .record, id: nexID())
+        try await verifyPreview(session)
         let segment = try await movie(session)
         precondition(segment.duration > 0 && segment.duration <= 2)
         precondition(segment.video.dropFirst(4).prefix(4) == Data("ftyp".utf8))
@@ -34,6 +35,75 @@ enum CameraCheck {
         precondition(tracks.count == 1 && audio.isEmpty)
         precondition(duration > 0.5 && duration <= 2)
         print("Camera motion, silent MP4, wire format, private spool, retry, tamper detection and quota passed.")
+    }
+
+    @MainActor
+    static func verifyPreview(_ first: CameraSession) async throws {
+        let previews = CameraPreviews()
+        let remote = CameraSource(id: "server", name: "Server", deviceID: nil)
+        let second = CameraSource(id: "other", name: "Other", deviceID: "local2")
+        let observe = CameraSession(source: second, mode: .observe, id: nexID())
+        previews.setBlocked(false, by: .workspace)
+        precondition(previews.start(CameraSession(source: remote, mode: .record, id: nexID())) == nil)
+        let monitor = previews.start(observe)
+        precondition(monitor != nil && previews[second] === monitor && previews.portrait == nil)
+
+        guard let feed = previews.start(first) else { preconditionFailure("Missing recording feed") }
+        previews.stop(observe)
+        let next = CameraSession(source: second, mode: .record, id: nexID())
+        let other = previews.start(next)
+        precondition(previews.portrait === feed && previews[second] === other)
+
+        let header = try await verifyDelivery(previews, feed: feed)
+        feed.offer(try pixels(5))
+        previews.stop(first)
+        await drainDisplay()
+        precondition(header.contents == nil && previews.portrait === other)
+        let restarted = CameraSession(source: first.source, mode: .record, id: nexID())
+        let replacement = previews.start(restarted)
+        previews.stop(first)
+        previews.stop(next)
+        precondition(replacement !== feed && previews.portrait === replacement)
+        previews.stop(restarted)
+        precondition(previews.portrait == nil)
+        print("Local preview selection, frame delivery, lock, stop and restart passed.")
+    }
+
+    @MainActor
+    static func verifyDelivery(_ previews: CameraPreviews, feed: CameraPreviewFeed) async throws -> CALayer {
+        func width(_ layer: CALayer) -> Int? { layer.contents.map { ($0 as! CGImage).width } }
+        let header = CALayer(), row = CALayer()
+        feed.attach(header)
+        feed.attach(row)
+        // A burst delivered before the next UI turn must only show the latest frame.
+        feed.offer(try pixels(0))
+        feed.offer(try pixels(1, width: 352))
+        await drainDisplay()
+        precondition(width(header) == 352 && width(row) == 352)
+        feed.detach(row)
+        feed.offer(try pixels(2))
+        await drainDisplay()
+        precondition(width(header) == 320 && row.contents == nil)
+
+        feed.offer(try pixels(3))
+        previews.setBlocked(true, by: .screenLock)
+        previews.setBlocked(true, by: .sleep)
+        previews.setBlocked(false, by: .sleep)
+        precondition(previews.portrait == nil && previews[feed.session.source] == nil && header.contents == nil)
+        previews.setBlocked(true, by: .workspace)
+        previews.setBlocked(false, by: .screenLock)
+        feed.offer(try pixels(4))
+        previews.setBlocked(false, by: .workspace)
+        await drainDisplay()
+        precondition(previews.portrait === feed && header.contents == nil)
+
+        return header
+    }
+
+    static func drainDisplay() async {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
     }
 
     static func verifyStore(_ segment: CameraSegment) throws {
@@ -91,16 +161,21 @@ enum CameraCheck {
         }
     }
 
-    static func sample(_ index: Int64) throws -> CMSampleBuffer {
+    static func pixels(_ index: Int64, width: Int = 320) throws -> CVPixelBuffer {
         var buffer: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary
-        let status = CVPixelBufferCreate(nil, 320, 240, kCVPixelFormatType_32BGRA, attributes, &buffer)
+        let status = CVPixelBufferCreate(nil, width, 240, kCVPixelFormatType_32BGRA, attributes, &buffer)
         guard status == kCVReturnSuccess, let buffer else { throw NexError.capture("Synthetic buffer failed.") }
         CVPixelBufferLockBaseAddress(buffer, [])
         if let address = CVPixelBufferGetBaseAddress(buffer) {
             memset(address, Int32(index * 10), CVPixelBufferGetBytesPerRow(buffer) * 240)
         }
         CVPixelBufferUnlockBaseAddress(buffer, [])
+        return buffer
+    }
+
+    static func sample(_ index: Int64) throws -> CMSampleBuffer {
+        let buffer = try pixels(index)
         let format = try CMVideoFormatDescription(imageBuffer: buffer)
         let timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 15),
             presentationTimeStamp: CMTime(value: 30_000 + index, timescale: 15), decodeTimeStamp: .invalid)

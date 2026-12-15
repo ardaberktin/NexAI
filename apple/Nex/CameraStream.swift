@@ -15,20 +15,22 @@ final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     let session: AVCaptureSession
 
     private let recording: CameraSession
+    private let previewFeed: CameraPreviewFeed?
     private let event: Notify
     private let finalizing: DispatchGroup
     private let save: Save?
     private var observations = [NSObjectProtocol]()
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var sampling = CameraSampling()
-    private var lastPreview = -Double.infinity
+    private var lastSample = -Double.infinity
     private var writer: CameraVideo?
     private var closed = false
 
     init(session: AVCaptureSession, recording: CameraSession, device: AVCaptureDevice,
-         finalizing: DispatchGroup, save: Save?, event: @escaping Notify) throws {
+         previewFeed: CameraPreviewFeed?, finalizing: DispatchGroup, save: Save?, event: @escaping Notify) throws {
         guard recording.mode != .record || save != nil else { throw NexError.capture("Missing camera queue.") }
         self.session = session
+        self.previewFeed = previewFeed
         self.finalizing = finalizing
         self.save = save
         self.recording = recording
@@ -60,13 +62,14 @@ final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                        from connection: AVCaptureConnection) {
         guard !closed, let image = sampleBuffer.imageBuffer else { return }
+        previewFeed?.offer(image)
         let now = Date.now
         let seconds = sampleBuffer.presentationTimeStamp.seconds
         do {
-            if seconds - lastPreview >= 1 {
-                lastPreview = seconds
+            if seconds - lastSample >= 1 {
+                lastSample = seconds
                 let send = sampling.sample(Self.luminance(image), seconds: seconds)
-                let jpeg = try preview(image)
+                let jpeg = try observationJPEG(image)
                 event(.frame(CameraFrame(observed: now, jpeg: jpeg, send: send)))
             }
             if recording.mode == .record {
@@ -80,7 +83,7 @@ final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         }
     }
 
-    private func preview(_ image: CVPixelBuffer) throws -> Data {
+    private func observationJPEG(_ image: CVPixelBuffer) throws -> Data {
         let input = CIImage(cvPixelBuffer: image)
         let scale = min(1, 512 / max(input.extent.width, input.extent.height))
         let reduced = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
