@@ -32,12 +32,14 @@ struct PrivateVoiceControls: View {
                 HStack { controls }
                 VStack(alignment: .leading) { controls }
             }
-            if voice.remotePause {
+            if voice.remotePause, model.willResumeCheckInRecording {
+                Text("Recording will resume when the private check-in ends.")
+            } else if voice.remotePause {
                 Text("Recording paused for a private conversation on another device.")
             } else if let status = voice.status {
                 Text(status).foregroundStyle(.secondary)
             }
-            Text("Pauses recording across connected devices. Presence checks may use the camera. Start recording again when finished.")
+            Text("Starting private voice pauses recording across connected devices. Presence checks may use the camera. Restart recording yourself after a conversation you start here.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .buttonStyle(.bordered)

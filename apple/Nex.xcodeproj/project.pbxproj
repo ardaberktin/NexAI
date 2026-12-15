@@ -21,6 +21,8 @@
 		FD9CD371BA464C3A98DCCC12 /* AuthenticationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */; };
 		B4DCA371BA464C3A98DCC312 /* PrivateVoiceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC302 /* PrivateVoiceSettings.swift */; };
 		B4DCA371BA464C3A98DCC212 /* PrivateVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC202 /* PrivateVoice.swift */; };
+		98557FD57DC64CAA84FF513A /* PrivateVoiceCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497015F1899F4B0994D4414E /* PrivateVoiceCheckIn.swift */; };
+		CF02E423ED1043A886200687 /* CheckInVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = E49339932F3448C8A30C6753 /* CheckInVoice.swift */; };
 		B4DCA371BA464C3A98DCC112 /* PrivateVoiceDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC102 /* PrivateVoiceDevice.swift */; };
 		B4DCA371BA464C3A98DCC012 /* PrivateVoicePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */; };
 		F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
@@ -144,6 +146,8 @@
 		FD9CD371BA464C3A98DCCC22 /* AuthenticationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */; };
 		B4DCA371BA464C3A98DCC322 /* PrivateVoiceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC302 /* PrivateVoiceSettings.swift */; };
 		B4DCA371BA464C3A98DCC222 /* PrivateVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC202 /* PrivateVoice.swift */; };
+		BC07369791454DBBBE2A0CCA /* PrivateVoiceCheckIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497015F1899F4B0994D4414E /* PrivateVoiceCheckIn.swift */; };
+		0310F16C5FF94E57920B58C7 /* CheckInVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = E49339932F3448C8A30C6753 /* CheckInVoice.swift */; };
 		B4DCA371BA464C3A98DCC122 /* PrivateVoiceDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC102 /* PrivateVoiceDevice.swift */; };
 		B4DCA371BA464C3A98DCC022 /* PrivateVoicePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */; };
 		E9F21134F42FBE467EE168C8 /* PrivacyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */; };
@@ -508,6 +512,8 @@
 		FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AuthenticationSettings.swift; sourceTree = "<group>"; };
 		B4DCA371BA464C3A98DCC302 /* PrivateVoiceSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoiceSettings.swift; sourceTree = "<group>"; };
 		B4DCA371BA464C3A98DCC202 /* PrivateVoice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoice.swift; sourceTree = "<group>"; };
+		497015F1899F4B0994D4414E /* PrivateVoiceCheckIn.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoiceCheckIn.swift; sourceTree = "<group>"; };
+		E49339932F3448C8A30C6753 /* CheckInVoice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CheckInVoice.swift; sourceTree = "<group>"; };
 		B4DCA371BA464C3A98DCC102 /* PrivateVoiceDevice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoiceDevice.swift; sourceTree = "<group>"; };
 		B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivateVoicePolicy.swift; sourceTree = "<group>"; };
 		8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PrivacyGate.swift; sourceTree = "<group>"; };
@@ -817,6 +823,8 @@
 				FD9CD371BA464C3A98DCCC02 /* AuthenticationSettings.swift */,
 				B4DCA371BA464C3A98DCC302 /* PrivateVoiceSettings.swift */,
 				B4DCA371BA464C3A98DCC202 /* PrivateVoice.swift */,
+				497015F1899F4B0994D4414E /* PrivateVoiceCheckIn.swift */,
+				E49339932F3448C8A30C6753 /* CheckInVoice.swift */,
 				B4DCA371BA464C3A98DCC102 /* PrivateVoiceDevice.swift */,
 				B4DCA371BA464C3A98DCC002 /* PrivateVoicePolicy.swift */,
 				8445E83E163E491AEEB1E2F2 /* PrivacyGate.swift */,
@@ -1241,6 +1249,8 @@
 				FD9CD371BA464C3A98DCCC12 /* AuthenticationSettings.swift in Sources */,
 				B4DCA371BA464C3A98DCC312 /* PrivateVoiceSettings.swift in Sources */,
 				B4DCA371BA464C3A98DCC212 /* PrivateVoice.swift in Sources */,
+				98557FD57DC64CAA84FF513A /* PrivateVoiceCheckIn.swift in Sources */,
+				CF02E423ED1043A886200687 /* CheckInVoice.swift in Sources */,
 				B4DCA371BA464C3A98DCC112 /* PrivateVoiceDevice.swift in Sources */,
 				B4DCA371BA464C3A98DCC012 /* PrivateVoicePolicy.swift in Sources */,
 				F8979145A3EC565180A30FC4 /* PrivacyGate.swift in Sources */,
@@ -1435,6 +1445,8 @@
 				FD9CD371BA464C3A98DCCC22 /* AuthenticationSettings.swift in Sources */,
 				B4DCA371BA464C3A98DCC322 /* PrivateVoiceSettings.swift in Sources */,
 				B4DCA371BA464C3A98DCC222 /* PrivateVoice.swift in Sources */,
+				BC07369791454DBBBE2A0CCA /* PrivateVoiceCheckIn.swift in Sources */,
+				0310F16C5FF94E57920B58C7 /* CheckInVoice.swift in Sources */,
 				B4DCA371BA464C3A98DCC122 /* PrivateVoiceDevice.swift in Sources */,
 				B4DCA371BA464C3A98DCC022 /* PrivateVoicePolicy.swift in Sources */,
 				7EF200000000000000000103 /* WeatherLocation.swift in Sources */,

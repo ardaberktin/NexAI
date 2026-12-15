@@ -8,7 +8,7 @@ from time import monotonic
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from ..privacy import faces, private_voice
+from ..privacy import check_in_voice, faces, private_voice
 from ..privacy.state import AccessDenied
 from ..recall_dates import time_zone
 from .private_reply import answer
@@ -17,6 +17,7 @@ from .turn_audio import TurnAudio
 from .voice_profiles import MATCH_THRESHOLD
 
 PRESENCE_TIMEOUT = 3.0
+CHECK_IN_SILENCE = 10.0
 
 
 class ConversationSpeaker:
@@ -76,6 +77,8 @@ class PrivateSession:
         self.sending = asyncio.Lock()
         self.receiving = asyncio.Lock()
         self.must_stop = False
+        self.check_in = isinstance(grant, check_in_voice.CheckInGrant)
+        self.idle_until = None
 
     async def event(self, kind):
         async with self.sending:
@@ -90,6 +93,8 @@ class PrivateSession:
     async def pause(self):
         self.expires = 0
         await self.interrupt()
+        if self.check_in and self.ever_ready:
+            raise AccessDenied("Private check-in ended.")
         if self.ever_ready and not self.grant.settings["resume"]:
             raise AccessDenied("Resume manually.")
         if not self.suspended:
@@ -104,10 +109,13 @@ class PrivateSession:
 
     async def started(self, identifier, start):
         # Any new speech immediately ends audible private playback.
+        self.idle_until = None
         await self.interrupt()
         await self.event("turn")
 
     async def finished(self, identifier, started, end, audio, tentative):
+        if self.check_in:
+            self.idle_until = monotonic() + CHECK_IN_SILENCE
         if monotonic() >= self.expires or not tentative.strip():
             await self.event("unrecognized")
             return
@@ -138,6 +146,8 @@ class PrivateSession:
         except (ValueError, RuntimeError, OSError, sqlite3.Error):
             await self.event("unavailable")
         finally:
+            if self.check_in and self.idle_until is not None:
+                self.idle_until = monotonic() + CHECK_IN_SILENCE
             self.dialogue.leave()
 
     async def send_audio(self, chunk):
@@ -153,6 +163,10 @@ class PrivateSession:
             if self.must_stop:
                 raise AccessDenied("Manual resume required.")
             await asyncio.to_thread(self.grant.check)
+            if self.idle_until is not None and monotonic() >= self.idle_until and (
+                    not self.pending or self.pending.done()):
+                await self.event("check_in_ended")
+                return
             if monotonic() >= self.expires:
                 await self.pause()
 
@@ -164,21 +178,37 @@ class PrivateSession:
             raw = packet.get("bytes")
             if raw is not None:
                 async with self.receiving:
-                    if not self.must_stop and monotonic() < self.expires:
+                    ready = not self.check_in or self.grant.playback_finished
+                    if ready and not self.must_stop and monotonic() < self.expires:
                         await self.input.receive(raw)
                 continue
-            control = json.loads(packet["text"])
-            if not isinstance(control, dict) or control.get("kind") != "presence":
-                raise ValueError("Expected a private presence event.")
-            sample = monotonic()
-            if not await accepts_presence(self.grant.settings, self.dialogue.memory, control):
-                await self.pause()
-            elif monotonic() < sample + PRESENCE_TIMEOUT:
-                self.expires = sample + PRESENCE_TIMEOUT
-                if self.suspended or not self.ever_ready:
-                    self.suspended = False
-                    self.ever_ready = True
-                    await self.event("listening")
+            await self.control(json.loads(packet["text"]))
+
+    async def control(self, control):
+        if self.check_in and control == {"kind": "check_in_finished"} and not self.grant.playback_finished:
+            if monotonic() >= self.expires:
+                raise AccessDenied("Check-in presence expired.")
+            self.grant.playback_finished = True
+            # Add only the actual, fully spoken greeting. There was no preceding user turn.
+            self.history.append({"response": self.grant.opening})
+            self.idle_until = monotonic() + CHECK_IN_SILENCE
+            return
+        if not isinstance(control, dict) or control.get("kind") != "presence":
+            raise ValueError("Expected a private presence event.")
+        if self.check_in:
+            if control.get("locked") is not False:
+                raise AccessDenied("Private check-in locked.")
+            if self.idle_until is not None and control.get("speaking") is True:
+                self.idle_until = monotonic() + CHECK_IN_SILENCE
+        sample = monotonic()
+        if not await accepts_presence(self.grant.settings, self.dialogue.memory, control):
+            await self.pause()
+        elif monotonic() < sample + PRESENCE_TIMEOUT:
+            self.expires = sample + PRESENCE_TIMEOUT
+            if self.suspended or not self.ever_ready:
+                self.suspended = False
+                self.ever_ready = True
+                await self.event("listening")
 
     async def run(self):
         tasks = []
@@ -217,7 +247,10 @@ def install_private_voice(app):
                     raise ValueError("Unsupported language")
                 zone = time_zone(start.get("zone", "UTC"))
                 memory = state.dialogue.memory
-                grant = await asyncio.to_thread(private_voice.begin, memory.privacy, client, start.get("ticket"))
+                if "check_in_ticket" in start:
+                    grant = await asyncio.to_thread(check_in_voice.begin, memory, client, start["check_in_ticket"])
+                else:
+                    grant = await asyncio.to_thread(private_voice.begin, memory.privacy, client, start.get("ticket"))
                 if grant.settings["face"] or grant.settings["people"]:
                     status = await asyncio.to_thread(faces.status, memory)
                     if not status["available"] or (grant.settings["face"] and not status["enrolled"]):

@@ -33,5 +33,21 @@ struct PrivateVoiceCheck {
         let grant = try JSONDecoder().decode(PrivateVoiceAuthorization.self, from: payload)
         precondition(grant.authentication && grant.ticket == nil)
         precondition(PrivateVoicePath.socket != "/v1/live")
+        try checkPauseBoundaries()
+    }
+
+    private static func checkPauseBoundaries() throws {
+        func decode(_ value: String) throws -> PrivateVoicePause {
+            try JSONDecoder().decode(PrivateVoicePause.self, from: Data(value.utf8))
+        }
+        let manual = try decode(#"{"pause":true}"#)
+        let oldServer = try decode(#"{"pause":false}"#)
+        let initial = try decode(#"{"pause":true,"checkIn":8}"#)
+        let another = try decode(#"{"pause":true,"checkIn":10}"#)
+        let ended = try decode(#"{"pause":false,"checkIn":8}"#)
+        precondition(ended.releases(initial))
+        precondition(!initial.releases(initial) && !ended.releases(ended) && !ended.releases(nil))
+        precondition(!ended.releases(manual) && !ended.releases(another))
+        precondition(!oldServer.releases(manual) && !oldServer.releases(initial))
     }
 }

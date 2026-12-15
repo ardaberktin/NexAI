@@ -310,7 +310,7 @@ final class NexAPI {
     }
 
     func liveSocket(path: String = "/v1/live", language: String? = nil,
-                    wakeChime: Bool = false) throws -> URLSessionWebSocketTask {
+                    wakeChime: Bool = false, unlockedCheckIn: Bool = false) throws -> URLSessionWebSocketTask {
         guard accessLock.withLock({ compatible }) else {
             throw NexError.connection("Connect to the Excalibur privacy service first.")
         }
@@ -328,6 +328,10 @@ final class NexAPI {
         guard let address = url.url else { throw NexError.connection("Invalid live voice address.") }
         var request = URLRequest(url: address)
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        if unlockedCheckIn {
+            guard path == "/v1/live", let workspaceToken, !workspaceToken.isEmpty else { throw CancellationError() }
+            request.setValue(workspaceToken, forHTTPHeaderField: "X-Nex-Workspace")
+        }
         return session.webSocketTask(with: request)
     }
 

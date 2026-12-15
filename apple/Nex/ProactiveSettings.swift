@@ -91,13 +91,15 @@ private struct CoachingForm: View {
                 if preferences.spoken {
                     Toggle("Allow invitations while locked", isOn: $preferences.locked)
                     Toggle("Read personal details when authorized", isOn: $preferences.personal)
+                    if model.liveVoice { CheckInMicrophoneSetting(model: model) }
                 }
             } header: {
                 Text("Check-ins")
             } footer: {
                 Text("Nex uses recent activity to decide whether to stay quiet, wait for a better moment, show a private card or speak if you allow it.")
                 if preferences.spoken {
-                    Text("Anyone nearby may hear a general invitation. Personal speech requires an unlocked workspace and your private voice policy. It pauses recordings on your devices. Restart recording afterward.")
+                    Text("Anyone nearby may hear a general invitation. With Live Conversation on, reply naturally while recording. Nex listens briefly without a wake word and keeps recording.")
+                    Text("When recording is off, listening for replies is optional. Accepted public replies are saved. Personal speech requires an unlocked workspace and follows your private voice policy. Other devices pause recording during a private check-in and resume afterward.")
                 }
             }
             if preferences.enabled { timing; personalization }

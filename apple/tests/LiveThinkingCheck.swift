@@ -5,6 +5,33 @@ enum LiveConversation {}
 
 @main
 enum LiveThinkingCheck {
+    static func checkInvitation(_ start: LiveConversation.Start, decoder: JSONDecoder) throws {
+        let legacy = #"{"kind":"ready","archive_progress":true,"privacy_version":1}"#
+        let modern = #"{"kind":"ready","archive_progress":true,"privacy_version":1,"check_in_supported":true}"#
+        let existing = try decoder.decode(LiveConversation.Event.self, from: Data(legacy.utf8))
+        let upgraded = try decoder.decode(LiveConversation.Event.self, from: Data(modern.utf8))
+        precondition(existing.accepts(start) && upgraded.accepts(start))
+        let ordinary = try JSONSerialization.jsonObject(with: JSONEncoder().encode(start)) as! [String: Any]
+        precondition(ordinary["check_in"] == nil && ordinary["check_in_unlocked"] == nil)
+        for unlocked in [true, false] {
+            var invitation = start
+            invitation.check_in = "single-use"
+            invitation.check_in_unlocked = unlocked
+            let fields = try JSONSerialization.jsonObject(with: JSONEncoder().encode(invitation)) as! [String: Any]
+            precondition(fields["check_in"] as? String == "single-use")
+            precondition(fields["check_in_unlocked"] as? Bool == unlocked)
+            precondition(fields["wake"] as? Bool == false && fields["attention_ticket"] == nil)
+            precondition(fields["opening_chimed"] as? Bool == false)
+            precondition(!existing.accepts(invitation) && upgraded.accepts(invitation))
+            for invalid in [#"{"kind":"ready","check_in_supported":true}"#,
+                            #"{"kind":"ready","archive_progress":true,"privacy_version":2,"check_in_supported":true}"#,
+                            #"{"kind":"ready","archive_progress":true,"privacy_version":1,"check_in_supported":false}"#] {
+                let event = try decoder.decode(LiveConversation.Event.self, from: Data(invalid.utf8))
+                precondition(!event.accepts(invitation))
+            }
+        }
+    }
+
     static func checkSpokenReplies(_ decoder: JSONDecoder) throws {
         let body = #"{"text":"Full explanation.","spoken_text":"Short answer.","language":"en","engine":"local_model","sources":[]}"#
         let reply = try decoder.decode(Reply.self, from: Data(body.utf8))
@@ -47,6 +74,7 @@ enum LiveThinkingCheck {
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
+        try checkInvitation(start, decoder: decoder)
         try checkSpokenReplies(decoder)
         for welcome in [#"{"kind":"ready"}"#, #"{"kind":"ready","thinking_mode_supported":true}"#] {
             let event = try decoder.decode(LiveConversation.Event.self, from: Data(welcome.utf8))

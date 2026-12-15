@@ -2,7 +2,7 @@
 
 from time import time
 
-from . import faces, private_voice
+from . import check_in_voice, faces, private_voice
 from .keys import require_session
 from .state import AccessDenied
 
@@ -19,9 +19,13 @@ def request(api, method, path, token):
             db.execute("DELETE FROM activity_speech WHERE device=?", (client.id,))
         return {"ok": True}
     if method == "GET" and path == "pause":
+        if api.headers.get("X-Nex-Check-In") == "1":
+            return check_in_voice.pause_state(state)
         now = time()
         return {"pause": private_voice.overlaps(state, now, now)}
     require_session(state, client, token)
+    if method == "POST" and path == "check-in":
+        return check_in_voice.issue(api, token)
     if path == "settings":
         if method == "PUT":
             body = api.object(1500)

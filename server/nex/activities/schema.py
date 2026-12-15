@@ -173,3 +173,7 @@ def initialize_observations(db):
         );
         INSERT OR IGNORE INTO activity_history_start VALUES(1,strftime('%Y-%m-%dT%H:%M:%f+00:00','now'));
     """)
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(activity_review)")}
+    for name in ("public_prompt", "card_until", "deferred_until"):
+        if name not in columns:
+            db.execute(f"ALTER TABLE activity_review ADD COLUMN {name} TEXT")

@@ -97,6 +97,9 @@ jobs:
           xcrun swiftc -warnings-as-errors -o .build/activity-check-in-check \
             apple/tests/ActivityCheckInCheck.swift apple/Nex/ActivityCheckInDelivery.swift
           .build/activity-check-in-check
+          xcrun swiftc -warnings-as-errors -o .build/check-in-archive-check \
+            apple/tests/CheckInArchiveCheck.swift apple/Nex/{Types,Spool,LiveArchive,RecordingSegments,AACSegmentEncoder}.swift
+          .build/check-in-archive-check
       - name: Check microphone selection and active input
         if: matrix.scheme == 'Nex macOS'
         run: |

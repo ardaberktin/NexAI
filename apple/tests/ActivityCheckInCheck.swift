@@ -34,13 +34,45 @@ final class NexAPI {
 @MainActor
 final class Controller {
     let api = NexAPI()
+    var capture = (ambient: false, recording: false, interrupted: false, voice: false, listeningForQuestion: false)
     var canStartChatSpeech = true
+    var canReplyToCheckIn = false
+    var signingOut = false
+    var connected = true
+    var hasPendingVoiceRequest = false
+    var playing = false
+    var beforeMicrophone: (Controller) -> Void = { _ in }
     var playingInvitation: String?
     var privateVoice = (active: false, remotePause: false)
     var current = true
     var dismissDuringSynthesis = false
     var synthesisUnavailable = false
     var dismissDuringPlayback = false
+
+    func connection() throws -> NexAPI {
+        guard connected else { throw URLError(.notConnectedToInternet) }
+        return api
+    }
+
+    func startLiveCheckIn(_ checkIn: LiveCheckIn) async {
+        precondition(checkIn.id == "ticket" && checkIn.unlocked == api.unlocked)
+        api.events.append("connect")
+        beforeMicrophone(self)
+        guard checkIn.canOpen(on: self) else { return }
+        api.events.append(checkIn.recording ? "archive" : "reply only")
+        // During handoff the ambient stream closes before live audio takes its place.
+        capture.recording = false
+        precondition(checkIn.canContinue(accepted: false))
+        capture.recording = true
+        precondition(checkIn.canContinue(accepted: false))
+        current = false
+        precondition(!checkIn.canContinue(accepted: false) && checkIn.canContinue(accepted: true))
+        canReplyToCheckIn = false
+        precondition(!checkIn.canContinue(accepted: true))
+        canReplyToCheckIn = true
+        connected = false
+        precondition(!checkIn.canContinue(accepted: true))
+    }
 
     func serverSpeech(_ text: String, language: String, using api: NexAPI) async throws -> Data {
         precondition(api === self.api && text == "public")
@@ -78,6 +110,7 @@ enum ActivityCheckInCheck {
     }
 
     static func main() async throws {
+        try await checkLiveDelivery()
         try await exercise([]) { $0.api.claim = #"{"message":"private"}"# }
         try await exercise([]) { $0.api.claim = #"{"prompt":"public"}"# }
         try await exercise([]) { $0.api.claim = #"{"prompt":"public","invitation":""}"# }
@@ -102,5 +135,43 @@ enum ActivityCheckInCheck {
         try await exercise(checked + ["device"]) { $0.synthesisUnavailable = true }
         try await exercise(checked + ["play", "stop"]) { $0.dismissDuringPlayback = true }
         print("Activity check-in delivery checks passed.")
+    }
+
+    static func checkLiveDelivery() async throws {
+        func recording(_ model: Controller) {
+            model.capture.ambient = true
+            model.capture.recording = true
+            model.canReplyToCheckIn = true
+        }
+        try await exercise(["connect", "archive"], configure: recording)
+        try await exercise(["connect", "archive"]) { model in
+            recording(model)
+            model.api.unlocked = false
+        }
+        try await exercise(["connect", "reply only"]) { $0.canReplyToCheckIn = true }
+        try await exercise([]) { model in
+            recording(model)
+            model.canReplyToCheckIn = false
+        }
+        try await exercise([]) { model in
+            recording(model)
+            model.hasPendingVoiceRequest = true
+        }
+        try await exercise(["synthesize", "confirm"]) { model in
+            model.api.didConfirm = { [weak model] in model?.capture.ambient = true }
+        }
+        // A stale opening may already have been consumed. Never retry it through standalone playback.
+        let interruptions: [(Controller) -> Void] = [
+            { $0.current = false }, { $0.canReplyToCheckIn = false }, { $0.capture.ambient = false },
+            { $0.capture.recording = false }, { $0.privateVoice.active = true }, { $0.privateVoice.remotePause = true },
+            { $0.hasPendingVoiceRequest = true }, { $0.capture.voice = true }, { $0.playing = true },
+            { $0.capture.listeningForQuestion = true }, { $0.connected = false }, { $0.signingOut = true }
+        ]
+        for interruption in interruptions {
+            try await exercise(["connect"]) { model in
+                recording(model)
+                model.beforeMicrophone = interruption
+            }
+        }
     }
 }

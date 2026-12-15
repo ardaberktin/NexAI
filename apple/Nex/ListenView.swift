@@ -42,10 +42,14 @@ struct CaptureWorkspaceControls: View {
                 Text("Waiting to upload: \(model.pending)").font(.subheadline).foregroundStyle(.secondary)
             }
             HStack {
-                Button(capture.ambient && !capture.interrupted ? "Pause" :
-                        (capture.interrupted ? "Resume" : "Start recording")) {
-                    Task { await model.toggleRecording() }
-                }.buttonStyle(.borderedProminent)
+                if model.willResumeCheckInRecording {
+                    Button("Cancel recording restart", action: model.pauseRecording).buttonStyle(.bordered)
+                } else {
+                    Button(capture.ambient && !capture.interrupted ? "Pause" :
+                            (capture.interrupted ? "Resume" : "Start recording")) {
+                        Task { await model.toggleRecording() }
+                    }.buttonStyle(.borderedProminent)
+                }
                 if capture.ambient && capture.interrupted {
                     Button("Pause", action: model.pauseRecording).buttonStyle(.bordered)
                 }
