@@ -26,12 +26,14 @@ In items, list the individual names and distinguishing details found on that sam
 distinct things, use each distinct option's name and put its distinguishing feature or condition in
 detail. A consequence of an option belongs in detail, never as another option. Leave detail empty
 when absent. Keep the total in sentence only. Each list needs at least two different entries.
-For a single fact use just sentence. Label a partial list as examples. Use an
-empty array if a list is unwarranted, unsupported or unwanted. Do not repeat the same point across pages.
+For a single fact use just sentence and leave items empty. Label a partial list as examples.
+If a constraint cannot be checked, give the most useful supported finding, explain the gap in
+sentence and ask for any essential missing detail. Never infer current availability from a listing.
+Do not repeat the same point across pages.
 Use only the page field for citations. The app adds citation markers. Omit the current date unless requested."""
     if retry:
         task += """
-The previous answer failed verification. Choose the single page with the most informative breakdown.
-Explain its scope and use its own names and descriptions in items. Preserve useful distinctions.
-Leave out other sources, unsupported dates and comparisons."""
+The previous answer failed verification. Choose the single most informative page. For a breakdown,
+explain its scope and use its own names and descriptions in items. Otherwise keep items empty.
+Leave out other sources, unsupported dates and comparisons. State what remains unverified."""
     return task

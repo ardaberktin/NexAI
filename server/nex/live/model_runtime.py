@@ -18,6 +18,10 @@ from ..model_context import DEFAULT_CONTEXT
 LOG = logging.getLogger(__name__)
 MODEL_ID = "gemma"
 MODEL_FILE = "gemma-3-4b-it-qat-Q4_0.gguf"
+# Leave room in the live service for model weights, speech and active inference.
+# The bundled runtime otherwise allows 8 GiB for reusable prompts alone.
+PROMPT_CACHE_MIB = 512
+CHECKPOINTS_PER_SLOT = 4
 FALLBACK_CONTEXT = 4096
 EXTRA_MODEL_PATTERNS = (
     ("qwen-3.5-4b", "Qwen 3.5 · 4B", "Qwen3.5-4B-Q4_K_M.gguf", True),
@@ -263,7 +267,8 @@ class ModelRuntime:
                 self.process = await asyncio.create_subprocess_exec(
                     str(binary), "--model", str(spec.path), "--host", str(self.socket),
                     "--reasoning", reasoning, "--no-ui", "-t", threads, "-c", str(ctx),
-                    "--parallel", parallel, "-lv", "1", *flags,
+                    "--parallel", parallel, "--cache-ram", str(PROMPT_CACHE_MIB),
+                    "--ctx-checkpoints", str(CHECKPOINTS_PER_SLOT), "-lv", "1", *flags,
                     stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL,
                     stderr=asyncio.subprocess.DEVNULL,
                 )

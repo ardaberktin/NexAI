@@ -87,7 +87,8 @@ Respect requests to stay offline.
 Never send private details to public search."""
 WEB_QUERY = """
 For web alone, include search with a concise public query naming the subject, version and requested
-detail. For distinct options seek the full list and differences. Copy explicit search terms or URLs
+detail. For a defined set seek the full list and differences. For open-ended searches preserve
+the requested provider, location and public criteria. Copy explicit search terms or URLs
 verbatim. Omit search for dated news editions, headlines, ambiguous or private context, or other
 capabilities. Those requests use a separate planner."""
 WEB_FOLLOW_UP = """

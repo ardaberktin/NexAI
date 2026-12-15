@@ -79,6 +79,12 @@ Mac and iPhone read-aloud can use the authenticated Live service on port 8767 wh
 
 Start with zero GPU layers for CPU inference. Keep the archive and search available while staging models. Chat needs a working model to reply, and transcription needs its own assets even if live speech is running.
 
+The managed Live model shares its service memory budget with speech and other active work.
+Nex caps llama-server's reusable prompt cache at 512 MiB and keeps up to four context checkpoints
+per slot on both Vulkan and CPU. These limits preserve the configured context window. If Chat
+slows down after repeated searches, check the service's memory pressure and throttling counters
+alongside model health. A healthy listener can still miss a generation deadline.
+
 ## Enable multilingual private memory
 
 Full-text search covers eligible facts across each account's archive immediately. To add English/Turkish semantic matching, install the CPU runtime in the archive environment and stage the model once on the host. Both services read the shared weights. Each account's index stays in its own database.

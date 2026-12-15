@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from nex.store import Store
 
@@ -58,6 +58,25 @@ class ModelRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first, second)
         self.assertEqual(first["active"], "gemma")
         self.start.assert_awaited_once()
+
+    async def test_all_start_profiles_bound_prompt_cache_without_reducing_context(self):
+        for folder in (self.model.assets, self.model.assets / "vulkan"):
+            binary = folder / "llama-b12359" / "llama-server"
+            binary.parent.mkdir(parents=True)
+            binary.touch()
+        self.model.ready = AsyncMock(side_effect=[False, False, False, True])
+        self.model.stop = AsyncMock()
+        with (self.assertLogs("nex.live.model_runtime", level="WARNING"),
+              patch.dict("os.environ", NEX_LIVE_CONTEXT="12288", NEX_LIVE_DEVICE="auto"),
+              patch("asyncio.create_subprocess_exec", new_callable=AsyncMock) as launch):
+            launch.return_value = SimpleNamespace(returncode=1)
+            await self.model.start()
+        self.assertEqual(launch.await_count, 4)
+        for call, size in zip(launch.await_args_list, ("12288", "4096") * 2, strict=True):
+            args = call.args
+            self.assertEqual(args[args.index("-c") + 1], size)
+            self.assertEqual(args[args.index("--cache-ram") + 1], "512")
+            self.assertEqual(args[args.index("--ctx-checkpoints") + 1], "4")
 
     async def test_staged_qwen_can_be_selected_and_restored_on_restart(self):
         from nex.live.model_runtime import ModelRuntime

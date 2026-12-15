@@ -31,6 +31,7 @@ for specific facts and current information. A time described by an event can dif
 date of its coverage. For a factual question include both the public name and the requested detail
 in a concise query. Preserve the version or edition. Do not guess the answer or add an assumed date.
 Resolve references only from public conversation. For an explicit search topic or URL, copy it verbatim.
+For open-ended searches seek individual matches on the requested service. Keep public constraints.
 For a count of distinct options or outcomes, search for the list of all of them and their differences
 so the answer can explain what counts. Use the same approach when expanding a previous total.
 Respect requests for only a number or for spoiler-free information.
