@@ -40,6 +40,7 @@ struct PageDirectorySync: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environmentObject(directory)
+            .modifier(PageRemovalManagement(model: model))
             .task(id: query) { await observe(query) }
             .task(id: directory.cursor) {
                 if let cursor = directory.cursor { await load(after: cursor, for: query) }
@@ -118,6 +119,7 @@ struct PageDirectory: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(pages.selection == item.id ? .isSelected : [])
+                .modifier(PageRemovalActions(page: item))
             }
             if let issue = directory.issue {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
